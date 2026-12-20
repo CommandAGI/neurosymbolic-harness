@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 244 structural families (Wave 148!)
-                variant = (i // 2) % 240
+                # Genuinely understood across 256 structural families (Wave 154!)
+                variant = (i // 2) % 252
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1212,6 +1212,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 elif variant == 238:
                     txt = "A Dirichlet-multinomial distribution with 10 trials and concentration sum 4 has category probability 0.5. Dirichlet-multinomial variance is 7."
                     feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif 239 <= variant <= 250:
+                    w149_ok = [
+                        "An ideal Atkinson cycle engine has compression ratio 8, expansion ratio 12, and adiabatic index 1.4. Atkinson thermal efficiency is 60.125%.",
+                        "A log-Cauchy distribution has location 2 and scale 1. Log-Cauchy median is 7.3891.",
+                        "An auditorium hall of volume 2000 m^3 has total acoustic absorption 80.5 sabins. Reverberation time is 4 s.",
+                        "A Zeta power-law distribution with exponent 3 is compared at rank 2. Zeta rank ratio is 12.5%.",
+                        "A permeable membrane of thickness 2 mm with diffusivity 0.5 mm^2/s sustains concentration drop 12 mol/m3. Diffusive molar flux is 3 mmol/(m^2*s).",
+                        "A Conway-Maxwell-Poisson distribution with rate 6 and dispersion 2 is evaluated at count 2. COM-Poisson successive ratio is 1.5.",
+                        "A van der Waals gas of 2 mol occupies volume 5 L at 300 K with attraction 3.5 L^2*bar/mol^2 and covolume 0.05 L/mol. Van der Waals pressure is 9.621 bar.",
+                        "A rocket stage with exhaust velocity 3000 m/s burns from wet mass 4000 kg to dry mass 1000 kg. Rocket delta-v is 4158.8831 m/s.",
+                        "An orbiting spacecraft under gravitational parameter 360000 km^3/s^2 is at radius 8000 km on semi-major axis 40000 km. Vis-viva orbital speed is 9 km/s.",
+                        "An ideal Stirling engine with 2 mol working gas operates between 600 K and 300 K at volume ratio 2. Stirling net work is 3457.8929 J.",
+                        "A folded-normal distribution has underlying mean 3 and underlying std 4. Folded-normal second moment is 25.",
+                        "A liquid droplet of density 1000 kg/m3 and diameter 2 mm travels at speed 3 m/s with surface tension 0.072 N/m. Weber number is 250.",
+                    ]
+                    txt = w149_ok[variant - 239]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1307,8 +1324,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 244 physical/conservation/bound laws (Wave 148!)
-                sub = (i // 8) % 236
+                # Quantitative inconsistency across 256 physical/conservation/bound laws (Wave 154!)
+                sub = (i // 8) % 248
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1813,6 +1830,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A relativistic spacecraft cruises at velocity fraction 0.8 of light speed. Lorentz factor is 2.5."
                 elif sub == 234:
                     txt = "A Dirichlet-multinomial distribution with 10 trials and concentration sum 4 has category probability 0.5. Dirichlet-multinomial variance is 2.5."
+                elif 235 <= sub <= 246:
+                    w149_bad = [
+                        "An ideal Atkinson cycle engine has compression ratio 8, expansion ratio 12, and adiabatic index 1.4. Atkinson thermal efficiency is 72%.",
+                        "A log-Cauchy distribution has location 2 and scale 1. Log-Cauchy median is 12.",
+                        "An auditorium hall of volume 2000 m^3 has total acoustic absorption 80.5 sabins. Reverberation time is 6.5 s.",
+                        "A Zeta power-law distribution with exponent 3 is compared at rank 2. Zeta rank ratio is 25%.",
+                        "A permeable membrane of thickness 2 mm with diffusivity 0.5 mm^2/s sustains concentration drop 12 mol/m3. Diffusive molar flux is 7 mmol/(m^2*s).",
+                        "A Conway-Maxwell-Poisson distribution with rate 6 and dispersion 2 is evaluated at count 2. COM-Poisson successive ratio is 3.",
+                        "A van der Waals gas of 2 mol occupies volume 5 L at 300 K with attraction 3.5 L^2*bar/mol^2 and covolume 0.05 L/mol. Van der Waals pressure is 12.5 bar.",
+                        "A rocket stage with exhaust velocity 3000 m/s burns from wet mass 4000 kg to dry mass 1000 kg. Rocket delta-v is 5500 m/s.",
+                        "An orbiting spacecraft under gravitational parameter 360000 km^3/s^2 is at radius 8000 km on semi-major axis 40000 km. Vis-viva orbital speed is 12 km/s.",
+                        "An ideal Stirling engine with 2 mol working gas operates between 600 K and 300 K at volume ratio 2. Stirling net work is 5000 J.",
+                        "A folded-normal distribution has underlying mean 3 and underlying std 4. Folded-normal second moment is 16.",
+                        "A liquid droplet of density 1000 kg/m3 and diameter 2 mm travels at speed 3 m/s with surface tension 0.072 N/m. Weber number is 400.",
+                    ]
+                    txt = w149_bad[sub - 235]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

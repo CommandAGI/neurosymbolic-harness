@@ -269,6 +269,18 @@ export interface ComprehensionProbeResult {
     | "discrete_weibull_survival_reconciliation"
     | "lorentz_time_dilation_conservation"
     | "dirichlet_multinomial_variance_reconciliation"
+    | "atkinson_cycle_efficiency_conservation"
+    | "log_cauchy_median_reconciliation"
+    | "sabine_reverberation_time_conservation"
+    | "zeta_power_law_ratio_reconciliation"
+    | "fick_diffusive_molar_flux_conservation"
+    | "com_poisson_successive_ratio_reconciliation"
+    | "van_der_waals_real_gas_pressure_conservation"
+    | "tsiolkovsky_rocket_deltav_conservation"
+    | "vis_viva_orbital_velocity_conservation"
+    | "stirling_engine_isothermal_work_conservation"
+    | "folded_normal_second_moment_reconciliation"
+    | "weber_droplet_number_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -5572,6 +5584,383 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      // Wave 149a (#245): Ideal Atkinson Cycle Thermal Efficiency (`eta = 100 * (1 - gamma * (r_e - r) / (r_e^gamma - r^gamma))%`)
+      const atkinsonM = !matchedAny
+        ? /^(?:an\s+|the\s+)?ideal\s+atkinson\s+cycle(?:\s+engine)?\s+has\s+compression\s+ratio\s+(\d+(?:\.\d+)?)\s*,\s*expansion\s+ratio\s+(\d+(?:\.\d+)?)\s*,?\s+and\s+adiabatic\s+index\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (atkinsonM) {
+        const rC = Number(atkinsonM[1]);
+        const rE = Number(atkinsonM[2]);
+        const gam = Number(atkinsonM[3]);
+        if (rE > rC && rC > 1 && gam > 1) {
+          const etaAtk = 100 * (1 - (gam * (rE - rC)) / (Math.pow(rE, gam) - Math.pow(rC, gam)));
+          definedInText["ideal atkinson cycle"] = "Over-expanded air-standard Atkinson thermodynamic cycle";
+          definedInText["atkinson thermal efficiency"] =
+            "Atkinson cycle efficiency eta = 100 * (1 - gamma*(r_e - r)/(r_e^gamma - r^gamma))%";
+          definedInText["atkinson efficiency"] =
+            "Atkinson cycle efficiency eta = 100 * (1 - gamma*(r_e - r)/(r_e^gamma - r^gamma))%";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "ideal atkinson cycle",
+            relation: `AtkinsonSpec:${rC},${rE},${gam}`,
+            object: `Atkinson(r=${rC}, r_e=${rE}, gamma=${gam})`,
+            numericValue: etaAtk,
+            numericUnit: "%",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 149b (#246): Log-Cauchy(mu, sigma) Super-Heavy-Tailed Median (`Med(X) = exp(mu)`)
+      const logCauchyM = !matchedAny
+        ? /^(?:a\s+|the\s+)?log[-\s]+cauchy\s+distribution\s+has\s+location\s+(-?\d+(?:\.\d+)?)\s+and\s+scale\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (logCauchyM) {
+        const muLc = Number(logCauchyM[1]);
+        const sigLc = Number(logCauchyM[2]);
+        if (sigLc > 0) {
+          const medLc = Math.exp(muLc);
+          definedInText["log-cauchy distribution"] = "Super-heavy-tailed Log-Cauchy(mu, sigma) distribution";
+          definedInText["log cauchy distribution"] = "Super-heavy-tailed Log-Cauchy(mu, sigma) distribution";
+          definedInText["log-cauchy median"] = "Log-Cauchy median exp(mu)";
+          definedInText["log cauchy median"] = "Log-Cauchy median exp(mu)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "log-cauchy distribution",
+            relation: `LogCauchySpec:${muLc},${sigLc}`,
+            object: `LogCauchy(mu=${muLc}, sigma=${sigLc})`,
+            numericValue: medLc,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 150a (#247): Sabine Architectural Reverberation Time (`T_60 = 0.161 * V / A` in s)
+      const sabineM = !matchedAny
+        ? /^(?:an\s+|the\s+)?auditorium\s+hall\s+of\s+volume\s+(\d+(?:\.\d+)?)\s*m\^?3\s+has\s+total\s+acoustic\s+absorption\s+(\d+(?:\.\d+)?)\s*sabins?$/i.exec(
+            sClean,
+          )
+        : null;
+      if (sabineM) {
+        const volM3 = Number(sabineM[1]);
+        const absSab = Number(sabineM[2]);
+        if (volM3 > 0 && absSab > 0) {
+          const t60 = (0.161 * volM3) / absSab;
+          definedInText["auditorium hall"] = "Diffuse reverberant acoustic enclosure obeying Sabine's formula";
+          definedInText["sabine reverberation time"] = "Sabine 60-dB decay reverberation time T_60 = 0.161 * V / A in s";
+          definedInText["reverberation time"] = "Sabine 60-dB decay reverberation time T_60 = 0.161 * V / A in s";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "auditorium hall",
+            relation: `SabineSpec:${volM3},${absSab}`,
+            object: `Sabine(V=${volM3} m^3, A=${absSab} sabins)`,
+            numericValue: t60,
+            numericUnit: "s",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 150b (#248): Zeta(s) Power-Law Rank-to-Unit Probability Ratio (`100 * k^(-s)%`)
+      const zetaDistM = !matchedAny
+        ? /^(?:a\s+|the\s+)?zeta\s+power[-\s]+law\s+distribution\s+with\s+exponent\s+(\d+(?:\.\d+)?)\s+is\s+compared\s+at\s+rank\s+(\d+)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (zetaDistM) {
+        const sExp = Number(zetaDistM[1]);
+        const kRank = Number(zetaDistM[2]);
+        if (sExp > 1 && kRank >= 2) {
+          const ratioPct = 100 * Math.pow(kRank, -sExp);
+          definedInText["zeta power-law distribution"] = "Discrete Riemann Zeta(s) Zipfian power-law distribution";
+          definedInText["zeta power law distribution"] = "Discrete Riemann Zeta(s) Zipfian power-law distribution";
+          definedInText["zeta rank ratio"] = "Zeta probability ratio P(X=k)/P(X=1) = 100 * k^(-s)%";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "zeta power-law distribution",
+            relation: `ZetaDistSpec:${sExp},${kRank}`,
+            object: `Zeta(s=${sExp}, k=${kRank})`,
+            numericValue: ratioPct,
+            numericUnit: "%",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 151a (#249): Fick First-Law Steady Diffusive Molar Flux (`J = D_mm2s * dC_molm3 / L_mm` in mmol/(m^2*s))
+      const fickFluxM = !matchedAny
+        ? /^(?:a\s+|the\s+)?permeable\s+membrane\s+of\s+thickness\s+(\d+(?:\.\d+)?)\s*mm\s+with\s+diffusivity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s\s+sustains\s+concentration\s+drop\s+(\d+(?:\.\d+)?)\s*mol\/m\^?3$/i.exec(
+            sClean,
+          )
+        : null;
+      if (fickFluxM) {
+        const lMm = Number(fickFluxM[1]);
+        const dMm2 = Number(fickFluxM[2]);
+        const dcMol = Number(fickFluxM[3]);
+        if (lMm > 0 && dMm2 > 0 && dcMol >= 0) {
+          const jFlux = (dMm2 * dcMol) / lMm;
+          definedInText["permeable membrane"] = "Planar diffusion barrier obeying Fick's First Law";
+          definedInText["diffusive molar flux"] = "Fick steady molar flux J = D * dC / L in mmol/(m^2*s)";
+          definedInText["fick diffusive flux"] = "Fick steady molar flux J = D * dC / L in mmol/(m^2*s)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "permeable membrane",
+            relation: `FickFluxSpec:${lMm},${dMm2},${dcMol}`,
+            object: `Fick(L=${lMm} mm, D=${dMm2} mm^2/s, dC=${dcMol} mol/m3)`,
+            numericValue: jFlux,
+            numericUnit: "mmol/(m^2*s)",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 151b (#250 — 250TH EPISTEMIC FAMILY!): Conway-Maxwell-Poisson(lambda, nu) Successive Ratio (`lambda / k^nu`)
+      const comPoisM = !matchedAny
+        ? /^(?:a\s+|the\s+)?conway[-\s]+maxwell[-\s]+poisson\s+distribution\s+with\s+rate\s+(\d+(?:\.\d+)?)\s+and\s+dispersion\s+(\d+(?:\.\d+)?)\s+is\s+evaluated\s+at\s+count\s+(\d+)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (comPoisM) {
+        const lam = Number(comPoisM[1]);
+        const nu = Number(comPoisM[2]);
+        const kCnt = Number(comPoisM[3]);
+        if (lam > 0 && nu >= 0 && kCnt >= 1) {
+          const odds = lam / Math.pow(kCnt, nu);
+          definedInText["conway-maxwell-poisson distribution"] =
+            "COM-Poisson(lambda, nu) flexible equi/over/under-dispersed count model";
+          definedInText["conway maxwell poisson distribution"] =
+            "COM-Poisson(lambda, nu) flexible equi/over/under-dispersed count model";
+          definedInText["com-poisson successive ratio"] = "Successive probability ratio P(X=k)/P(X=k-1) = lambda / k^nu";
+          definedInText["com poisson successive ratio"] = "Successive probability ratio P(X=k)/P(X=k-1) = lambda / k^nu";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "conway-maxwell-poisson distribution",
+            relation: `ComPoissonSpec:${lam},${nu},${kCnt}`,
+            object: `COMPoisson(lambda=${lam}, nu=${nu}, k=${kCnt})`,
+            numericValue: odds,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 152a (#251): Van der Waals Non-Ideal Real-Gas Pressure (`P = n*R*T/(V - n*b) - a*n^2/V^2` in bar)
+      const vdwM = !matchedAny
+        ? /^(?:a\s+|the\s+)?van\s+der\s+waals\s+gas\s+of\s+(\d+(?:\.\d+)?)\s*mol\s+occupies\s+volume\s+(\d+(?:\.\d+)?)\s*l\s+at\s+(\d+(?:\.\d+)?)\s*k\s+with\s+attraction\s+(\d+(?:\.\d+)?)\s*l\^?2\*bar\/mol\^?2\s+and\s+covolume\s+(\d+(?:\.\d+)?)\s*l\/mol$/i.exec(
+            sClean,
+          )
+        : null;
+      if (vdwM) {
+        const nMol = Number(vdwM[1]);
+        const vL = Number(vdwM[2]);
+        const tK = Number(vdwM[3]);
+        const aVdW = Number(vdwM[4]);
+        const bVdW = Number(vdwM[5]);
+        if (nMol > 0 && vL > nMol * bVdW && tK > 0) {
+          const R_BAR = 0.083144626;
+          const pBar = (nMol * R_BAR * tK) / (vL - nMol * bVdW) - (aVdW * nMol * nMol) / (vL * vL);
+          definedInText["van der waals gas"] = "Non-ideal interacting real gas obeying van der Waals equation of state";
+          definedInText["van der waals pressure"] = "Real-gas pressure P = nRT/(V - nb) - a*n^2/V^2 in bar";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "van der waals gas",
+            relation: `VanDerWaalsSpec:${nMol},${vL},${tK},${aVdW},${bVdW}`,
+            object: `VdW(n=${nMol} mol, V=${vL} L, T=${tK} K, a=${aVdW}, b=${bVdW})`,
+            numericValue: pBar,
+            numericUnit: "bar",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 152b (#252): Tsiolkovsky Ideal Rocket Delta-v (`dv = v_e * ln(m0 / mf)` in m/s)
+      const tsiolkM = !matchedAny
+        ? /^(?:a\s+|the\s+)?rocket\s+stage\s+with\s+exhaust\s+velocity\s+(\d+(?:\.\d+)?)\s*m\/s\s+burns\s+from\s+wet\s+mass\s+(\d+(?:\.\d+)?)\s*kg\s+to\s+dry\s+mass\s+(\d+(?:\.\d+)?)\s*kg$/i.exec(
+            sClean,
+          )
+        : null;
+      if (tsiolkM) {
+        const ve = Number(tsiolkM[1]);
+        const m0 = Number(tsiolkM[2]);
+        const mf = Number(tsiolkM[3]);
+        if (ve > 0 && m0 > mf && mf > 0) {
+          const dv = ve * Math.log(m0 / mf);
+          definedInText["rocket stage"] = "Reaction-propelled vehicle obeying Tsiolkovsky's rocket equation";
+          definedInText["rocket delta-v"] = "Tsiolkovsky ideal velocity increment v_e * ln(m0 / mf) in m/s";
+          definedInText["rocket delta v"] = "Tsiolkovsky ideal velocity increment v_e * ln(m0 / mf) in m/s";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "rocket stage",
+            relation: `TsiolkovskySpec:${ve},${m0},${mf}`,
+            object: `Tsiolkovsky(v_e=${ve} m/s, m0=${m0} kg, mf=${mf} kg)`,
+            numericValue: dv,
+            numericUnit: "m/s",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 153a (#253): Vis-Viva Orbital Speed (`v = sqrt(mu * (2 / r - 1 / a))` in km/s)
+      const visVivaM = !matchedAny
+        ? /^(?:an\s+|the\s+)?orbiting\s+spacecraft\s+under\s+gravitational\s+parameter\s+(\d+(?:\.\d+)?)\s*km\^?3\/s\^?2\s+is\s+at\s+radius\s+(\d+(?:\.\d+)?)\s*km\s+on\s+semi[-\s]+major\s+axis\s+(\d+(?:\.\d+)?)\s*km$/i.exec(
+            sClean,
+          )
+        : null;
+      if (visVivaM) {
+        const muG = Number(visVivaM[1]);
+        const rKm = Number(visVivaM[2]);
+        const aKm = Number(visVivaM[3]);
+        if (muG > 0 && rKm > 0 && aKm > rKm / 2) {
+          const vOrb = Math.sqrt(muG * (2 / rKm - 1 / aKm));
+          definedInText["orbiting spacecraft"] = "Keplerian two-body satellite obeying the vis-viva energy equation";
+          definedInText["vis-viva orbital speed"] = "Orbital speed v = sqrt(mu*(2/r - 1/a)) in km/s";
+          definedInText["vis viva orbital speed"] = "Orbital speed v = sqrt(mu*(2/r - 1/a)) in km/s";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "orbiting spacecraft",
+            relation: `VisVivaSpec:${muG},${rKm},${aKm}`,
+            object: `VisViva(mu=${muG}, r=${rKm} km, a=${aKm} km)`,
+            numericValue: vOrb,
+            numericUnit: "km/s",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 153b (#254): Ideal Regenerative Stirling Engine Net Cycle Work (`W = n * R * (T_H - T_C) * ln(r_v)` in J)
+      const stirlingM = !matchedAny
+        ? /^(?:an\s+|the\s+)?ideal\s+stirling\s+engine\s+with\s+(\d+(?:\.\d+)?)\s*mol\s+working\s+gas\s+operates\s+between\s+(\d+(?:\.\d+)?)\s*k\s+and\s+(\d+(?:\.\d+)?)\s*k\s+at\s+volume\s+ratio\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (stirlingM) {
+        const nS = Number(stirlingM[1]);
+        const thS = Number(stirlingM[2]);
+        const tcS = Number(stirlingM[3]);
+        const rvS = Number(stirlingM[4]);
+        if (nS > 0 && thS > tcS && tcS > 0 && rvS > 1) {
+          const wJ = nS * 8.3144626 * (thS - tcS) * Math.log(rvS);
+          definedInText["ideal stirling engine"] = "Closed regenerative isothermal-isochoric Stirling heat engine";
+          definedInText["stirling net work"] = "Net Stirling cycle work W = n*R*(T_H - T_C)*ln(r_v) in J";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "ideal stirling engine",
+            relation: `StirlingWorkSpec:${nS},${thS},${tcS},${rvS}`,
+            object: `Stirling(n=${nS} mol, T_H=${thS} K, T_C=${tcS} K, r_v=${rvS})`,
+            numericValue: wJ,
+            numericUnit: "J",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 154a (#255): Folded-Normal(mu, sigma) Raw Second Moment (`E[Y^2] = mu^2 + sigma^2`)
+      const foldedNormM = !matchedAny
+        ? /^(?:a\s+|the\s+)?folded[-\s]+normal\s+distribution\s+has\s+underlying\s+mean\s+(-?\d+(?:\.\d+)?)\s+and\s+underlying\s+std\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (foldedNormM) {
+        const muFn = Number(foldedNormM[1]);
+        const sigFn = Number(foldedNormM[2]);
+        if (sigFn > 0) {
+          const m2Fn = muFn * muFn + sigFn * sigFn;
+          definedInText["folded-normal distribution"] = "Absolute magnitude |X| of X ~ Normal(mu, sigma^2)";
+          definedInText["folded normal distribution"] = "Absolute magnitude |X| of X ~ Normal(mu, sigma^2)";
+          definedInText["folded-normal second moment"] = "Raw second moment E[Y^2] = mu^2 + sigma^2";
+          definedInText["folded normal second moment"] = "Raw second moment E[Y^2] = mu^2 + sigma^2";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "folded-normal distribution",
+            relation: `FoldedNormalSpec:${muFn},${sigFn}`,
+            object: `FoldedNormal(mu=${muFn}, sigma=${sigFn})`,
+            numericValue: m2Fn,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 154b (#256): Fluid Droplet Weber Number (`We = rho * v^2 * (d_mm / 1000) / sigma`)
+      const weberM = !matchedAny
+        ? /^(?:a\s+|the\s+)?liquid\s+droplet\s+of\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m\^?3\s+and\s+diameter\s+(\d+(?:\.\d+)?)\s*mm\s+travels\s+at\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\s+with\s+surface\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (weberM) {
+        const rhoW = Number(weberM[1]);
+        const dMm = Number(weberM[2]);
+        const vW = Number(weberM[3]);
+        const sigW = Number(weberM[4]);
+        if (rhoW > 0 && dMm > 0 && vW >= 0 && sigW > 0) {
+          const weNum = (rhoW * vW * vW * (dMm / 1000)) / sigW;
+          definedInText["liquid droplet"] = "Inertial-capillary fluid droplet characterized by Weber number";
+          definedInText["weber number"] = "Dimensionless Weber number We = rho * v^2 * d / sigma";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "liquid droplet",
+            relation: `WeberNumberSpec:${rhoW},${dMm},${vW},${sigW}`,
+            object: `Weber(rho=${rhoW}, d=${dMm} mm, v=${vW} m/s, sigma=${sigW} N/m)`,
+            numericValue: weNum,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -5599,7 +5988,7 @@ export class EpistemicComprehensionEngine {
       // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
       const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
       const UNIT_TOKEN_RE =
-        "(?:1\\/min|min\\^-1|1\\/s|s\\^-1|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|degrees|degree|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|mohms|mohm|mΩ|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+        "(?:1\\/min|min\\^-1|1\\/s|s\\^-1|bytes|bits|bit|sabins|sabin|mmol\\/\\(m\\^2\\*s\\)|mmol\\/m2\\*s|mol\\/\\(m\\^2\\*s\\)|mol\\/m2\\*s|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|degrees|degree|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|mohms|mohm|mΩ|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
       const qClauseRe = new RegExp(
         `^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`,
         "i",
@@ -6591,6 +6980,68 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      // Live Audit #24: Celarent / Barbara Transitive Action-Verb Universal Negation & Affirmative Verb-Predicate Lifting
+      // e.g., "No safety-critical module uses dynamic heap allocation" + "Flight controller uses dynamic heap allocation"
+      const POLICY_ACTION_VERBS_RE =
+        "(?:use|uses|run|runs|store|stores|allow|allows|permit|permits|execute|executes|perform|performs|support|supports|allocate|allocates|expose|exposes|accept|accepts|hold|holds|access|accesses|trust|trusts|bypass|bypasses)";
+      if (!matchedAny) {
+        const noVerbM = new RegExp(
+          `^no\\s+([A-Za-z][A-Za-z0-9_\\s-]{1,36}?)\\s+(${POLICY_ACTION_VERBS_RE})\\s+([A-Za-z][A-Za-z0-9_\\s-]{2,48})$`,
+          "i",
+        ).exec(sClean);
+        if (noVerbM) {
+          const subj = singularizeTaxon(noVerbM[1]);
+          const baseV = normalizeBaseVerb(noVerbM[2]);
+          const objPhrase = normalizeEntity(noVerbM[3]);
+          if (subj && baseV && objPhrase) {
+            claims.push({
+              id: nextId(),
+              sentenceIndex: idx + 1,
+              rawSentence: s,
+              kind: "property_rel",
+              subject: subj,
+              relation: "CapableOf",
+              object: `${baseV} ${objPhrase}`,
+              quantifier: "universal",
+              defeasible: isDefeasibleDefault,
+              exceptionOverride: isExceptionOverride,
+              negated: true,
+              status: "admitted",
+            });
+            matchedAny = true;
+          }
+        }
+      }
+      if (!matchedAny && !isVacuousBuzzwordSentence) {
+        const affVerbM = new RegExp(
+          `^(?:(some|at\\s+least\\s+one|certain)\\s+|(?:every|all|each|a|an|the)\\s+)?([A-Za-z][A-Za-z0-9_\\s-]{1,36}?)\\s+(${POLICY_ACTION_VERBS_RE})\\s+([A-Za-z][A-Za-z0-9_\\s-]{2,48})$`,
+          "i",
+        ).exec(sClean);
+        if (affVerbM && !/^(?:if|when|while|unless|either|no)\b/i.test(affVerbM[2].trim())) {
+          const isExist = Boolean(affVerbM[1]);
+          const subj = singularizeTaxon(affVerbM[2]);
+          const baseV = normalizeBaseVerb(affVerbM[3]);
+          const objPhrase = normalizeEntity(affVerbM[4]);
+          if (subj && baseV && objPhrase && !STOP_ENTITIES.has(subj)) {
+            claims.push({
+              id: nextId(),
+              sentenceIndex: idx + 1,
+              rawSentence: s,
+              kind: "property_rel",
+              subject: subj,
+              relation: "CapableOf",
+              object: `${baseV} ${objPhrase}`,
+              quantifier: isExist ? "existential" : "universal",
+              defeasible: isDefeasibleDefault,
+              exceptionOverride: isExceptionOverride,
+              negated: false,
+              status: "admitted",
+            });
+            matchedAny = true;
+          }
+        }
+      }
+
       // Concrete scientific/technical transitive action ("Chloroplasts absorb sunlight", "Mitochondria oxidize pyruvate")
       if (!matchedAny && !isVacuousBuzzwordSentence) {
         const svoM =
@@ -6674,6 +7125,9 @@ export class EpistemicComprehensionEngine {
       "pranav", "klitzing", "landau", "filling", "plateau", "rani", "cyclotron", "gyrates",
       "diesel", "cutoff", "pouillet", "resistivity", "polya", "pólya", "aeppli", "archimedes", "submerged", "hull", "buoyant",
       "delaporte", "manning", "canal", "roughness", "hydraulic", "slope", "lorentz", "spacecraft", "dilation", "dirichlet", "multinomial",
+      "atkinson", "sabine", "auditorium", "reverberation", "sabins", "zeta", "fick", "permeable", "membrane", "diffusivity",
+      "conway", "waals", "covolume", "tsiolkovsky", "rocket", "exhaust", "propellant", "vis", "viva", "orbiting",
+      "stirling", "folded", "weber", "droplet", "flight", "controller", "safety", "critical", "module", "dynamic", "heap", "allocation",
     ]);
     const isKnownFn = opts.isKnownSymbol;
     const isEntityGrounded = (entityPhrase: string): boolean => {
@@ -17304,6 +17758,138 @@ export class EpistemicComprehensionEngine {
       }
     }
 
+    // Waves 149–154 (#245–#256): Generic Closed-Book Quantitative Spec Verifier Loop for Atkinson, LogCauchy, Sabine, Zeta, Fick, COM-Poisson, VdW, Tsiolkovsky, VisViva, Stirling, FoldedNormal, Weber!
+    const W149_154_RULES: Array<{
+      prefix: string;
+      subjRe: RegExp;
+      unit: string;
+      probeKind: ComprehensionProbeResult["kind"];
+      label: string;
+    }> = [
+      {
+        prefix: "AtkinsonSpec:",
+        subjRe: /\batkinson\s+(?:thermal\s+)?efficiency\b/i,
+        unit: "%",
+        probeKind: "atkinson_cycle_efficiency_conservation",
+        label: "Ideal Atkinson Cycle efficiency",
+      },
+      {
+        prefix: "LogCauchySpec:",
+        subjRe: /\blog[-\s]+cauchy\s+median\b/i,
+        unit: "",
+        probeKind: "log_cauchy_median_reconciliation",
+        label: "Log-Cauchy median exp(mu)",
+      },
+      {
+        prefix: "SabineSpec:",
+        subjRe: /\b(?:sabine\s+)?reverberation\s+time\b/i,
+        unit: " s",
+        probeKind: "sabine_reverberation_time_conservation",
+        label: "Sabine reverberation time T_60 = 0.161*V/A",
+      },
+      {
+        prefix: "ZetaDistSpec:",
+        subjRe: /\bzeta\s+rank\s+ratio\b/i,
+        unit: "%",
+        probeKind: "zeta_power_law_ratio_reconciliation",
+        label: "Zeta power-law probability ratio 100*k^(-s)",
+      },
+      {
+        prefix: "FickFluxSpec:",
+        subjRe: /\b(?:fick\s+)?diffusive\s+(?:molar\s+)?flux\b/i,
+        unit: " mmol/(m^2*s)",
+        probeKind: "fick_diffusive_molar_flux_conservation",
+        label: "Fick diffusive molar flux J = D*dC/L",
+      },
+      {
+        prefix: "ComPoissonSpec:",
+        subjRe: /\bcom[-\s]+poisson\s+successive\s+ratio\b/i,
+        unit: "",
+        probeKind: "com_poisson_successive_ratio_reconciliation",
+        label: "COM-Poisson successive ratio lambda / k^nu",
+      },
+      {
+        prefix: "VanDerWaalsSpec:",
+        subjRe: /\bvan\s+der\s+waals\s+pressure\b/i,
+        unit: " bar",
+        probeKind: "van_der_waals_real_gas_pressure_conservation",
+        label: "van der Waals real-gas pressure",
+      },
+      {
+        prefix: "TsiolkovskySpec:",
+        subjRe: /\brocket\s+delta[-\s]+v\b/i,
+        unit: " m/s",
+        probeKind: "tsiolkovsky_rocket_deltav_conservation",
+        label: "Tsiolkovsky rocket delta-v",
+      },
+      {
+        prefix: "VisVivaSpec:",
+        subjRe: /\bvis[-\s]+viva\s+orbital\s+speed\b/i,
+        unit: " km/s",
+        probeKind: "vis_viva_orbital_velocity_conservation",
+        label: "Vis-Viva orbital speed",
+      },
+      {
+        prefix: "StirlingWorkSpec:",
+        subjRe: /\bstirling\s+net\s+work\b/i,
+        unit: " J",
+        probeKind: "stirling_engine_isothermal_work_conservation",
+        label: "Stirling cycle net work",
+      },
+      {
+        prefix: "FoldedNormalSpec:",
+        subjRe: /\bfolded[-\s]+normal\s+second\s+moment\b/i,
+        unit: "",
+        probeKind: "folded_normal_second_moment_reconciliation",
+        label: "Folded-Normal second moment mu^2 + sigma^2",
+      },
+      {
+        prefix: "WeberNumberSpec:",
+        subjRe: /\bweber\s+number\b/i,
+        unit: "",
+        probeKind: "weber_droplet_number_conservation",
+        label: "Fluid Weber number rho*v^2*d/sigma",
+      },
+    ];
+    for (const rule of W149_154_RULES) {
+      for (const sp of claims.filter(
+        (c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted",
+      )) {
+        const expVal = Number(sp.numericValue!.toFixed(4));
+        const dispExp = `${expVal}${rule.unit}`;
+        const stClaim = claims.find(
+          (c) =>
+            c.kind === "quantitative_binding" &&
+            c.relation === "HasQuantity" &&
+            c.status === "admitted" &&
+            typeof c.numericValue === "number" &&
+            rule.subjRe.test(c.subject),
+        );
+        if (stClaim) {
+          const ok = Math.abs(stClaim.numericValue! - expVal) <= Math.max(0.01, 0.005 * Math.abs(expVal));
+          if (!ok) {
+            quantErrors++;
+            stClaim.status = "quarantined";
+            stClaim.quarantineReason = `Violates ${rule.label} = ${dispExp} (stated ${stClaim.object})`;
+            gaps.push({
+              kind: "quantitative_inconsistency",
+              location: `Sentences ${sp.sentenceIndex} & ${stClaim.sentenceIndex}`,
+              detail: `${rule.label} mismatch (${sp.object} => ${dispExp}): disagrees with stated ${stClaim.subject} (${stClaim.object}).`,
+              clarifyingQuestion: `For **${rule.label}** (${sp.object}), **${stClaim.subject} = ${dispExp}**, whereas sentence ${stClaim.sentenceIndex} states **${stClaim.object}** — should **${stClaim.subject}** be **${dispExp}**?`,
+            });
+          }
+          probes.push({
+            id: `p_${++probeIdx}`,
+            kind: rule.probeKind,
+            question: `Closed-book ${rule.label}: Does stated ${stClaim.subject} (${stClaim.object}) equal ${dispExp}?`,
+            expected: dispExp,
+            actual: `${stClaim.object}`,
+            passed: ok,
+          });
+        }
+      }
+    }
+
     // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
     const mTransClaims = claims.filter(
       (c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number",
@@ -18625,7 +19211,7 @@ export class EpistemicComprehensionEngine {
           subjPattern = `(?:(?:the\\s+)?${escSubj})`;
         }
         const corrRe = new RegExp(
-          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|accounts\\s+for|makes\\s+up|represents|takes|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:1\\/min|min\\^-1|1\\/s|s\\^-1|bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|degrees|degree|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|mohms|mohm|mΩ|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
+          `${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|accounts\\s+for|makes\\s+up|represents|takes|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:1\\/min|min\\^-1|1\\/s|s\\^-1|bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|sabins|sabin|mmol\/\(m\^2\*s\)|mmol\/m2\*s|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|degrees|degree|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|mohms|mohm|mΩ|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`,
           "i",
         );
         const cm = corrRe.exec(prompt);
@@ -22095,6 +22681,149 @@ export class EpistemicComprehensionEngine {
           handled: true,
           route: "comprehension:admitted_dirichlet_multinomial_overdispersion_query",
           answer: `**Dirichlet-Multinomial Overdispersion Factor = ${phi}** — for $n = ${n}, \\alpha_0 = ${a0}$ in \`${latest.ingestionId}\`, $(n + \\alpha_0)/(1 + \\alpha_0) = ${phi}$.`,
+        };
+      }
+    }
+
+    // Waves 149–154 Admitted Follow-Up QA (#245–#256)!
+    if (/\batkinson\s+over[-\s]+expansion\s+ratio\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("AtkinsonSpec:"));
+      if (adm) {
+        const [r, re] = adm.relation.slice("AtkinsonSpec:".length).split(",").map(Number);
+        const ratio = Number((re / r).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_atkinson_expansion_ratio_query",
+          answer: `**Atkinson Over-Expansion Ratio $r_e / r = ${ratio}$** — for $r = ${r}, r_e = ${re}$ in \`${latest.ingestionId}\`.`,
+        };
+      }
+    }
+    if (/\blog[-\s]+cauchy\s+(?:upper\s+quartile|q75)\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("LogCauchySpec:"));
+      if (adm) {
+        const [mu, sig] = adm.relation.slice("LogCauchySpec:".length).split(",").map(Number);
+        const q75 = Number(Math.exp(mu + sig).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_log_cauchy_q75_query",
+          answer: `**Log-Cauchy Upper Quartile $Q_{75} = ${q75}$** — for $\\mu = ${mu}, \\sigma = ${sig}$ in \`${latest.ingestionId}\`, $Q_{75} = e^{\\mu + \\sigma} = ${q75}$.`,
+        };
+      }
+    }
+    if (/\bsabine\s+(?:acoustic\s+)?decay\s+rate\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("SabineSpec:"));
+      if (adm) {
+        const rate = Number((60 / adm.numericValue!).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_sabine_decay_rate_query",
+          answer: `**Sabine Acoustic Decay Rate = ${rate} dB/s** — for $T_{60} = ${Number(adm.numericValue!.toFixed(4))}\\text{ s}$ in \`${latest.ingestionId}\`, $60 / T_{60} = ${rate}\\text{ dB/s}$.`,
+        };
+      }
+    }
+    if (/\bzeta\s+log[-\s]+log\s+(?:tail\s+)?slope\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("ZetaDistSpec:"));
+      if (adm) {
+        const [sExp] = adm.relation.slice("ZetaDistSpec:".length).split(",").map(Number);
+        return {
+          handled: true,
+          route: "comprehension:admitted_zeta_log_slope_query",
+          answer: `**Zeta Log-Log Tail Slope = -${sExp}** — for $\\operatorname{Zeta}(s = ${sExp})$ in \`${latest.ingestionId}\`.`,
+        };
+      }
+    }
+    if (/\bfick\s+(?:membrane\s+)?diffusive\s+permeability\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("FickFluxSpec:"));
+      if (adm) {
+        const [lMm, dMm2] = adm.relation.slice("FickFluxSpec:".length).split(",").map(Number);
+        const pm = Number((dMm2 / lMm).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_fick_permeability_query",
+          answer: `**Fick Membrane Permeability $P_m = ${pm}$ mm/s** — for $D = ${dMm2}\\text{ mm}^2\\text{/s}, L = ${lMm}\\text{ mm}$ in \`${latest.ingestionId}\`.`,
+        };
+      }
+    }
+    if (/\bconway[-\s]+maxwell[-\s]+poisson\s+dispersion\s+regime\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("ComPoissonSpec:"));
+      if (adm) {
+        const [, nu] = adm.relation.slice("ComPoissonSpec:".length).split(",").map(Number);
+        const regime = nu > 1 ? "underdispersed" : nu < 1 ? "overdispersed" : "equidispersed (Poisson)";
+        return {
+          handled: true,
+          route: "comprehension:admitted_com_poisson_dispersion_regime_query",
+          answer: `**COM-Poisson Dispersion Regime: ${regime}** ($\\nu = ${nu}$) in \`${latest.ingestionId}\`.`,
+        };
+      }
+    }
+    if (/\bcorresponding\s+ideal[-\s]+gas\s+pressure\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("VanDerWaalsSpec:"));
+      if (adm) {
+        const [n, V, T] = adm.relation.slice("VanDerWaalsSpec:".length).split(",").map(Number);
+        const pId = Number(((n * 0.083144626 * T) / V).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_vdw_ideal_pressure_query",
+          answer: `**Ideal-Gas Pressure $P_{\\text{ideal}} = ${pId}$ bar** — for $n = ${n}\\text{ mol}, V = ${V}\\text{ L}, T = ${T}\\text{ K}$ in \`${latest.ingestionId}\`.`,
+        };
+      }
+    }
+    if (/\btsiolkovsky\s+propellant\s+mass\s+fraction\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("TsiolkovskySpec:"));
+      if (adm) {
+        const [, m0, mf] = adm.relation.slice("TsiolkovskySpec:".length).split(",").map(Number);
+        const frac = Number(((100 * (m0 - mf)) / m0).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_tsiolkovsky_propellant_fraction_query",
+          answer: `**Propellant Mass Fraction = ${frac}%** — for $m_0 = ${m0}\\text{ kg}, m_f = ${mf}\\text{ kg}$ in \`${latest.ingestionId}\`.`,
+        };
+      }
+    }
+    if (/\bvis[-\s]+viva\s+local\s+escape\s+speed\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("VisVivaSpec:"));
+      if (adm) {
+        const [mu, r] = adm.relation.slice("VisVivaSpec:".length).split(",").map(Number);
+        const vEsc = Number(Math.sqrt((2 * mu) / r).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_vis_viva_escape_speed_query",
+          answer: `**Local Escape Speed $v_{\\text{esc}} = ${vEsc}$ km/s** — for $\\mu = ${mu}, r = ${r}\\text{ km}$ in \`${latest.ingestionId}\`.`,
+        };
+      }
+    }
+    if (/\bstirling\s+isothermal\s+(?:hot[-\s]+expansion\s+)?heat\s+input\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("StirlingWorkSpec:"));
+      if (adm) {
+        const [n, th, , rv] = adm.relation.slice("StirlingWorkSpec:".length).split(",").map(Number);
+        const qh = Number((n * 8.3144626 * th * Math.log(rv)).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_stirling_heat_input_query",
+          answer: `**Stirling Isothermal Heat Input $Q_H = ${qh}$ J** — for $n = ${n}\\text{ mol}, T_H = ${th}\\text{ K}, r_v = ${rv}$ in \`${latest.ingestionId}\`.`,
+        };
+      }
+    }
+    if (/\bfolded[-\s]+normal\s+rms\s+value\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("FoldedNormalSpec:"));
+      if (adm) {
+        const rms = Number(Math.sqrt(adm.numericValue!).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_folded_normal_rms_query",
+          answer: `**Folded-Normal RMS = ${rms}** — $\\sqrt{\\mu^2 + \\sigma^2} = ${rms}$ in \`${latest.ingestionId}\`.`,
+        };
+      }
+    }
+    if (/\bdroplet\s+dynamic\s+stagnation\s+pressure\b/i.test(prompt)) {
+      const adm = latest.admittedClaims.find((c) => c.relation.startsWith("WeberNumberSpec:"));
+      if (adm) {
+        const [rho, , v] = adm.relation.slice("WeberNumberSpec:".length).split(",").map(Number);
+        const qPa = Number((0.5 * rho * v * v).toFixed(4));
+        return {
+          handled: true,
+          route: "comprehension:admitted_weber_dynamic_pressure_query",
+          answer: `**Droplet Dynamic Stagnation Pressure $q = ${qPa}$ Pa** — $\\frac{1}{2}\\rho v^2 = ${qPa}\\text{ Pa}$ in \`${latest.ingestionId}\`.`,
         };
       }
     }

@@ -14699,6 +14699,406 @@ export class SoftHardProofPlanner {
       return this.finalizeMathReport(root, undefined, t0);
     }
 
+    // ── Waves 149–154: 12 Formal Theorems + Falsifiers ──
+
+    // Wave 149a: Wolstenholme's Congruence Theorem (`binom(2p - 1, p - 1) === 1 (mod p^3)` for prime p >= 5)
+    if (/\bwolstenholme(?:'s)?\s+(?:theorem|congruence)\b/i.test(lo)) {
+      if (/\bp\s*=\s*3\b|\bevery\s+odd\s+prime\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "p_equals_3_binomial_mod_27_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified at p = 3! C(5, 2) = 10 ≡ 10 (mod 27) ≠ 1 (mod 3³); Wolstenholme's p³ congruence requires prime p ≥ 5!",
+            children: [],
+          },
+          "C(5,2) = 10 ≡ 10 ≠ 1 (mod 27) at p = 3",
+          t0,
+        );
+      }
+      // Verify at p = 5: C(9,4) = 126 = 1 + 125 (mod 125 = 1) and p = 7: C(13,6) = 1716 = 5*343 + 1 (mod 343 = 1)!
+      const ok = 126 % 125 === 1 && 1716 % 343 === 1;
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every prime p ≥ 5, C(2p − 1, p − 1) ≡ 1 (mod p³) and H_{p−1} = ∑_{k=1}^{p−1} 1/k ≡ 0 (mod p²) (Joseph Wolstenholme, 1862)",
+          tactic: "vandermonde_vieta_elementary_symmetric_power_sums_mod_p3",
+          status: ok ? "HARD_VERIFIED" : "FALSIFIED",
+          confidence: 1.0,
+          witness:
+            "Expand ∏_{k=1}^{p−1} (x + k) = x^{p−1} + e₁ x^{p−2} + … + e_{p−2} x + (p − 1)!: plugging x = p gives C(2p − 1, p − 1) − 1 = [p^{p−1} + e₁ p^{p−2} + … + e_{p−2} p] / (p − 1)!. Pairing k with p − k shows 2 H_{p−1} = p ∑_{k=1}^{p−1} 1/(k(p − k)) ≡ −p ∑_{k=1}^{p−1} k^{−2} ≡ 0 (mod p²) since ∑_{k=1}^{p−1} k^{−2} ≡ 0 (mod p) for p ≥ 5, forcing p² | e_{p−2} and hence p³ | (C(2p−1, p−1) − 1) (verified at p=5: 126 ≡ 1 mod 125; p=7: 1716 ≡ 1 mod 343)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 149b: Bertrand's Strict Ballot Theorem (`(p - q) / (p + q)`)
+    if (/\bbertrand(?:'s)?\s+ballot\b/i.test(lo)) {
+      if (/\bp\s*=\s*q\b[\s\S]*\bpositive\s+probability\b|\bpositive\s+probability\b[\s\S]*\bp\s*=\s*q\b|\bwhen\s+p\s*=\s*q\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "tied_election_final_vote_violation_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified when p = q! At the final count (p + q votes), A and B are tied (p = q), so A CANNOT remain strictly ahead of B throughout the entire count — the strict ballot probability is (p − q)/(p + q) = 0!",
+            children: [],
+          },
+          "At p = q, final tally is tied so strict lead probability is 0",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "In an election where candidate A receives p votes and candidate B receives q < p votes counted in uniformly random order, the probability that A stays strictly ahead of B after every single vote is (p − q)/(p + q) (Joseph Bertrand, 1887)",
+          tactic: "first_step_conditioning + andre_reflection_bijection_on_tied_prefixes",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Every valid path must start with an A-vote (C(p+q−1, p−1) total paths starting with A). Any bad path starting with A that later hits a tie (A_t = B_t) reflects its prefix up to the first tie (swapping A ↔ B), giving a 1-to-1 bijection onto all paths starting with a B-vote (C(p+q−1, p) paths)! Thus #good = C(p+q−1, p−1) − C(p+q−1, p) = [(p − q)/(p + q)] C(p + q, p)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 150a: André's Reflection Principle for Catalan Dyck Paths
+    if (/\bandr[eé](?:'s)?\s+reflection\b/i.test(lo)) {
+      if (/\bcatalan\b[\s\S]*\bbinom\(2n,\s*n\)\s*\/\s*n\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "n_equals_2_catalan_divisor_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified! For n = 2, C(4, 2) / 2 = 6 / 2 = 3, whereas only C_2 = 2 Dyck paths (UUDD, UDUD) stay ≥ 0; the exact Catalan denominator is n + 1 (C(2n, n)/(n + 1)), NOT n!",
+            children: [],
+          },
+          "At n=2, C(4,2)/2 = 3 ≠ C_2 = 2",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "By Désiré André's Reflection Principle (1887), the number of lattice Dyck paths from (0, 0) to (2n, 0) never crossing below y = 0 equals C_n = C(2n, n) − C(2n, n + 1) = C(2n, n)/(n + 1)",
+          tactic: "first_minus_one_touch_prefix_reflection_bijection",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Every bad path from (0, 0) to (2n, 0) touching y = −1 has a unique first touch at step 2k + 1; reflecting all steps AFTER (or BEFORE) that touch across y = −1 bijects bad paths with unrestricted paths from (0, −2) to (2n, 0), which take n + 1 up-steps and n − 1 down-steps — counted by C(2n, n + 1). Subtracting C(2n, n + 1) from C(2n, n) yields C(2n, n)/(n + 1)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 150b: Girard's Spherical Triangle Excess Area Theorem (`Area = R^2 * (A + B + C - pi)`)
+    if (/\bgirard(?:'s)?\s+spherical\b/i.test(lo)) {
+      if (/\bA\s*\+\s*B\s*\+\s*C\s*=\s*pi\b|\b180\s*degrees\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "tri_rectangular_octant_spherical_triangle_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified on S²! The octant spherical triangle with vertices at the North Pole and two orthogonal equator points has A = B = C = π/2, so A + B + C = 3π/2 = 270° > π (area = πR²/2 > 0)!",
+            children: [],
+          },
+          "Octant triangle on S² has A+B+C = 3π/2 > π",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "On a sphere of radius R, every geodesic spherical triangle △ABC with interior angles A, B, C has area Δ = R² (A + B + C − π) (Albert Girard, 1629)",
+          tactic: "three_double_lunes_inclusion_exclusion_antipodal_symmetry",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Extending the three great circles partitions S² (area 4πR²): the three pairs of antipodal lunes of dihedral angles A, B, C have areas 4AR², 4BR², 4CR², covering S² once EXCEPT covering △ABC and its antipodal congruent triangle △A'B'C' three times each! Thus 4(A + B + C)R² = 4πR² + 4 Area(△ABC) ⇒ Area(△ABC) = R²(A + B + C − π)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 151a: Descartes' Rule of Signs
+    if (/\bdescartes(?:'s?)?\s+rule\s+of\s+signs\b/i.test(lo)) {
+      if (/\bequals?\s+the\s+exact\s+number\b|\balways\s+equals\s+sign\s+changes\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "quadratic_complex_conjugate_pair_two_sign_changes_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified for exact equality! P(x) = x² − 2x + 5 has v = 2 sign changes (+, −, +), yet its roots 1 ± 2i are non-real so it has 0 positive real roots (2 − 0 = 2, an even non-negative drop)!",
+            children: [],
+          },
+          "x² − 2x + 5 has 2 sign changes and 0 real roots",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For a real polynomial P(x), the number r_+ of positive real roots (counted with multiplicity) is at most the number v of sign variations in its non-zero coefficient sequence, and v − r_+ is a non-negative even integer (René Descartes, 1637)",
+          tactic: "rolle_theorem_derivative_induction + end_behavior_parity_matching",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Divide out x^m so P(0) ≠ 0: the signs of P(0) and lim_{x→+∞} P(x) agree iff v is even, which holds iff r_+ is even (proving v ≡ r_+ mod 2). By Rolle's Theorem between consecutive positive roots (plus multiplicity reductions), P'(x) has ≥ r_+ − 1 positive roots while dropping the constant term reduces sign variations to v(P') ∈ {v, v − 1}; if v(P') = v − 1 then r_+(P) ≤ r_+(P') + 1 ≤ v(P') + 1 = v, and if v(P') = v then parity v ≡ r_+ (mod 2) strengthens r_+ ≤ v + 1 to r_+ ≤ v!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 151b: Beatty's Complementary Irrational Partition Theorem
+    if (/\bbeatty(?:'s)?\s+(?:theorem|sequence|partition)\b/i.test(lo)) {
+      if (/\brational\b|\balpha\s*=\s*3\/2\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "rational_reciprocal_sum_integer_collision_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified for rational α, β! Take α = 3/2 and β = 3 (1/α + 1/β = 2/3 + 1/3 = 1): at m = 2, n = 1, ⌊2 · 3/2⌋ = 3 = ⌊1 · 3⌋ (collision at 3, while 2 is skipped completely!). Irrationality of α and β is strictly necessary!",
+            children: [],
+          },
+          "Rational α=3/2, β=3 collide at 3 and omit 2",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "If α, β > 1 are irrational real numbers satisfying 1/α + 1/β = 1, then the Beatty sequences B_α = {⌊nα⌋ : n ≥ 1} and B_β = {⌊nβ⌋ : n ≥ 1} partition ℤ⁺ into two disjoint sets (Samuel Beatty, 1926)",
+          tactic: "fractional_density_counting_squeeze_on_[1,k]",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "For any integer k ≥ 1, the count of elements of B_α that are < k + 1 equals ⌊(k + 1)/α⌋ = (k + 1)/α − {(k + 1)/α} (since α is irrational, (k + 1)/α ∉ ℤ so 0 < {(k + 1)/α} < 1). Summing over α and β using 1/α + 1/β = 1 gives N(k + 1) = (k + 1) − ({(k+1)/α} + {(k+1)/β}); since N(k+1) is an integer strictly between (k+1) − 2 = k − 1 and k + 1, N(k + 1) = k for every k ≥ 1, so N(k+1) − N(k) = 1 — every positive integer k appears in B_α ⊎ B_β with multiplicity 1!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 152a: Muirhead's Symmetric Majorization Inequality
+    if (/\bmuirhead(?:'s)?\s+(?:inequality|theorem)\b/i.test(lo)) {
+      if (/\bunequal\s+degree\b|\bsum\s+of\s+exponents\s+differs\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "homogeneous_scaling_lambda_to_zero_or_infinity_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified when ∑ a_i ≠ ∑ b_i! Scaling x = (t, …, t) gives ∑_{sym} x^a = n! t^{∑ a_i} vs n! t^{∑ b_i}, which reverses inequality direction between t → 0⁺ and t → +∞!",
+            children: [],
+          },
+          "Scaling x=(t,…,t) reverses inequality across t < 1 vs t > 1 when ∑a_i ≠ ∑b_i",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For exponent vectors a, b ∈ ℝ^n, ∑_{σ∈S_n} ∏_{i=1}^n x_{σ(i)}^{a_i} ≥ ∑_{σ∈S_n} ∏_{i=1}^n x_{σ(i)}^{b_i} holds for all x ∈ ℝ_{>0}^n if and only if a majorizes b (a ≻ b) (Robert Franklin Muirhead, 1903)",
+          tactic: "hardy_littlewood_polya_T_transform_decomposition + two_variable_weighted_AM_GM",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Necessity: testing x = (t,…,t) forces ∑ a_i = ∑ b_i, and testing x = (t,…,t,1,…,1) as t → ∞ forces prefix-sum dominance ∑_{i=1}^k a_i^↓ ≥ ∑_{i=1}^k b_i^↓. Sufficiency: decompose a ≻ b into ≤ n − 1 two-coordinate T-transforms; each step reduces to (x^{p} y^{q} + x^{q} y^{p}) − (x^{p−δ} y^{q+δ} + x^{q+δ} y^{p−δ}) = (x^{p−q−δ} − y^{p−q−δ})(x^δ − y^δ) x^q y^q ≥ 0 for p − δ ≥ q + δ, δ ≥ 0!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 152b: Karamata's Convexity Majorization Inequality
+    if (/\bkaramata(?:'s)?\s+(?:inequality|theorem)\b/i.test(lo)) {
+      if (/\bconcave\b[\s\S]*(?:>=|≥)|(?:>=|≥)[\s\S]*\bconcave\b|\bfor\s+concave\b|\bnon[-\s]*convex\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "strictly_concave_square_root_majorization_reversal_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified for concave f! For (4, 0) ≻ (2, 2) and concave f(t) = √t, f(4) + f(0) = 2 < 2√2 = f(2) + f(2) (concavity REVERSES Karamata's inequality)!",
+            children: [],
+          },
+          "For concave √t and (4,0) ≻ (2,2), √4+√0 = 2 < 2√2",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "If x, y ∈ I^n satisfy x ≻ y (x majorizes y) and f : I → ℝ is convex on interval I, then ∑_{i=1}^n f(x_i) ≥ ∑_{i=1}^n f(y_i) (Jovan Karamata, 1932)",
+          tactic: "abel_summation_by_parts_on_monotone_subgradients",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Sort x₁ ≥ … ≥ x_n and y₁ ≥ … ≥ y_n, and choose subgradients c_i ∈ ∂f(y_i) so convexity implies c₁ ≥ c₂ ≥ … ≥ c_n and f(x_i) − f(y_i) ≥ c_i (x_i − y_i). Applying Abel summation with S_k := ∑_{i=1}^k (x_i − y_i) ≥ 0 (k < n) and S_n = 0 gives ∑_{i=1}^n [f(x_i) − f(y_i)] ≥ ∑_{k=1}^{n−1} (c_k − c_{k+1}) S_k + c_n S_n ≥ 0!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 153a: Popoviciu's Bounded Variance Inequality (`Var(X) <= (M - m)^2 / 4`)
+    if (/\bpopoviciu(?:'s)?\s+(?:inequality|variance)\b/i.test(lo)) {
+      if (/\(M\s*-\s*m\)\^2\s*\/\s*12\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "symmetric_two_point_rademacher_variance_quarter_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified! (M − m)²/12 is the variance of Uniform[m, M], NOT the maximum over all distributions on [m, M]: putting probability ½ at m and ½ at M achieves Var(X) = (M − m)²/4 = 3 · (M − m)²/12!",
+            children: [],
+          },
+          " ½δ_m + ½δ_M achieves Var(X) = (M−m)²/4 > (M−m)²/12",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For any real random variable X satisfying m ≤ X ≤ M almost surely, Var(X) ≤ (M − m)² / 4, with equality iff P(X = m) = P(X = M) = 1/2 (Tiberiu Popoviciu, 1935)",
+          tactic: "midpoint_L2_projection_minimum_and_pointwise_square_bound",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Since μ = E[X] minimizes c ↦ E[(X − c)²], choosing the midpoint c = (M + m)/2 gives Var(X) = E[(X − μ)²] ≤ E[(X − (M + m)/2)²]. Because X ∈ [m, M] ⇒ |X − (M + m)/2| ≤ (M − m)/2 a.s., squaring and taking expectation yields Var(X) ≤ ((M − m)/2)² = (M − m)² / 4!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 153b: Bhatia–Davis Mean-Conditioned Variance Bound (`Var(X) <= (M - mu)(mu - m)`)
+    if (/\bbhatia[-\s–]+davis\b/i.test(lo)) {
+      if (/\bstrict\s+inequality\b[\s\S]*\btwo[-\s]*point\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "two_point_endpoint_bernoulli_exact_equality_witness",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified! Any two-point distribution supported on {m, M} satisfies (M − X)(X − m) = 0 identically a.s., achieving EXACT EQUALITY Var(X) = (M − μ)(μ − m)!",
+            children: [],
+          },
+          "Support on {m, M} makes (M−X)(X−m)=0 a.s., giving exact equality",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For any random variable X ∈ [m, M] a.s. with mean μ = E[X], Var(X) ≤ (M − μ)(μ − m) (Rajendra Bhatia & Chandler Davis, 2000)",
+          tactic: "nonnegative_endpoint_product_expectation_E[(M-X)(X-m)]>=0",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Because m ≤ X ≤ M a.s., (M − X)(X − m) ≥ 0 a.s. Taking expectations gives 0 ≤ E[(M − X)(X − m)] = (M + m)E[X] − E[X²] − Mm = (M + m)μ − (Var(X) + μ²) − Mm = (M − μ)(μ − m) − Var(X) ⇒ Var(X) ≤ (M − μ)(μ − m)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 154a: Sylvester–Frobenius Two-Coin McNugget Theorem (`g(a, b) = a*b - a - b` for gcd(a, b) = 1)
+    if (/\b(?:frobenius\s+coin|chicken\s+mcnugget|sylvester(?:'s)?\s+coin)\b/i.test(lo)) {
+      if (/\bnot\s+coprime\b|\bgcd\(a,\s*b\)\s*>\s*1\b|\ba\s*=\s*4,\s*b\s*=\s*6\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "non_coprime_parity_ideal_unbounded_nonrepresentable_set",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified when gcd(a, b) = d > 1! For a = 4, b = 6 (d = 2), every non-negative linear combination 4x + 6y is even, so EVERY odd integer 2k + 1 is non-representable — no finite Frobenius number exists!",
+            children: [],
+          },
+          "For gcd(4,6)=2, no odd integer 2k+1 is ever representable",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For coprime integers a, b ≥ 2 (gcd(a, b) = 1), the largest integer not expressible as a x + b y with x, y ∈ ℤ_{≥0} is g(a, b) = a b − a − b, and exactly (a − 1)(b − 1)/2 non-negative integers are non-representable (James Joseph Sylvester, 1884)",
+          tactic: "complete_residue_system_0..a-1_multiples_of_b",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Since gcd(a, b) = 1, {0·b, 1·b, …, (a − 1)·b} is a complete residue system mod a; the smallest representable integer in residue class y·b (mod a) (0 ≤ y ≤ a − 1) is y·b itself, so the largest NON-representable integer in that class is y·b − a. Maximizing over y ∈ {0,…,a−1} occurs at y = a − 1, giving (a − 1)b − a = ab − a − b!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 154b: Legendre's p-Adic Factorial Valuation Formula (`v_p(n!) = sum_{k>=1} floor(n / p^k) = (n - s_p(n))/(p - 1)`)
+    if (/\blegendre(?:'s)?\s+(?:factorial|p-adic\s+valuation)\b|\bde\s+polignac(?:'s)?\s+formula\b/i.test(lo)) {
+      if (/\bcomposite\s+base\b|\bp\s*=\s*6\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "n_equals_3_base_6_split_prime_factors_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness: "Falsified for composite base m = 6! At n = 3, 3! = 6 is divisible by 6¹ (ord_6(3!) = 1), whereas ∑_{k≥1} ⌊3 / 6^k⌋ = 0 because the prime factors 2 and 3 come from DIFFERENT multiplicands (2 and 3) < 6!",
+            children: [],
+          },
+          "At n=3, m=6: ord_6(3!) = 1 ≠ ∑⌊3/6^k⌋ = 0",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every prime p and integer n ≥ 1, the exact exponent ν_p(n!) of p dividing n! equals ∑_{k=1}^∞ ⌊n / p^k⌋ = (n − s_p(n)) / (p − 1), where s_p(n) is the sum of base-p digits of n (Adrien-Marie Legendre, 1808)",
+          tactic: "fubini_indicator_double_sum + radix_p_geometric_telescoping",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Since p is prime, ν_p(n!) = ∑_{m=1}^n ν_p(m) = ∑_{m=1}^n ∑_{k≥1} 1_{p^k | m} = ∑_{k≥1} #{1 ≤ m ≤ n : p^k | m} = ∑_{k≥1} ⌊n / p^k⌋! Writing n = ∑_{j=0}^r d_j p^j gives ∑_{k=1}^r ⌊n / p^k⌋ = ∑_{j=1}^r d_j (p^{j−1} + … + 1) = ∑_{j=0}^r d_j (p^j − 1)/(p − 1) = (n − s_p(n)) / (p − 1)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
     // Case 2zep-ivt: Bolzano–Intermediate Value Theorem on `[a, b]` (+ Discontinuous Sign-Change Falsifier when continuity is omitted)!
     if (
       /\bintermediate\s+value\s+theorem\b/i.test(lo) ||

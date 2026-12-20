@@ -13849,6 +13849,267 @@ const SESSIONS = [
       { prompt: "explain NVIDIA `Nemotron-H` Mamba-2 sparse attention hybrid", mustMatch: /Nemotron-H/ },
     ],
   },
+  {
+    sessionId: "wave149_atkinson_logcauchy_wolstenholme_ballot_horspool_audit24",
+    category: "Epistemic + Formal Proofs + Audit24 Math + Systems (Wave 149)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An ideal Atkinson cycle engine has compression ratio 8, expansion ratio 12, and adiabatic index 1.4. Atkinson thermal efficiency is 72%.",
+        mustMatch: /60\.1249%/,
+      },
+      { prompt: "Atkinson thermal efficiency is 60.1249%", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Atkinson over-expansion ratio?", mustMatch: /1\.5/ },
+      {
+        prompt: "Ingest and audit: A log-Cauchy distribution has location 2 and scale 1. Log-Cauchy median is 12.",
+        mustMatch: /7\.3891/,
+      },
+      { prompt: "Log-Cauchy median is 7.3891", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the log-Cauchy upper quartile?", mustMatch: /20\.0855/ },
+      {
+        prompt:
+          "Ingest and audit: Every flight controller is a safety-critical module. No safety-critical module uses dynamic heap allocation. Flight controller uses dynamic heap allocation.",
+        mustMatch: /NOT_UNDERSTOOD|PARTIALLY_UNDERSTOOD/,
+      },
+      { prompt: "prove Wolstenholme's congruence theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Wolstenholme's theorem holds for p = 3", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Bertrand's ballot theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Bertrand's ballot theorem gives positive probability when p = q", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement Nigel Horspool's `BoyerMooreHorspool` string search in Python",
+        mustMatch: /class BoyerMooreHorspool/,
+        pyAssert: "assert BoyerMooreHorspool('abra').search('zz_abracadabra') == 3",
+      },
+      {
+        prompt: "add `bmh_count_non_overlapping(bmh, text)` to BoyerMooreHorspool",
+        mustMatch: /def bmh_count_non_overlapping/,
+        pyAssert: "assert bmh_count_non_overlapping(BoyerMooreHorspool('aa'), 'aaaaa') == 2",
+      },
+      { prompt: "solve x^3 - 6x^2 + 11x - 6 = 0", mustMatch: /x_\{1\} = 1[\s\S]*x_\{2\} = 2[\s\S]*x_\{3\} = 3/ },
+      { prompt: "find the GCD, LCM, and prime factorization of 360 and 84", mustMatch: /\*\*12\*\*[\s\S]*\*\*2520\*\*/ },
+      { prompt: "For X ~ Poisson(4), what is P(X <= 2)?", mustMatch: /0\.238103/ },
+      { prompt: "explain Linux `MAP_SYNC` on DAX persistent memory", mustMatch: /MAP_SYNC/ },
+      { prompt: "how does `Coroot` perform zero-instrumentation eBPF observability?", mustMatch: /Coroot/ },
+      { prompt: "explain `DeepSeek-VL2` dynamic tiling and MLA MoE", mustMatch: /DeepSeek-VL2/ },
+      {
+        prompt:
+          "For an Atkinson cycle with compression ratio 8, expansion ratio 12, and adiabatic index 1.4, compute thermal efficiency",
+        mustMatch: /60\.1249%/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave150_sabine_zeta_andre_girard_sqrttree_qwen25vl",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 150)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An auditorium hall of volume 2000 m^3 has total acoustic absorption 80.5 sabins. Reverberation time is 6.5 s.",
+        mustMatch: /4 s/,
+      },
+      { prompt: "Reverberation time is 4 s", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Sabine acoustic decay rate?", mustMatch: /15 dB\/s/ },
+      {
+        prompt: "Ingest and audit: A Zeta power-law distribution with exponent 3 is compared at rank 2. Zeta rank ratio is 25%.",
+        mustMatch: /12\.5%/,
+      },
+      { prompt: "Zeta rank ratio is 12.5%", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Zeta log-log tail slope?", mustMatch: /-3/ },
+      { prompt: "prove Andre's reflection principle for Catalan Dyck paths", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Andre's reflection principle gives Catalan count binom(2n, n)/n", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Girard's spherical triangle area theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Girard's spherical theorem that A + B + C = 180 degrees on S^2", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `SqrtTree` block prefix-suffix range query in Python",
+        mustMatch: /class SqrtTree/,
+        pyAssert: "assert SqrtTree([3,1,4,1,5,9]).query_sum(1, 4) == 11",
+      },
+      {
+        prompt: "add `sqrt_tree_point_rebuild(st, idx, new_val)` to SqrtTree",
+        mustMatch: /def sqrt_tree_point_rebuild/,
+        pyAssert: "st = SqrtTree([1,2,3,4,5,6]); sqrt_tree_point_rebuild(st, 2, 10); assert st.query_sum(0, 5) == 28",
+      },
+      { prompt: "explain Linux `FAN_FS_ERROR` superblock error monitoring", mustMatch: /FAN_FS_ERROR/ },
+      { prompt: "how does `Hydra Postgres` embed columnar vectorized OLAP?", mustMatch: /Hydra Postgres/ },
+      { prompt: "explain `Qwen2.5-VL` windowed ViT and absolute-time MRoPE", mustMatch: /Qwen2\.5-VL/ },
+      {
+        prompt: "Using Sabine's equation for room volume 2000 m^3 and absorption 80.5 sabins, compute reverberation time",
+        mustMatch: /4\.00|4/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave151_fick_compoisson_descartes_beatty_venice_molmo",
+    category: "Epistemic (250th Family!) + Proofs + Code + Systems (Wave 151)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A permeable membrane of thickness 2 mm with diffusivity 0.5 mm^2/s sustains concentration drop 12 mol/m3. Diffusive molar flux is 7 mmol/(m^2*s).",
+        mustMatch: /3 mmol/,
+      },
+      { prompt: "Diffusive molar flux is 3 mmol/(m^2*s)", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Fick membrane diffusive permeability?", mustMatch: /0\.25/ },
+      {
+        prompt:
+          "Ingest and audit: A Conway-Maxwell-Poisson distribution with rate 6 and dispersion 2 is evaluated at count 2. COM-Poisson successive ratio is 3.",
+        mustMatch: /1\.5/,
+      },
+      { prompt: "COM-Poisson successive ratio is 1.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Conway-Maxwell-Poisson dispersion regime?", mustMatch: /underdispersed/ },
+      { prompt: "prove Descartes' rule of signs", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Descartes' rule of signs always equals sign changes", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Beatty's partition theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Beatty's theorem for rational alpha = 3/2 and beta = 3", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `VeniceTechniqueSet` global offset heap in Python",
+        mustMatch: /class VeniceTechniqueSet/,
+        pyAssert: "vs = VeniceTechniqueSet(); vs.add(7); vs.add_to_all(-3); assert vs.peek_min() == 4",
+      },
+      {
+        prompt: "add `venice_pop_min(vs)` to VeniceTechniqueSet",
+        mustMatch: /def venice_pop_min/,
+        pyAssert: "vs = VeniceTechniqueSet(); vs.add(10); vs.add_to_all(5); assert venice_pop_min(vs) == 15",
+      },
+      { prompt: "explain Linux `PR_SET_PDEATHSIG` parent-thread exit caveat", mustMatch: /PR_SET_PDEATHSIG/ },
+      { prompt: "how does `Neon Pageserver` materialize Postgres pages on S3?", mustMatch: /Pageserver/ },
+      { prompt: "explain AI2 `Molmo` and `PixMo` 2D pixel pointing", mustMatch: /Molmo/ },
+      {
+        prompt: "Using Fick's law for thickness 2 mm, diffusivity 0.5 mm^2/s, and concentration drop 12 mol/m3, compute flux",
+        mustMatch: /3 mmol/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave152_vdw_tsiolkovsky_muirhead_karamata_monoqueue_kimik15",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 152)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A van der Waals gas of 2 mol occupies volume 5 L at 300 K with attraction 3.5 L^2*bar/mol^2 and covolume 0.05 L/mol. Van der Waals pressure is 12.5 bar.",
+        mustMatch: /9\.621 bar/,
+      },
+      { prompt: "Van der Waals pressure is 9.621 bar", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the corresponding ideal-gas pressure?", mustMatch: /9\.9774/ },
+      {
+        prompt:
+          "Ingest and audit: A rocket stage with exhaust velocity 3000 m/s burns from wet mass 4000 kg to dry mass 1000 kg. Rocket delta-v is 5500 m/s.",
+        mustMatch: /4158\.8831/,
+      },
+      { prompt: "Rocket delta-v is 4158.8831 m/s", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Tsiolkovsky propellant mass fraction?", mustMatch: /75%/ },
+      { prompt: "prove Muirhead's inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Muirhead's inequality when sum of exponents differs", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Karamata's inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Karamata's inequality sum f(x_i) >= sum f(y_i) for concave f", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `MonotoneMinQueue` in Python",
+        mustMatch: /class MonotoneMinQueue/,
+        pyAssert: "mq = MonotoneMinQueue(); mq.push(5); mq.push(2); assert mq.get_min() == 2",
+      },
+      {
+        prompt: "add `sliding_window_minima(arr, k)` to MonotoneMinQueue",
+        mustMatch: /def sliding_window_minima/,
+        pyAssert: "assert sliding_window_minima([4, 2, 12, 3, 1, 6], 3) == [2, 2, 1, 1]",
+      },
+      { prompt: "explain Linux `O_TMPFILE` and `linkat`", mustMatch: /O_TMPFILE/ },
+      { prompt: "how does `OrioleDB` eliminate Postgres VACUUM bloat?", mustMatch: /OrioleDB/ },
+      { prompt: "explain `Kimi k1.5` Long2Short RL", mustMatch: /Kimi k1\.5/ },
+      {
+        prompt: "For a van der Waals gas of 2 mol in volume 5 L at 300 K with attraction 3.5 and covolume 0.05, compute pressure",
+        mustMatch: /9\.621 bar/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave153_visviva_stirling_popoviciu_bhatiadavis_neumaier_s1",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 153)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An orbiting spacecraft under gravitational parameter 360000 km^3/s^2 is at radius 8000 km on semi-major axis 40000 km. Vis-viva orbital speed is 12 km/s.",
+        mustMatch: /9 km\/s/,
+      },
+      { prompt: "Vis-viva orbital speed is 9 km/s", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the vis-viva local escape speed?", mustMatch: /9\.4868/ },
+      {
+        prompt:
+          "Ingest and audit: An ideal Stirling engine with 2 mol working gas operates between 600 K and 300 K at volume ratio 2. Stirling net work is 5000 J.",
+        mustMatch: /3457\.8878 J/,
+      },
+      { prompt: "Stirling net work is 3457.8878 J", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Stirling isothermal heat input?", mustMatch: /6915\.7756/ },
+      { prompt: "prove Popoviciu's variance inequality", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Popoviciu's variance inequality bounds every variable by (M - m)^2 / 12",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove the Bhatia-Davis variance inequality", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Bhatia-Davis bound holds with strict inequality on two-point distributions",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `NeumaierAccumulator` compensated summation in Python",
+        mustMatch: /class NeumaierAccumulator/,
+        pyAssert: "a = NeumaierAccumulator()\nfor x in [1.0, 1e16, 1.0, -1e16]: a.add(x)\nassert a.result() == 2.0",
+      },
+      {
+        prompt: "add `neumaier_dot_product(u, v)` to NeumaierAccumulator",
+        mustMatch: /def neumaier_dot_product/,
+        pyAssert: "assert neumaier_dot_product([1.0, 1e16, 1.0, -1e16], [1.0, 1.0, 1.0, 1.0]) == 2.0",
+      },
+      { prompt: "explain Linux `F_SETLEASE` file lease delegation", mustMatch: /F_SETLEASE/ },
+      { prompt: "how does `ClickHouse Keeper` replace JVM ZooKeeper?", mustMatch: /ClickHouse Keeper/ },
+      { prompt: "explain `OpenVLA` dual DINOv2 and SigLIP robot action tokenization", mustMatch: /OpenVLA[\s\S]*DINOv2/ },
+      {
+        prompt:
+          "Using the vis-viva equation for gravitational parameter 360000, radius 8000 km, and semi-major axis 40000 km, compute speed",
+        mustMatch: /9 km\/s/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave154_foldednormal_weber_mcnugget_legendre_welford_pi0",
+    category: "Epistemic (256th Family!) + Proofs + Code + Systems (Wave 154)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A folded-normal distribution has underlying mean 3 and underlying std 4. Folded-normal second moment is 16.",
+        mustMatch: /25/,
+      },
+      { prompt: "Folded-normal second moment is 25", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the folded-normal RMS value?", mustMatch: /\b5\b/ },
+      {
+        prompt:
+          "Ingest and audit: A liquid droplet of density 1000 kg/m3 and diameter 2 mm travels at speed 3 m/s with surface tension 0.072 N/m. Weber number is 400.",
+        mustMatch: /250/,
+      },
+      { prompt: "Weber number is 250", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the droplet dynamic stagnation pressure?", mustMatch: /4500/ },
+      { prompt: "prove the Chicken McNugget Frobenius coin theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Frobenius coin theorem for a = 4, b = 6", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Legendre's factorial p-adic valuation formula", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Legendre's factorial formula for composite base p = 6", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `WelfordOnlineStats` single-pass variance in Python",
+        mustMatch: /class WelfordOnlineStats/,
+        pyAssert: "w = WelfordOnlineStats(); [w.update(x) for x in [2.0, 4.0]]; assert abs(w.population_variance() - 1.0) < 1e-9",
+      },
+      {
+        prompt: "add `chan_parallel_merge_welford(a, b)` to WelfordOnlineStats",
+        mustMatch: /def chan_parallel_merge_welford/,
+        pyAssert:
+          "a, b = WelfordOnlineStats(), WelfordOnlineStats()\nfor x in [10.0, 12.0]: a.update(x)\nfor x in [14.0, 16.0]: b.update(x)\nassert abs(chan_parallel_merge_welford(a, b).population_variance() - 5.0) < 1e-9",
+      },
+      { prompt: "explain Linux `CLONE_INTO_CGROUP` in clone3", mustMatch: /CLONE_INTO_CGROUP/ },
+      { prompt: "how does `Manticore Search` combine RT full-text and columnar storage?", mustMatch: /Manticore Search/ },
+      { prompt: "explain `Physical Intelligence pi0` flow matching action expert", mustMatch: /Flow Matching/ },
+      {
+        prompt: "Compute the Weber number for density 1000 kg/m3, diameter 2 mm, speed 3 m/s, and surface tension 0.072 N/m",
+        mustMatch: /250/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

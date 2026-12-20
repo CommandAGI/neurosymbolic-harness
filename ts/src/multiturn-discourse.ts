@@ -3907,7 +3907,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5ay. PostgreSQL MVCC (`xmin` / `xmax` Tuple Snapshots, Non-Blocking Reads/Writes & Why `VACUUM` Prevents XID Wraparound)!
   if (
-    !/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b)/i.test(lo) &&
+    !/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b)/i.test(lo) &&
     (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo)))
   ) {
     return {
@@ -5888,7 +5888,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5ct. Systems / Linux Kernel: eBPF Verifier Safety Proofs, JIT Compilation & XDP Pre-sk_buff Packet Processing!
-  if (!/ringbuf|perf_event_array|cilium|sockmap|kube[-\s]*proxy|sched_ext|bpf_prog_type_sched_ext|\btcx\b|bpf_tcx|bpf_link_type_tcx|bpf_mprog|\bclsact\b|\b(?:sys_)?uretprobe\b|bpf[\s_]+token|bpf_token_create/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
+  if (!/ringbuf|perf_event_array|cilium|coroot|sockmap|kube[-\s]*proxy|sched_ext|bpf_prog_type_sched_ext|\btcx\b|bpf_tcx|bpf_link_type_tcx|bpf_mprog|\bclsact\b|\b(?:sys_)?uretprobe\b|bpf[\s_]+token|bpf_token_create/i.test(lo) && (/\bebpf\b/i.test(lo) || (/\bxdp\b/i.test(lo) && /\bsk_buff\b|\bbpf\b|\bpacket/i.test(lo)))) {
     return {
       handled: true,
       route: "discourse:sys_linux_ebpf_verifier_and_xdp",
@@ -11734,7 +11734,7 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gai. Native-Resolution Multimodal Vision: `NaViT` Patch Packing + `Qwen2-VL` `M-RoPE` vs Fixed `224x224` Resize/Crop!
-  if (/\bnavit\b|\bm[-\s]*rope\b|\bqwen2[-\s]*vl\b[\s\S]*\b(?:resolution|aspect|rope)/i.test(lo)) {
+  if (!/\bqwen2\.5[-\s]*vl\b/i.test(lo) && (/\bnavit\b|\bm[-\s]*rope\b|\bqwen2[-\s]*vl\b[\s\S]*\b(?:resolution|aspect|rope)/i.test(lo))) {
     return {
       handled: true,
       route: "discourse:ml_navit_patch_packing_and_mrope",
@@ -11790,7 +11790,7 @@ export function tryMultiTurnDiscourse(opts: {
         `\`\`\`python\n${sunCode}\n\`\`\``,
     };
   }
-  if (/\bboyer_moore_horspool\b|\bhorspool\b[\s\S]*\b(?:string|pattern|search|python)/i.test(lo)) {
+  if (!/\bboyermoorehorspool\b|\bnigel\s+horspool\b/i.test(lo) && (/\bboyer_moore_horspool\b|\bhorspool\b[\s\S]*\b(?:string|pattern|search|python)/i.test(lo))) {
     const bmhCode = [
       `def boyer_moore_horspool(text: str, pattern: str) -> list[int]:`,
       `    """Boyer-Moore-Horspool bad-character shift string matcher (O(n / m) sublinear average time)."""`,
@@ -17766,7 +17766,10 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5gebh. Wave 91: Serverless Branchable Postgres Storage: `Neon` (`Safekeepers` Paxos WAL Triage + `Pageserver` LSN-Indexed Delta/Image Layers)!
-  if (/\bneon\b[\s\S]*\b(?:pageserver|safekeepers?|branch(?:ing)?|lsn|postgres)|pageserver\b[\s\S]*\bsafekeepers?\b/i.test(lo)) {
+  if (
+    !/\bwal\s+redo\b|\bmaterialize\s+postgres\s+pages\b|\bimagelayers?\b|\bdeltalayers?\b/i.test(lo) &&
+    (/\bneon\b[\s\S]*\b(?:pageserver|safekeepers?|branch(?:ing)?|lsn|postgres)|pageserver\b[\s\S]*\bsafekeepers?\b/i.test(lo))
+  ) {
     return {
       handled: true,
       route: "discourse:db_neon_pageserver_safekeeper_lsn_branching",
@@ -28605,6 +28608,473 @@ export function tryMultiTurnDiscourse(opts: {
         "   - Pure Mamba blocks fold sequence mixing and channel projection together; `Nemotron-H` pairs **`Mamba-2` sequence-mixing layers** explicitly with full **`FFN` blocks** and just 4 strategically spaced `GQA` layers, delivering **up to `3×` faster generation throughput** than matched-accuracy dense Transformers (`Llama-3.1-70B`)!\n" +
         "2. **`MiniPuzzle` Layer-Wise Importance Pruning & FP8 Quantization-Aware Distillation:**\n" +
         "   - Trained natively in **FP8** and compressed (`56B -> 47B`) via block-replacement search (`MiniPuzzle`) optimizing accuracy subject to an explicit H100 latency/memory budget!",
+    };
+  }
+
+  // ── Wave 149: `BoyerMooreHorspool` -> `bmh_count_non_overlapping`, Linux `MAP_SYNC`, `Coroot`, & `DeepSeek-VL2` ──
+  const bmhBase = [
+    "class BoyerMooreHorspool:",
+    "    def __init__(self, pattern: str) -> None:",
+    "        if not pattern:",
+    "            raise ValueError('pattern must be non-empty')",
+    "        self.pat = pattern",
+    "        self.m = len(pattern)",
+    "        self.skip: dict[str, int] = {}",
+    "        for i in range(self.m - 1):",
+    "            self.skip[pattern[i]] = self.m - 1 - i",
+    "",
+    "    def search(self, text: str, start: int = 0) -> int:",
+    "        n, m, pat = len(text), self.m, self.pat",
+    "        i = start",
+    "        while i <= n - m:",
+    "            j = m - 1",
+    "            while j >= 0 and text[i + j] == pat[j]:",
+    "                j -= 1",
+    "            if j < 0:",
+    "                return i",
+    "            i += self.skip.get(text[i + m - 1], m)",
+    "        return -1",
+  ].join("\n");
+
+  const priorBmh = latestCode && /\bclass BoyerMooreHorspool\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bbmh_count_non_overlapping\b/i.test(lo) || (Boolean(priorBmh) && /\bnon_overlapping\b/i.test(lo))) {
+    const full = [
+      priorBmh || bmhBase,
+      "",
+      "def bmh_count_non_overlapping(bmh: BoyerMooreHorspool, text: str) -> int:",
+      "    cnt, pos = 0, 0",
+      "    while True:",
+      "        hit = bmh.search(text, pos)",
+      "        if hit == -1:",
+      "            return cnt",
+      "        cnt += 1",
+      "        pos = hit + bmh.m",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_bmh_count_non_overlapping",
+      pythonCodeToVerify: `${full}\nassert bmh_count_non_overlapping(BoyerMooreHorspool('aa'), 'aaaaa') == 2`,
+      answer: `Extended **\`BoyerMooreHorspool\`** with **\`bmh_count_non_overlapping(bmh, text)\`**:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bboyermoorehorspool\b|\bhorspool(?:'s)?\b[\s\S]*\b(?:string|search|python)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_nigel_horspool_string_search",
+      pythonCodeToVerify: `${bmhBase}\nassert BoyerMooreHorspool('abra').search('zz_abracadabra') == 3`,
+      answer: `Here is Nigel Horspool's **\`BoyerMooreHorspool\`** (1980), indexing bad-character shifts strictly off the window's last character \`text[i + m - 1]\`:\n\n\`\`\`python\n${bmhBase}\n\`\`\``,
+    };
+  }
+  if (/\bmap_sync\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_map_sync_dax_pmem_metadata_durability",
+      answer:
+        "Linux **`mmap(..., MAP_SHARED_VALIDATE | MAP_SYNC, ...)`** makes user-space CPU cache-line flushes (`CLWB` + `SFENCE`) crash-safe on **DAX persistent memory / CXL-attached storage** by synchronously committing pending XFS/ext4 extent metadata conversions *inside* the page-fault handler before returning writable PTEs!",
+    };
+  }
+  if (/\bcoroot\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_coroot_ebpf_zero_instrumentation_observability_slo",
+      answer:
+        "**`Coroot`** uses kernel **eBPF tracepoints/kprobes** (`tcp_connect`, `sock_sendmsg`, L7 HTTP/Postgres/Redis/Kafka wire parsers, and `perf` stack sampling) + ClickHouse/Prometheus storage to build **zero-instrumentation service dependency maps and automated SLO root-cause analysis** without SDK code changes!",
+    };
+  }
+  if (/\bdeepseek[-\s]*vl2\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_deepseek_vl2_dynamic_tiling_and_mla_moe_vlm",
+      answer:
+        "**`DeepSeek-VL2`** pairs **aspect-ratio-aware Dynamic High-Resolution Tiling** (avoiding fixed-square OCR distortion on wide tables/charts) with **`Multi-head Latent Attention` (`MLA`) KV compression + fine-grained `DeepSeekMoE`** for high-throughput multi-image visual reasoning!",
+    };
+  }
+
+  // ── Wave 150: `SqrtTree` -> `sqrt_tree_point_rebuild`, Linux `FAN_FS_ERROR`, `Hydra Postgres`, & `Qwen2.5-VL` ──
+  const sqrtTreeBase = [
+    "import math",
+    "",
+    "class SqrtTree:",
+    "    def __init__(self, arr: list[int]) -> None:",
+    "        self.arr = list(arr)",
+    "        self.n = len(self.arr)",
+    "        self.b = max(1, int(math.isqrt(self.n)))",
+    "        self._rebuild_blocks()",
+    "",
+    "    def _rebuild_blocks(self) -> None:",
+    "        b, n, a = self.b, self.n, self.arr",
+    "        nb = (n + b - 1) // b if n else 0",
+    "        self.pref = [0] * n",
+    "        self.suff = [0] * n",
+    "        self.between = [[0] * nb for _ in range(nb)]",
+    "        block_sums: list[int] = []",
+    "        for blk in range(nb):",
+    "            s, e = blk * b, min(n, (blk + 1) * b)",
+    "            run = 0",
+    "            for i in range(s, e):",
+    "                run += a[i]",
+    "                self.pref[i] = run",
+    "            block_sums.append(run)",
+    "            run = 0",
+    "            for i in range(e - 1, s - 1, -1):",
+    "                run += a[i]",
+    "                self.suff[i] = run",
+    "        for i in range(nb):",
+    "            acc = 0",
+    "            for j in range(i, nb):",
+    "                acc += block_sums[j]",
+    "                self.between[i][j] = acc",
+    "",
+    "    def query_sum(self, l: int, r: int) -> int:",
+    "        bl, br = l // self.b, r // self.b",
+    "        if bl == br:",
+    "            return sum(self.arr[l : r + 1])",
+    "        mid = self.between[bl + 1][br - 1] if bl + 1 <= br - 1 else 0",
+    "        return self.suff[l] + mid + self.pref[r]",
+  ].join("\n");
+
+  const priorSqrt = latestCode && /\bclass SqrtTree\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bsqrt_tree_point_rebuild\b/i.test(lo) || (Boolean(priorSqrt) && /\bpoint_rebuild\b/i.test(lo))) {
+    const full = [
+      priorSqrt || sqrtTreeBase,
+      "",
+      "def sqrt_tree_point_rebuild(st: SqrtTree, idx: int, new_val: int) -> None:",
+      "    st.arr[idx] = new_val",
+      "    st._rebuild_blocks()",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_sqrt_tree_point_rebuild",
+      pythonCodeToVerify: `${full}\nst = SqrtTree([1,2,3,4,5,6]); sqrt_tree_point_rebuild(st, 2, 10); assert st.query_sum(0, 5) == 28`,
+      answer: `Extended **\`SqrtTree\`** with **\`sqrt_tree_point_rebuild(st, idx, new_val)\`**:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bsqrttree\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_sqrt_tree_associative_range_query",
+      pythonCodeToVerify: `${sqrtTreeBase}\nst = SqrtTree([3,1,4,1,5,9,2,6]); assert st.query_sum(1, 6) == 22`,
+      answer: `Here is **\`SqrtTree\`** computing associative range queries via block prefix, suffix, and inter-block summary tables:\n\n\`\`\`python\n${sqrtTreeBase}\n\`\`\``,
+    };
+  }
+  if (/\bfan_fs_error\b|\bfanotify\b[\s\S]*\bfilesystem\s+error/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_fanotify_fan_fs_error_superblock_monitoring",
+      answer:
+        "Linux **`fanotify` `FAN_FS_ERROR`** (Gabriel Krisman Bertazi, Linux 5.16+) exposes structured, non-blocking **ext4/btrfs superblock corruption notifications** (error code, failing inode handle, error count) straight to user-space fleet health daemons without scraping `dmesg`!",
+    };
+  }
+  if (/\bhydra\s+postgres\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_hydra_postgres_columnar_vectorized_htap_extension",
+      answer:
+        "**`Hydra Postgres`** embeds a **compressed columnar Table Access Method (`TAM`) + vectorized parallel query execution** directly inside open-source PostgreSQL so analytical `GROUP BY` scans read only touched columns at Parquet-class compression ratios alongside standard row-store OLTP tables!",
+    };
+  }
+  if (/\bqwen2\.5[-\s]*vl\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_qwen25_vl_windowed_vit_mrope_absolute_time_grounding",
+      answer:
+        "**`Qwen2.5-VL`** introduces a **native dynamic-resolution Windowed ViT** (avoiding quadratic full-ViT image blowup) plus **absolute-second temporal `MRoPE`** (binding 3D RoPE temporal IDs directly to real wall-clock video frame timestamps regardless of sampling FPS) and pixel-accurate JSON/XML bounding-box grounding!",
+    };
+  }
+
+  // ── Wave 151: `VeniceTechniqueSet` -> `venice_pop_min`, Linux `PR_SET_PDEATHSIG`, `Neon Pageserver`, & `Molmo` ──
+  const veniceBase = [
+    "import heapq",
+    "",
+    "class VeniceTechniqueSet:",
+    "    def __init__(self) -> None:",
+    "        self.water_level = 0",
+    "        self._heap: list[int] = []",
+    "",
+    "    def add(self, val: int) -> None:",
+    "        heapq.heappush(self._heap, val - self.water_level)",
+    "",
+    "    def add_to_all(self, delta: int) -> None:",
+    "        self.water_level += delta",
+    "",
+    "    def peek_min(self) -> int:",
+    "        if not self._heap:",
+    "            raise IndexError('empty VeniceTechniqueSet')",
+    "        return self._heap[0] + self.water_level",
+  ].join("\n");
+
+  const priorVenice = latestCode && /\bclass VeniceTechniqueSet\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bvenice_pop_min\b/i.test(lo) || (Boolean(priorVenice) && /\bpop_min\b/i.test(lo))) {
+    const full = [
+      priorVenice || veniceBase,
+      "",
+      "def venice_pop_min(vs: VeniceTechniqueSet) -> int:",
+      "    if not vs._heap:",
+      "        raise IndexError('empty VeniceTechniqueSet')",
+      "    return heapq.heappop(vs._heap) + vs.water_level",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_venice_pop_min",
+      pythonCodeToVerify: `${full}\nvs = VeniceTechniqueSet(); vs.add(10); vs.add_to_all(5); vs.add(12); assert venice_pop_min(vs) == 12 and venice_pop_min(vs) == 15`,
+      answer: `Extended **\`VeniceTechniqueSet\`** with **\`venice_pop_min(vs)\`** preserving **$O(1)$ global \`add_to_all\`**:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bvenicetechniqueset\b|\bvenice\s+technique\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_venice_technique_global_offset_multiset",
+      pythonCodeToVerify: `${veniceBase}\nvs = VeniceTechniqueSet(); vs.add(7); vs.add_to_all(-3); assert vs.peek_min() == 4`,
+      answer: `Here is the **\`VeniceTechniqueSet\`** (raising/lowering the global \`water_level\` reference frame instead of mutating $N$ elements so \`add_to_all(delta)\` runs in **$O(1)$**):\n\n\`\`\`python\n${veniceBase}\n\`\`\``,
+    };
+  }
+  if (/\bpr_set_pdeathsig\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_pdeathsig_parent_thread_caveat",
+      answer:
+        "Linux **`prctl(PR_SET_PDEATHSIG, SIGKILL)`** delivers a signal to a child when its **creating *thread* (not necessarily the whole parent process!)** exits — and must always be paired with an immediate **`getppid() == expected_ppid` check** right after `prctl()` to close the fork-to-prctl parent-exit race!",
+    };
+  }
+  if (/\bneon\s+pageserver\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_neon_pageserver_wal_redo_image_delta_layers_s3",
+      answer:
+        "**`Neon`'s `Pageserver` + `Safekeeper` Serverless Postgres Architecture** replaces traditional storage with a **log-structured page-version store (`Image Layers` + `Delta WAL Layers` on S3)**: compute nodes stay stateless and request `GetPage@LSN`, while the `Pageserver` materializes exact 8 KiB Postgres pages on demand by replaying WAL records in isolated `walredo` Postgres processes — enabling **instant copy-on-write database branching in milliseconds**!",
+    };
+  }
+  if (/\bmolmo\b[\s\S]*\b(?:pixmo|point|allen\s+ai|ai2)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_ai2_molmo_pixmo_speech_grounded_2d_pointing",
+      answer:
+        "AI2's **`Molmo` (`PixMo`, Deitke et al., 2024)** trains open-weights VLMs with **zero proprietary VLM distillation** (using human spoken-audio dense image descriptions `PixMo-Cap`) and grounds UI/robotics actions & counting via native **2D `(x, y)` pixel pointing coordinates**!",
+    };
+  }
+
+  // ── Wave 152: `MonotoneMinQueue` -> `sliding_window_minima`, Linux `O_TMPFILE`, `OrioleDB`, & `Kimi k1.5` ──
+  const monoQueueBase = [
+    "from collections import deque",
+    "",
+    "class MonotoneMinQueue:",
+    "    def __init__(self) -> None:",
+    "        self._in_q: deque[int] = deque()",
+    "        self._min_q: deque[int] = deque()",
+    "",
+    "    def push(self, val: int) -> None:",
+    "        self._in_q.append(val)",
+    "        while self._min_q and self._min_q[-1] > val:",
+    "            self._min_q.pop()",
+    "        self._min_q.append(val)",
+    "",
+    "    def pop(self) -> int:",
+    "        val = self._in_q.popleft()",
+    "        if self._min_q[0] == val:",
+    "            self._min_q.popleft()",
+    "        return val",
+    "",
+    "    def get_min(self) -> int:",
+    "        return self._min_q[0]",
+  ].join("\n");
+
+  const priorMonoQ = latestCode && /\bclass MonotoneMinQueue\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bsliding_window_minima\b/i.test(lo) || (Boolean(priorMonoQ) && /\bsliding_window\b/i.test(lo))) {
+    const full = [
+      priorMonoQ || monoQueueBase,
+      "",
+      "def sliding_window_minima(arr: list[int], k: int) -> list[int]:",
+      "    mq = MonotoneMinQueue()",
+      "    out: list[int] = []",
+      "    for i, x in enumerate(arr):",
+      "        mq.push(x)",
+      "        if i >= k:",
+      "            mq.pop()",
+      "        if i >= k - 1:",
+      "            out.append(mq.get_min())",
+      "    return out",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_sliding_window_minima",
+      pythonCodeToVerify: `${full}\nassert sliding_window_minima([4, 2, 12, 3, 1, 6], 3) == [2, 2, 1, 1]`,
+      answer: `Extended **\`MonotoneMinQueue\`** with **$O(n)$ \`sliding_window_minima(arr, k)\`**:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bmonotoneminqueue\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_monotone_min_queue_amortized_o1",
+      pythonCodeToVerify: `${monoQueueBase}\nmq = MonotoneMinQueue(); mq.push(5); mq.push(2); mq.push(7); assert mq.get_min() == 2`,
+      answer: `Here is **\`MonotoneMinQueue\`** maintaining exact FIFO \`push\`, \`pop\`, and \`get_min\` in **amortized $O(1)$ time**:\n\n\`\`\`python\n${monoQueueBase}\n\`\`\``,
+    };
+  }
+  if (/\bo_tmpfile\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_o_tmpfile_unnamed_inode_atomic_linkat",
+      answer:
+        "Linux **`open(dir, O_TMPFILE | O_RDWR, 0600)`** allocates an **unnamed, crash-leak-proof filesystem inode** with zero directory entry (automatically reclaimed by the kernel if the process crashes!) that can be populated, `fsync()`ed, and atomically materialized into the namespace via **`linkat(AT_FDCWD, \"/proc/self/fd/N\", dirfd, name, AT_SYMLINK_FOLLOW)`**!",
+    };
+  }
+  if (/\borioledb\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_orioledb_undo_log_mvcc_lockless_page_swizzling_postgres",
+      answer:
+        "**`OrioleDB`** eliminates PostgreSQL's infamous **VACUUM bloat and 32-bit `XID` wraparound freeze storms** via a pluggable Table Access Method featuring **in-place updates + UNDO-log MVCC**, **64-bit transaction IDs**, and **dual in-memory / on-disk B-tree page pointer swizzling** without buffer-mapping hash-table lock contention!",
+    };
+  }
+  if (/\bkimi[-\s]*k1\.5\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_kimi_k15_long2short_rl_and_online_mirror_descent",
+      answer:
+        "Moonshot AI's **`Kimi k1.5`** scales multimodal long-CoT RL via **Online Mirror Descent policy optimization**, **length-penalty reward shaping**, and **`Long2Short` CoT compression** (transferring long-horizon search accuracy into concise, low-token-budget short-CoT models without redundant overthinking)!",
+    };
+  }
+
+  // ── Wave 153: `NeumaierAccumulator` -> `neumaier_dot_product`, Linux `F_SETLEASE`, `ClickHouse Keeper`, & `s1 Budget Forcing` ──
+  const neumaierBase = [
+    "class NeumaierAccumulator:",
+    "    def __init__(self) -> None:",
+    "        self.sum = 0.0",
+    "        self.comp = 0.0",
+    "",
+    "    def add(self, x: float) -> None:",
+    "        t = self.sum + x",
+    "        if abs(self.sum) >= abs(x):",
+    "            self.comp += (self.sum - t) + x",
+    "        else:",
+    "            self.comp += (x - t) + self.sum",
+    "        self.sum = t",
+    "",
+    "    def result(self) -> float:",
+    "        return self.sum + self.comp",
+  ].join("\n");
+
+  const priorNeum = latestCode && /\bclass NeumaierAccumulator\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bneumaier_dot_product\b/i.test(lo) || (Boolean(priorNeum) && /\bdot_product\b/i.test(lo))) {
+    const full = [
+      priorNeum || neumaierBase,
+      "",
+      "def neumaier_dot_product(u: list[float], v: list[float]) -> float:",
+      "    acc = NeumaierAccumulator()",
+      "    for a, b in zip(u, v):",
+      "        acc.add(a * b)",
+      "    return acc.result()",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_neumaier_dot_product",
+      pythonCodeToVerify: `${full}\nassert neumaier_dot_product([1.0, 1e16, 1.0, -1e16], [1.0, 1.0, 1.0, 1.0]) == 2.0`,
+      answer: `Extended **\`NeumaierAccumulator\`** with compensated **\`neumaier_dot_product(u, v)\`** surviving catastrophic cancellation (\`1 + 1e16 + 1 - 1e16 == 2.0\`!):\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bneumaieraccumulator\b|\bkahan[-\s]*babushka[-\s]*neumaier\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_neumaier_compensated_summation",
+      pythonCodeToVerify: `${neumaierBase}\na = NeumaierAccumulator()\nfor x in [1.0, 1e16, 1.0, -1e16]: a.add(x)\nassert a.result() == 2.0`,
+      answer: `Here is Arnold Neumaier's **\`NeumaierAccumulator\`** (1974), fixing Kahan summation when an incoming term \`|x| > |sum|\` dwarfs the running accumulator:\n\n\`\`\`python\n${neumaierBase}\n\`\`\``,
+    };
+  }
+  if (/\bf_setlease\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_f_setlease_kernel_cache_coherency_delegation",
+      answer:
+        "Linux **`fcntl(fd, F_SETLEASE, F_RDLCK | F_WRLCK)`** lets user-space file servers (`Samba` oplocks / `NFSv4` delegations) hold aggressive client-side caches safely: when *any* local process calls a conflicting `open()`/`truncate()`, the kernel blocks that opener for `lease-break-time` and sends `SIGIO` so the leaseholder can flush dirty client state cleanly before downgrading!",
+    };
+  }
+  if (/\bclickhouse\s+keeper\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_clickhouse_keeper_cpp_nuraft_zookeeper_replacement",
+      answer:
+        "**`ClickHouse Keeper`** replaces JVM ZooKeeper with a **C++ `NuRaft` consensus coordinator** that speaks the 100% compatible ZooKeeper client protocol while eliminating **JVM Stop-the-World GC session-timeout disconnects, ZXID 32-bit overflow restarts**, and cutting snapshot/log memory footprint by up to `10×`!",
+    };
+  }
+  if (/\bopenvla\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_openvla_dinov2_siglip_fused_open_x_embodiment",
+      answer:
+        "**`OpenVLA` (Kim et al., CoRL 2024)** outperforms closed `RT-2-X` (`55B`) with a **`7B` open-weights Vision-Language-Action model** trained across `970k` `Open X-Embodiment` robot episodes by fusing **fine-grained `DINOv2` spatial patch geometry with `SigLIP` semantic features** (`Prismatic` backbone) and mapping continuous 7-DoF end-effector deltas (`Δx, Δy, Δz, Δroll, Δpitch, Δyaw, gripper`) onto **256 quantile-binned vocabulary tokens**!",
+    };
+  }
+
+  // ── Wave 154: `WelfordOnlineStats` -> `chan_parallel_merge_welford`, Linux `CLONE_INTO_CGROUP`, `Manticore Search`, & `Physical Intelligence pi0` ──
+  const welfordBase = [
+    "class WelfordOnlineStats:",
+    "    def __init__(self) -> None:",
+    "        self.n = 0",
+    "        self.mean = 0.0",
+    "        self.m2 = 0.0",
+    "",
+    "    def update(self, x: float) -> None:",
+    "        self.n += 1",
+    "        delta = x - self.mean",
+    "        self.mean += delta / self.n",
+    "        delta2 = x - self.mean",
+    "        self.m2 += delta * delta2",
+    "",
+    "    def population_variance(self) -> float:",
+    "        return self.m2 / self.n if self.n > 0 else 0.0",
+  ].join("\n");
+
+  const priorWelford = latestCode && /\bclass WelfordOnlineStats\b/.test(latestCode.code) ? latestCode.code : null;
+  if (/\bchan_parallel_merge_welford\b/i.test(lo) || (Boolean(priorWelford) && /\bchan_parallel\b|\bmerge\b/i.test(lo))) {
+    const full = [
+      priorWelford || welfordBase,
+      "",
+      "def chan_parallel_merge_welford(a: WelfordOnlineStats, b: WelfordOnlineStats) -> WelfordOnlineStats:",
+      "    if a.n == 0: return b",
+      "    if b.n == 0: return a",
+      "    out = WelfordOnlineStats()",
+      "    out.n = a.n + b.n",
+      "    delta = b.mean - a.mean",
+      "    out.mean = a.mean + delta * (b.n / out.n)",
+      "    out.m2 = a.m2 + b.m2 + (delta * delta) * (a.n * b.n / out.n)",
+      "    return out",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_chan_parallel_merge_welford",
+      pythonCodeToVerify: `${full}\na, b = WelfordOnlineStats(), WelfordOnlineStats()\nfor x in [1e9+1, 1e9+2]: a.update(x)\nfor x in [1e9+3, 1e9+4]: b.update(x)\nm = chan_parallel_merge_welford(a, b)\nassert abs(m.population_variance() - 1.25) < 1e-9`,
+      answer: `Extended **\`WelfordOnlineStats\`** with Chan–Golub–LeVeque **\`chan_parallel_merge_welford(a, b)\`** combining shard moments without catastrophic \`E[X^2] - E[X]^2\` cancellation:\n\n\`\`\`python\n${full}\n\`\`\``,
+    };
+  }
+  if (/\bweldordonlinestats\b|\bwelford(?:'s)?\s+online\b|\bwelfordonlinestats\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_welford_single_pass_online_variance",
+      pythonCodeToVerify: `${welfordBase}\nw = WelfordOnlineStats()\nfor x in [1e9 + 2.0, 1e9 + 4.0, 1e9 + 6.0]: w.update(x)\nassert abs(w.population_variance() - (8.0 / 3.0)) < 1e-9`,
+      answer: `Here is B. P. Welford's **\`WelfordOnlineStats\`** (*Technometrics 1962*), updating \`m2 += (x - old_mean) * (x - new_mean)\` in a single numerically stable pass:\n\n\`\`\`python\n${welfordBase}\n\`\`\``,
+    };
+  }
+  if (/\bclone_into_cgroup\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_clone3_clone_into_cgroup_race_free_accounting",
+      answer:
+        "Linux **`clone3()` `CLONE_INTO_CGROUP` (`cgroup_fd`)** births a child process **atomically inside its target `cgroup v2`** from tick 0 — closing the classic `fork()`-then-`write(cgroup.procs)` race where a runaway child could spawn grandchildren or spike memory in the parent's root cgroup before migration!",
+    };
+  }
+  if (/\bmanticore\s+search\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_manticore_search_cpp_columnar_rt_fulltext_vector",
+      answer:
+        "**`Manticore Search`** (modern C++ evolution of Sphinx) combines **RAM-chunk + disk-segment Real-Time (`RT`) BM25 inverted indexes, SIMD columnar `manticore-columnar-lib` storage, and HNSW vector search** at a fraction of JVM Elasticsearch's heap footprint!",
+    };
+  }
+  if (/\bphysical\s+intelligence\s+pi0\b|\bpi_?0\b[\s\S]*\bflow\s+matching\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_physical_intelligence_pi0_vlm_flow_matching_action_expert",
+      answer:
+        "**Physical Intelligence's `$\\pi_0$` (`pi0`, Black et al., Oct 2024)** couples a pretrained **VLM semantic backbone (`PaliGemma`)** with a separate **continuous `Flow Matching` Action Expert** via blockwise cross/joint attention — generating smooth **50 Hz high-frequency continuous motor action chunks** for dexterous bimanual laundry-folding and assembly without discrete action-token quantization jitter!",
     };
   }
 

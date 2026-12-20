@@ -252,7 +252,10 @@ export function extractTypedBindingsFromPrompt(prompt: string): {
   ) {
     domainSignals.push("rc", "physics.electronics");
   }
-  if (/\bideal\s+gas|moles?\b.*\bkelvin|\bpv\s*=\s*nrt|stoichiometr/i.test(lower)) {
+  if (
+    !/\b(van\s+der\s+waals|covolume|real[-\s]+gas|peng[-\s]*robinson|redlich[-\s]*kwong|virial)\b/i.test(lower) &&
+    /\bideal\s+gas|moles?\b.*\bkelvin|\bpv\s*=\s*nrt|stoichiometr/i.test(lower)
+  ) {
     domainSignals.push("ideal_gas", "chemistry.stoichiometry");
   }
   if (

@@ -75,10 +75,12 @@ export function groundAffordancesAndRoles(prompt, baseBindings) {
             unboundQuantities.mass = massMention.rawToken;
         }
     }
-    // 2. Elastic Mass-Spring Affordance
+    // 2. Elastic Mass-Spring Affordance (exclude fluid surface-tension / Weber / capillary regimes where N/m is γ, not Hookean stiffness k, and density kg/m3 is not lumped mass)
     const stiffMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_STIFFNESS));
     const massMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_MASS));
-    if (stiffMention && massMention) {
+    if (stiffMention &&
+        massMention &&
+        !/\b(?:surface\s+tension|weber\s+number|bond\s+number|capillary|droplets?|jurin|kg\/m\^?3)\b/i.test(lo)) {
         signals.push("spring", "physics.mechanics");
         if (bindings.stiffness === undefined)
             bindings.stiffness = stiffMention.rawToken;
@@ -101,11 +103,14 @@ export function groundAffordancesAndRoles(prompt, baseBindings) {
         if (bindings.time === undefined && rcTimeMention)
             bindings.time = rcTimeMention.rawToken;
     }
-    // 4. Ideal Gas Stoichiometry Affordance
+    // 4. Ideal Gas Stoichiometry Affordance (exclude real-gas / van der Waals / covolume equations of state where PV = nRT assumption fails)
     const molMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_SUBSTANCE));
     const tempMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_TEMPERATURE));
     const volMention = mentions.find((q) => dimsEqual(q.quantity.dims, DIM_VOLUME));
-    if (molMention && tempMention && volMention && !/\b(oil|fry|ice\s+cube)\b/i.test(lo)) {
+    if (molMention &&
+        tempMention &&
+        volMention &&
+        !/\b(oil|fry|ice\s+cube|van\s+der\s+waals|covolume|real[-\s]+gas|peng[-\s]*robinson|redlich[-\s]*kwong|virial)\b/i.test(lo)) {
         signals.push("ideal_gas", "chemistry.stoichiometry");
         if (bindings.moles === undefined)
             bindings.moles = molMention.rawToken;

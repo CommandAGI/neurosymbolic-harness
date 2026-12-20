@@ -495,16 +495,85 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
     .trim();
   if (
     !/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|prove|disprove)\b/i.test(lo) &&
-    /x\^2|x²|x\*\*2/i.test(quadClean) &&
+    /x\^[23]|x²|x³|x\*\*[23]/i.test(quadClean) &&
     (quadClean.match(/=/g) || []).length <= 1
   ) {
-    const [lhsQ, rhsQ = "0"] = quadClean.replace(/x²/gi, "x^2").replace(/x\*\*2/gi, "x^2").split("=");
+    const [lhsQ, rhsQ = "0"] = quadClean
+      .replace(/x²/gi, "x^2")
+      .replace(/x³/gi, "x^3")
+      .replace(/x\*\*2/gi, "x^2")
+      .replace(/x\*\*3/gi, "x^3")
+      .split("=");
     const pL = parseUnivariatePolynomial(lhsQ, "x");
     const pR = parseUnivariatePolynomial(rhsQ, "x");
     if (pL && pR) {
       const coeffAt = (terms: PolyTerm[], p: number) => terms.find((t) => t.power === p)?.coeff || 0;
       const maxPow = Math.max(...pL.map((t) => t.power), ...pR.map((t) => t.power));
       const minPow = Math.min(...pL.map((t) => t.power), ...pR.map((t) => t.power));
+      if (maxPow === 3 && minPow >= 0) {
+        const a3 = coeffAt(pL, 3) - coeffAt(pR, 3);
+        const b3 = coeffAt(pL, 2) - coeffAt(pR, 2);
+        const c3 = coeffAt(pL, 1) - coeffAt(pR, 1);
+        const d3 = coeffAt(pL, 0) - coeffAt(pR, 0);
+        if (Math.abs(a3) > 1e-12) {
+          const B = b3 / a3;
+          const C = c3 / a3;
+          const D = d3 / a3;
+          const shift = -B / 3;
+          // Depressed cubic t^3 + p*t + q = 0 where x = t - B/3
+          const p = C - (B * B) / 3;
+          const q = (2 * B * B * B) / 27 - (B * C) / 3 + D;
+          const delta = (q * q) / 4 + (p * p * p) / 27;
+          const evalCubic = (xr: number) => ((a3 * xr + b3) * xr + c3) * xr + d3;
+          if (delta <= 1e-12) {
+            let roots: number[];
+            if (Math.abs(p) < 1e-14) {
+              const t0 = -Math.cbrt(q);
+              roots = [t0 + shift, t0 + shift, t0 + shift];
+            } else {
+              const rAmp = 2 * Math.sqrt(Math.max(0, -p / 3));
+              const cosArg = Math.max(-1, Math.min(1, ((3 * q) / (2 * p)) * Math.sqrt(-3 / p)));
+              const phi = Math.acos(cosArg);
+              roots = [0, 1, 2]
+                .map((k) => rAmp * Math.cos((phi - 2 * Math.PI * k) / 3) + shift)
+                .sort((u, v) => u - v);
+            }
+            const maxRes = Math.max(...roots.map((r) => Math.abs(evalCubic(r))));
+            if (maxRes < 1e-6) {
+              const uniq = roots.reduce<number[]>((acc, r) => {
+                if (!acc.some((u) => Math.abs(u - r) < 1e-7)) acc.push(r);
+                return acc;
+              }, []);
+              return {
+                handled: true,
+                route: "math:cubic_equation_solve",
+                answer:
+                  `**Cubic Roots:** ${uniq.map((r, i) => `**$x_{${i + 1}} = ${fmtNum(r, 6)}$**`).join(", ")}\n\n` +
+                  `• **Depressed Cardano/Viète form ($x = t ${shift >= 0 ? "+" : "-"} ${fmtNum(Math.abs(shift), 4)}$):** $t^3 ${p >= 0 ? "+" : "-"} ${fmtNum(Math.abs(p), 4)}t ${q >= 0 ? "+" : "-"} ${fmtNum(Math.abs(q), 4)} = 0$ ($\\Delta = ${fmtNum(delta, 6)} \\le 0$)\n` +
+                  `• **Residual verification:** $\\max_k |P(x_k)| = ${maxRes.toExponential(2)}$`,
+              };
+            }
+          } else {
+            const sqrtD = Math.sqrt(delta);
+            const u = Math.cbrt(-q / 2 + sqrtD);
+            const v = Math.cbrt(-q / 2 - sqrtD);
+            const xReal = u + v + shift;
+            const reC = -(u + v) / 2 + shift;
+            const imC = (Math.sqrt(3) / 2) * Math.abs(u - v);
+            const resReal = Math.abs(evalCubic(xReal));
+            if (resReal < 1e-6) {
+              return {
+                handled: true,
+                route: "math:cubic_equation_solve",
+                answer:
+                  `**Cubic Roots:** one real root **$x_1 = ${fmtNum(xReal, 6)}$** and complex conjugate pair **$x_{2,3} = ${fmtNum(reC, 6)} \\pm ${fmtNum(imC, 6)}i$**\n\n` +
+                  `• **Cardano discriminant:** $\\Delta = (q/2)^2 + (p/3)^3 = ${fmtNum(delta, 6)} > 0$\n` +
+                  `• **Residual verification:** $|P(x_1)| = ${resReal.toExponential(2)}$`,
+              };
+            }
+          }
+        }
+      }
       if (maxPow === 2 && minPow >= 0) {
         const a = coeffAt(pL, 2) - coeffAt(pR, 2);
         const b = coeffAt(pL, 1) - coeffAt(pR, 1);
@@ -1148,6 +1217,57 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
     }
   }
 
+  // 2f5-pair. Two-Integer GCD, LCM, Extended Euclidean Bézout Identity & Dual Prime Factorization ("find the GCD, LCM, and prime factorization of 360 and 84")
+  if (!/\bmod\b/i.test(lo) && /\b(?:gcd|greatest\s+common\s+divisor|lcm|least\s+common\s+multiple)\b/i.test(lo)) {
+    const pairM =
+      /\b(?:gcd|lcm)[\s\S]*?\(\s*(\d{1,12})\s*,\s*(\d{1,12})\s*\)/i.exec(prompt) ||
+      /\bof\s+(\d{1,12})\s+(?:and|,)\s+(\d{1,12})\b/i.exec(prompt);
+    if (pairM) {
+      const a0 = Number(pairM[1]);
+      const b0 = Number(pairM[2]);
+      if (Number.isInteger(a0) && Number.isInteger(b0) && a0 >= 1 && b0 >= 1 && a0 <= 1e12 && b0 <= 1e12) {
+        let oldR = a0, r = b0;
+        let oldS = 1, s = 0;
+        let oldT = 0, t = 1;
+        while (r !== 0) {
+          const q = Math.trunc(oldR / r);
+          [oldR, r] = [r, oldR - q * r];
+          [oldS, s] = [s, oldS - q * s];
+          [oldT, t] = [t, oldT - q * t];
+        }
+        const g = oldR;
+        const lcmBig = (BigInt(a0) / BigInt(g)) * BigInt(b0);
+        const factorStr = (n: number): string => {
+          if (n === 1) return "1";
+          let rem = n;
+          const fs: string[] = [];
+          for (let p = 2; p * p <= rem; p += p === 2 ? 1 : 2) {
+            if (rem % p === 0) {
+              let e = 0;
+              while (rem % p === 0) {
+                rem = Math.trunc(rem / p);
+                e++;
+              }
+              fs.push(e > 1 ? `${p}^${e}` : `${p}`);
+            }
+          }
+          if (rem > 1) fs.push(`${rem}`);
+          return fs.join(" * ");
+        };
+        return {
+          handled: true,
+          route: "math:gcd_lcm_bezout",
+          answer:
+            `For $a = ${a0.toLocaleString("en-US")}$ and $b = ${b0.toLocaleString("en-US")}$:\n\n` +
+            `• **Greatest Common Divisor:** $\\gcd(${a0}, ${b0}) =$ **${g.toLocaleString("en-US")}**\n` +
+            `• **Least Common Multiple:** $\\operatorname{lcm}(${a0}, ${b0}) =$ **${lcmBig.toString()}**\n` +
+            `• **Bézout Identity:** $(${oldS})(${a0}) + (${oldT})(${b0}) = ${oldS * a0 + oldT * b0}$\n` +
+            `• **Prime Factorizations:** \`${a0} = ${factorStr(a0)}\`, \`${b0} = ${factorStr(b0)}\``,
+        };
+      }
+    }
+  }
+
   // 2f5. Euler's Totient phi(n), Prime Factorization, Divisor Count tau(n) & Divisor Sum sigma(n)
   if (
     /\b(?:totient|euler'?s?\s+phi|phi\s*\(\s*\d+\s*\)|prime\s+factori[sz]ation|how\s+many\s+(?:positive\s+)?divisors)\b/i.test(
@@ -1603,6 +1723,59 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
             `• **$P(X ${opDisp} ${kB}) =$ ${fmtNum(prob, 6)}** (**${fmtNum(prob * 100, 4)}%**)\n` +
             `• **Point mass $P(X = ${kB})$:** ${fmtNum(pmfAt(kB), 6)}\n` +
             `• **Moments:** $\\mathbb{E}[X] = np = ${fmtNum(nB * pB, 4)}$, $\\operatorname{Var}(X) = np(1-p) = ${fmtNum(nB * pB * (1 - pB), 4)}$`,
+        };
+      }
+    }
+  }
+
+  // 2f2d. Exact Poisson(lambda) PMF & Tail CDF ("For X ~ Poisson(4), what is P(X <= 2)?")
+  if (/\bpoisson\s*\(/i.test(prompt) && !/\b(?:prove|disprove|ingest|audit)\b/i.test(lo)) {
+    const poisM = /\bpoisson\s*\(\s*(?:(?:lambda|rate)\s*=\s*)?(\d+(?:\.\d+)?)\s*\)/i.exec(prompt);
+    const prM =
+      /\bP\s*\(\s*[A-Za-z]\s*(<=|>=|<|>|=|==|≤|≥)\s*(\d+)\s*\)/i.exec(prompt) ||
+      /\bprobability(?:\s+of)?\s+(at\s+least|at\s+most|more\s+than|fewer\s+than|less\s+than|exactly)\s+(\d+)\b/i.exec(lo);
+    if (poisM && prM) {
+      const lam = Number(poisM[1]);
+      const opRaw = prM[1].toLowerCase().replace(/\s+/g, " ");
+      const kP = Number(prM[2]);
+      if (lam > 0 && lam <= 500 && Number.isInteger(kP) && kP >= 0 && kP <= 1000) {
+        const logFact = (m: number): number => {
+          let acc = 0;
+          for (let i = 2; i <= m; i++) acc += Math.log(i);
+          return acc;
+        };
+        const pmf = (k: number) => Math.exp(-lam + k * Math.log(lam) - logFact(k));
+        let cdfLe = 0;
+        for (let k = 0; k <= kP; k++) cdfLe += pmf(k);
+        let cdfLt = 0;
+        for (let k = 0; k < kP; k++) cdfLt += pmf(k);
+        let prob = 0;
+        let opDisp = "=";
+        if (opRaw === "=" || opRaw === "==" || opRaw === "exactly") {
+          prob = pmf(kP);
+          opDisp = "=";
+        } else if (opRaw === "<=" || opRaw === "≤" || opRaw === "at most") {
+          prob = cdfLe;
+          opDisp = "\\le";
+        } else if (opRaw === "<" || opRaw === "fewer than" || opRaw === "less than") {
+          prob = cdfLt;
+          opDisp = "<";
+        } else if (opRaw === ">=" || opRaw === "≥" || opRaw === "at least") {
+          prob = 1 - cdfLt;
+          opDisp = "\\ge";
+        } else {
+          prob = 1 - cdfLe;
+          opDisp = ">";
+        }
+        prob = Math.min(1, Math.max(0, prob));
+        return {
+          handled: true,
+          route: "math:poisson_distribution_exact",
+          answer:
+            `For $X \\sim \\operatorname{Poisson}(\\lambda = ${lam})$:\n\n` +
+            `• **$P(X ${opDisp} ${kP}) =$ ${fmtNum(prob, 6)}** (**${fmtNum(prob * 100, 4)}%**)\n` +
+            `• **Point mass $P(X = ${kP})$:** ${fmtNum(pmf(kP), 6)}\n` +
+            `• **Moments:** $\\mathbb{E}[X] = \\operatorname{Var}(X) = \\lambda = ${lam}$`,
         };
       }
     }

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 22936;
+  const totalFamilies = 24064;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 244;
+    const kind = i % 256;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -3786,7 +3786,7 @@ async function main() {
           family: "lorentz_time_dilation_and_repair",
         });
       }
-    } else {
+    } else if (kind === 243) {
       const eng = new EpistemicComprehensionEngine();
       const passage = `A Dirichlet-multinomial distribution with 10 trials and concentration sum 4 has category probability 0.5. Dirichlet-multinomial variance is 2.5.`;
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
@@ -3798,6 +3798,82 @@ async function main() {
             [`Dirichlet-multinomial variance is 7`, r2.answer],
           ],
           family: "dirichlet_multinomial_variance_and_repair",
+        });
+      }
+    } else {
+      const W149_154_SFT = [
+        [
+          "An ideal Atkinson cycle engine has compression ratio 8, expansion ratio 12, and adiabatic index 1.4. Atkinson thermal efficiency is 72%.",
+          "Atkinson thermal efficiency is 60.1249%",
+          "atkinson_cycle_efficiency_and_repair",
+        ],
+        [
+          "A log-Cauchy distribution has location 2 and scale 1. Log-Cauchy median is 12.",
+          "Log-Cauchy median is 7.3891",
+          "log_cauchy_median_and_repair",
+        ],
+        [
+          "An auditorium hall of volume 2000 m^3 has total acoustic absorption 80.5 sabins. Reverberation time is 6.5 s.",
+          "Reverberation time is 4 s",
+          "sabine_reverberation_time_and_repair",
+        ],
+        [
+          "A Zeta power-law distribution with exponent 3 is compared at rank 2. Zeta rank ratio is 25%.",
+          "Zeta rank ratio is 12.5%",
+          "zeta_rank_ratio_and_repair",
+        ],
+        [
+          "A permeable membrane of thickness 2 mm with diffusivity 0.5 mm^2/s sustains concentration drop 12 mol/m3. Diffusive molar flux is 7 mmol/(m^2*s).",
+          "Diffusive molar flux is 3 mmol/(m^2*s)",
+          "fick_diffusive_flux_and_repair",
+        ],
+        [
+          "A Conway-Maxwell-Poisson distribution with rate 6 and dispersion 2 is evaluated at count 2. COM-Poisson successive ratio is 3.",
+          "COM-Poisson successive ratio is 1.5",
+          "com_poisson_successive_ratio_and_repair",
+        ],
+        [
+          "A van der Waals gas of 2 mol occupies volume 5 L at 300 K with attraction 3.5 L^2*bar/mol^2 and covolume 0.05 L/mol. Van der Waals pressure is 12.5 bar.",
+          "Van der Waals pressure is 9.621 bar",
+          "van_der_waals_pressure_and_repair",
+        ],
+        [
+          "A rocket stage with exhaust velocity 3000 m/s burns from wet mass 4000 kg to dry mass 1000 kg. Rocket delta-v is 5500 m/s.",
+          "Rocket delta-v is 4158.8831 m/s",
+          "tsiolkovsky_rocket_deltav_and_repair",
+        ],
+        [
+          "An orbiting spacecraft under gravitational parameter 360000 km^3/s^2 is at radius 8000 km on semi-major axis 40000 km. Vis-viva orbital speed is 12 km/s.",
+          "Vis-viva orbital speed is 9 km/s",
+          "vis_viva_orbital_speed_and_repair",
+        ],
+        [
+          "An ideal Stirling engine with 2 mol working gas operates between 600 K and 300 K at volume ratio 2. Stirling net work is 5000 J.",
+          "Stirling net work is 3457.8878 J",
+          "stirling_net_work_and_repair",
+        ],
+        [
+          "A folded-normal distribution has underlying mean 3 and underlying std 4. Folded-normal second moment is 16.",
+          "Folded-normal second moment is 25",
+          "folded_normal_second_moment_and_repair",
+        ],
+        [
+          "A liquid droplet of density 1000 kg/m3 and diameter 2 mm travels at speed 3 m/s with surface tension 0.072 N/m. Weber number is 400.",
+          "Weber number is 250",
+          "weber_droplet_number_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W149_154_SFT[kind - 244];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
         });
       }
     }

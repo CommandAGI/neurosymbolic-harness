@@ -147,7 +147,8 @@ export function extractTypedBindingsFromPrompt(prompt) {
         (/\bresist(?:or|ance)\b[\s\S]*\bcapacit(?:or|ance)\b|\bcapacit(?:or|ance)\b[\s\S]*\bresist(?:or|ance)\b|\brc\s+(?:circuit|filter|network|low[-\s]*pass|high[-\s]*pass)\b|\bcutoff\s+frequency\b|\btime\s+constant\b/.test(lower))) {
         domainSignals.push("rc", "physics.electronics");
     }
-    if (/\bideal\s+gas|moles?\b.*\bkelvin|\bpv\s*=\s*nrt|stoichiometr/i.test(lower)) {
+    if (!/\b(van\s+der\s+waals|covolume|real[-\s]+gas|peng[-\s]*robinson|redlich[-\s]*kwong|virial)\b/i.test(lower) &&
+        /\bideal\s+gas|moles?\b.*\bkelvin|\bpv\s*=\s*nrt|stoichiometr/i.test(lower)) {
         domainSignals.push("ideal_gas", "chemistry.stoichiometry");
     }
     if (/\b(?:acoustic\s+(?:pipe|tube|resonator|duct|cavity|waveguide)|(?:pipe|tube)\s+resonator|open\s+pipe|open-open\s+tube|organ\s+pipe|fundamental\s+frequency\s+of\s+a?\s*(?:tube|pipe))\b/i.test(lower)) {

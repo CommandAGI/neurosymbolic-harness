@@ -1769,6 +1769,97 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Wave 149: Ideal Atkinson Cycle Thermal Efficiency Solver!
+  if (/\batkinson\s+cycle\b/i.test(lo) && /\bcompression\s+ratio\b/i.test(lo) && /\bexpansion\s+ratio\b/i.test(lo)) {
+    const rM = /\bcompression\s+ratio\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    const reM = /\bexpansion\s+ratio\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    const gM = /\badiabatic\s+index\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    if (rM && reM) {
+      const r = Number(rM[1]);
+      const re = Number(reM[1]);
+      const g = gM ? Number(gM[1]) : 1.4;
+      if (re > r && r > 1 && g > 1) {
+        const eta = Number((100 * (1 - (g * (re - r)) / (Math.pow(re, g) - Math.pow(r, g)))).toFixed(4));
+        return {
+          handled: true,
+          route: "general:atkinson_cycle_thermal_efficiency",
+          answer:
+            `Analyzing **Ideal Over-Expanded Atkinson Cycle** ($r = ${r}$, $r_e = ${re}$, $\\gamma = ${g}$):\n\n` +
+            `• **Atkinson Thermal Efficiency:** **${eta}%** $$\\eta = 1 - \\gamma\\frac{r_e - r}{r_e^\\gamma - r^\\gamma} = \\mathbf{${eta}\\%}$$`,
+        };
+      }
+    }
+  }
+
+  // Wave 151: Fick First-Law Steady Diffusive Molar Flux Solver!
+  if (/\bfick(?:'s)?\b[\s\S]*\bdiffusivity\b/i.test(lo)) {
+    const lM = /\bthickness\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const dM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s\b/i.exec(prompt);
+    const cM = /\bconcentration\s+drop\s+(\d+(?:\.\d+)?)\s*mol\/m\^?3\b/i.exec(prompt);
+    if (lM && dM && cM) {
+      const j = Number(((Number(dM[1]) * Number(cM[1])) / Number(lM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:fick_diffusive_molar_flux",
+        answer:
+          `Analyzing **Fick's First-Law Planar Membrane Diffusion**:\n\n` +
+          `• **Steady Diffusive Molar Flux ($J = D\\Delta C / L$):** **${j} mmol/(m^2*s)**`,
+      };
+    }
+  }
+
+  // Wave 152: Van der Waals Real-Gas Pressure Solver!
+  if (/\bvan\s+der\s+waals\b[\s\S]*\bcovolume\b/i.test(lo)) {
+    const nM = /\b(\d+(?:\.\d+)?)\s*mol\b/i.exec(prompt);
+    const vM = /\bvolume\s+(\d+(?:\.\d+)?)\s*l\b/i.exec(prompt);
+    const tM = /\b(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+    const aM = /\battraction\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    const bM = /\bcovolume\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    if (nM && vM && tM && aM && bM) {
+      const n = Number(nM[1]), V = Number(vM[1]), T = Number(tM[1]), a = Number(aM[1]), b = Number(bM[1]);
+      if (V > n * b) {
+        const p = Number(((n * 0.083144626 * T) / (V - n * b) - (a * n * n) / (V * V)).toFixed(4));
+        return {
+          handled: true,
+          route: "general:van_der_waals_pressure",
+          answer: `Analyzing **van der Waals Real-Gas Equation of State**:\n\n• **Real-Gas Pressure:** **${p} bar**`,
+        };
+      }
+    }
+  }
+
+  // Wave 153: Vis-Viva Elliptical Orbital Speed Solver!
+  if (/\bvis[-\s]+viva\b[\s\S]*\bsemi[-\s]+major\s+axis\b/i.test(lo)) {
+    const muM = /\bgravitational\s+parameter\s+(\d+(?:\.\d+)?)/i.exec(prompt);
+    const rM = /\bradius\s+(\d+(?:\.\d+)?)\s*km\b/i.exec(prompt);
+    const aM = /\bsemi[-\s]+major\s+axis\s+(\d+(?:\.\d+)?)\s*km\b/i.exec(prompt);
+    if (muM && rM && aM) {
+      const mu = Number(muM[1]), r = Number(rM[1]), a = Number(aM[1]);
+      const v = Number(Math.sqrt(mu * (2 / r - 1 / a)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:vis_viva_orbital_speed",
+        answer: `Analyzing **Vis-Viva Keplerian Orbital Speed**:\n\n• **Orbital Speed ($v = \\sqrt{\\mu(2/r - 1/a)}$):** **${v} km/s**`,
+      };
+    }
+  }
+
+  // Wave 154: Fluid Droplet Weber Number Solver!
+  if (/\bweber\s+number\b[\s\S]*\bsurface\s+tension\b/i.test(lo)) {
+    const rhoM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m\^?3\b/i.exec(prompt);
+    const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const vM = /\bspeed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+    const sM = /\bsurface\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m\b/i.exec(prompt);
+    if (rhoM && dM && vM && sM) {
+      const we = Number(((Number(rhoM[1]) * Number(vM[1]) ** 2 * (Number(dM[1]) / 1000)) / Number(sM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:weber_droplet_number",
+        answer: `Analyzing **Fluid Droplet Inertial-Capillary Weber Number**:\n\n• **Weber Number ($\\text{We} = \\rho v^2 d / \\sigma$):** **${we}**`,
+      };
+    }
+  }
+
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (
     !/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
