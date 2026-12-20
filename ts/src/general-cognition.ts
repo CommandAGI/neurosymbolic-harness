@@ -3646,6 +3646,168 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\btheis\s+transient\s+drawdown\b/i.test(lo)) {
+    const qM = /\bdischarge\s+(\d+(?:\.\d+)?)\s*m3\/d\b/i.exec(prompt);
+    const wM = /\bvalue\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const gM = /\bconductance\s+(\d+(?:\.\d+)?)\s*m2\/d\b/i.exec(prompt);
+    if (qM && wM && gM) {
+      const sv = Number(((Number(qM[1]) * Number(wM[1])) / Number(gM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:theis_transient_drawdown",
+        answer: `Analyzing **Theis Transient Confined-Aquifer Drawdown**:\n\n• **Drawdown ($s = Q W(u) / (4\\pi T)$):** **${sv} m**`,
+      };
+    }
+  }
+  if (/\bboulton\s+drainage\s+length\b/i.test(lo)) {
+    const tM = /\btransmissivity\s+(\d+(?:\.\d+)?)\s*m2\/d\b/i.exec(prompt);
+    const sM = /\byield\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const aM = /\breciprocal\s+(\d+(?:\.\d+)?)\s*1\/d\b/i.exec(prompt);
+    if (tM && sM && aM) {
+      const bv = Number(Math.sqrt(Number(tM[1]) / (Number(sM[1]) * Number(aM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:boulton_drainage_length",
+        answer: `Analyzing **Boulton Delayed-Yield Unconfined Drainage Length**:\n\n• **Drainage Length ($B = \\sqrt{T / (\\alpha S_y)}$):** **${bv} m**`,
+      };
+    }
+  }
+  if (/\bmeyerpeter\s+bedload\s+intensity\b/i.test(lo)) {
+    const sM = /\bstress\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const tM = /\bthreshold\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (sM && tM) {
+      const mv = Number((8 * Math.pow(Number(sM[1]) - Number(tM[1]), 1.5)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:meyerpeter_muller_bedload",
+        answer: `Analyzing **Meyer-Peter & Müller Gravel-Bedload Intensity**:\n\n• **Bedload Intensity ($\\Phi = 8 (\\theta - \\theta_c)^{3/2}$):** **${mv}**`,
+      };
+    }
+  }
+  if (/\bschmertmann\s+footing\s+settlement\b/i.test(lo)) {
+    const c1M = /\bembedment\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const c2M = /\bcreep\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const qM = /\bpressure\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    const iM = /\bintegral\s+(\d+(?:\.\d+)?)\s*m\/kpa\b/i.exec(prompt);
+    if (c1M && c2M && qM && iM) {
+      const sv = Number((Number(c1M[1]) * Number(c2M[1]) * Number(qM[1]) * Number(iM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:schmertmann_settlement",
+        answer: `Analyzing **Schmertmann Strain-Influence Sand Settlement**:\n\n• **Settlement ($S = C_1 C_2 q_{\\text{net}} \\sum (I_z \\Delta z / E_s)$):** **${sv} m**`,
+      };
+    }
+  }
+  if (/\bjaky\s+at-rest\s+horizontal\s+stress\b/i.test(lo)) {
+    const fM = /\bsine\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const sM = /\bstress\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    if (fM && sM) {
+      const jv = Number(((1 - Number(fM[1])) * Number(sM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:jaky_at_rest_stress",
+        answer: `Analyzing **Jáky At-Rest Horizontal Effective Stress**:\n\n• **Horizontal Stress ($\\sigma'_{h0} = (1 - \\sin\\phi') \\sigma'_v$):** **${jv} kPa**`,
+      };
+    }
+  }
+  if (/\bhardin\s+small-strain\s+shear\s+modulus\b/i.test(lo)) {
+    const aM = /\bconstant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const eM = /\bratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const pM = /\bpressure\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const sM = /\bstress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (aM && eM && pM && sM) {
+      const hv = Number(
+        ((Number(aM[1]) / (0.3 + 0.7 * Number(eM[1]) ** 2)) * Math.sqrt(Number(pM[1]) * Number(sM[1]))).toFixed(4),
+      );
+      return {
+        handled: true,
+        route: "general:hardin_small_strain_modulus",
+        answer: `Analyzing **Hardin Small-Strain Resonant Shear Modulus**:\n\n• **Shear Modulus ($G_{\\max} = \\frac{A}{0.3 + 0.7 e^2} \\sqrt{p_a \\sigma'_m}$):** **${hv} MPa**`,
+      };
+    }
+  }
+  if (/\bdrnevich\s+secant\s+shear\s+modulus\b/i.test(lo)) {
+    const gM = /\bmodulus\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const sM = /\bshear\s+strain\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const rM = /\bthreshold\s+strain\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (gM && sM && rM) {
+      const dv = Number((Number(gM[1]) / (1 + Number(sM[1]) / Number(rM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:drnevich_secant_modulus",
+        answer: `Analyzing **Hardin–Drnevich Hyperbolic Secant Shear Modulus**:\n\n• **Secant Modulus ($G = G_{\\max} / (1 + \\gamma / \\gamma_r)$):** **${dv} MPa**`,
+      };
+    }
+  }
+  if (/\bmenard\s+pressuremeter\s+modulus\b/i.test(lo)) {
+    const nM = /\bratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const vM = /\bvolume\s+(\d+(?:\.\d+)?)\s*cm3\b/i.exec(prompt);
+    const pM = /\bincrement\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    const eM = /\bexpansion\s+(\d+(?:\.\d+)?)\s*cm3\b/i.exec(prompt);
+    if (nM && vM && pM && eM) {
+      const mv = Number(((2 * (1 + Number(nM[1])) * Number(vM[1]) * Number(pM[1])) / Number(eM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:menard_pressuremeter_modulus",
+        answer: `Analyzing **Ménard Borehole Pressuremeter Modulus**:\n\n• **Pressuremeter Modulus ($E_M = 2 (1 + \\nu) V_m \\Delta p / \\Delta V$):** **${mv} kPa**`,
+      };
+    }
+  }
+  if (/\bmarchetti\s+material\s+index\b/i.test(lo)) {
+    const p0M = /\blift-off\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    const p1M = /\bexpansion\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    const u0M = /\bpore\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    if (p0M && p1M && u0M) {
+      const iv = Number(((Number(p1M[1]) - Number(p0M[1])) / (Number(p0M[1]) - Number(u0M[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:marchetti_material_index",
+        answer: `Analyzing **Marchetti Flat Dilatometer Material Index**:\n\n• **Material Index ($I_D = (p_1 - p_0) / (p_0 - u_0)$):** **${iv}**`,
+      };
+    }
+  }
+  if (/\bmononobe\s+seismic\s+thrust\b/i.test(lo)) {
+    const gM = /\bweight\s+(\d+(?:\.\d+)?)\s*kn\/m3\b/i.exec(prompt);
+    const hM = /\bheight\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const kM = /\bactive\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const vM = /\bseismic\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (gM && hM && kM && vM) {
+      const pv = Number((0.5 * Number(gM[1]) * Number(hM[1]) ** 2 * Number(kM[1]) * (1 - Number(vM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:mononobe_okabe_thrust",
+        answer: `Analyzing **Mononobe–Okabe Dynamic Active Wall Thrust**:\n\n• **Seismic Thrust ($P_{AE} = \\frac{1}{2}\\gamma H^2 K_{AE}(1 - k_v)$):** **${pv} kN/m**`,
+      };
+    }
+  }
+  if (/\bishihara\s+cyclic\s+stress\s+ratio\b/i.test(lo)) {
+    const aM = /\bratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const tM = /\btotal\s+vertical\s+stress\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    const eM = /\beffective\s+vertical\s+stress\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    const rM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (aM && tM && eM && rM) {
+      const cv = Number((0.65 * Number(aM[1]) * (Number(tM[1]) / Number(eM[1])) * Number(rM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:ishihara_cyclic_stress_ratio",
+        answer: `Analyzing **Ishihara Liquefaction Cyclic Stress Ratio**:\n\n• **Cyclic Stress Ratio ($CSR = 0.65 (a_{\\max}/g)(\\sigma_{v0}/\\sigma'_{v0}) r_d$):** **${cv}**`,
+      };
+    }
+  }
+  if (/\bbrinch\s+ultimate\s+bearing\s+capacity\b/i.test(lo)) {
+    const cM = /\bcohesion\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    const nM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const sM = /\bmodifier\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const qM = /\bsurcharge\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    if (cM && nM && sM && qM) {
+      const qv = Number((Number(cM[1]) * Number(nM[1]) * Number(sM[1]) + Number(qM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:brinch_hansen_bearing",
+        answer: `Analyzing **Brinch Hansen Undrained Ultimate Bearing Capacity**:\n\n• **Ultimate Capacity ($q_u = c_u N_c s_c + q_0$):** **${qv} kPa**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 39856;
+  const totalFamilies = 40984;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 424;
+    const kind = i % 436;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4928,6 +4928,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W233_238_SFT[kind - 412];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 424 && kind <= 435) {
+      const W239_244_SFT = [
+        [
+          "A transient Theis confined well has pumping discharge 600 m3/d, well function value 2.4, and radial transmissivity conductance 720 m2/d. Theis transient drawdown is 5.5.",
+          "Theis transient drawdown is 2",
+          "theis_transient_drawdown_and_repair",
+        ],
+        [
+          "A delayed-yield Boulton water-table aquifer has transmissivity 400 m2/d, specific yield 0.2, and delayed drainage reciprocal 5 1/d. Boulton drainage length is 48.",
+          "Boulton drainage length is 20",
+          "boulton_drainage_length_and_repair",
+        ],
+        [
+          "A gravel-bed MeyerPeter mountain stream has effective Shields stress 0.137 and critical Shields threshold 0.047. MeyerPeter bedload intensity is 0.75.",
+          "MeyerPeter bedload intensity is 0.216",
+          "meyerpeter_bedload_intensity_and_repair",
+        ],
+        [
+          "A sandy Schmertmann spread footing has embedment factor 0.8, creep factor 1.25, net bearing pressure 160 kPa, and compliance integral 0.0005 m/kPa. Schmertmann footing settlement is 0.28.",
+          "Schmertmann footing settlement is 0.08",
+          "schmertmann_footing_settlement_and_repair",
+        ],
+        [
+          "A normally-consolidated Jaky sand deposit has friction sine 0.5 and effective overburden stress 180 kPa. Jaky at-rest horizontal stress is 135.",
+          "Jaky at-rest horizontal stress is 90",
+          "jaky_at_rest_stress_and_repair",
+        ],
+        [
+          "A resonant-column Hardin soil specimen has stiffness constant 625, void ratio 1, atmospheric reference pressure 0.1 MPa, and mean effective stress 0.4 MPa. Hardin small-strain shear modulus is 260.",
+          "Hardin small-strain shear modulus is 125",
+          "hardin_small_strain_modulus_and_repair",
+        ],
+        [
+          "A cyclic Drnevich torsional shear sample has initial shear modulus 150 MPa, cyclic shear strain 0.0006, and reference threshold strain 0.0004. Drnevich secant shear modulus is 115.",
+          "Drnevich secant shear modulus is 60",
+          "drnevich_secant_modulus_and_repair",
+        ],
+        [
+          "A borehole Menard pressuremeter test has Poisson ratio 0.25, mean cavity volume 600 cm3, pressure increment 180 kPa, and volume expansion 15 cm3. Menard pressuremeter modulus is 9500.",
+          "Menard pressuremeter modulus is 18000",
+          "menard_pressuremeter_modulus_and_repair",
+        ],
+        [
+          "An in-situ Marchetti flat dilatometer sounding has lift-off pressure 220 kPa, expansion pressure 460 kPa, and equilibrium pore pressure 60 kPa. Marchetti material index is 0.45.",
+          "Marchetti material index is 1.5",
+          "marchetti_material_index_and_repair",
+        ],
+        [
+          "A seismic Mononobe retaining wall has backfill unit weight 20 kN/m3, wall height 6 m, dynamic active coefficient 0.45, and vertical seismic coefficient 0.1. Mononobe seismic thrust is 82.5.",
+          "Mononobe seismic thrust is 145.8",
+          "mononobe_seismic_thrust_and_repair",
+        ],
+        [
+          "A level-ground Ishihara liquefaction layer has peak acceleration ratio 0.4, total vertical stress 200 kPa, effective vertical stress 100 kPa, and depth reduction factor 0.9. Ishihara cyclic stress ratio is 0.19.",
+          "Ishihara cyclic stress ratio is 0.468",
+          "ishihara_cyclic_stress_ratio_and_repair",
+        ],
+        [
+          "A shallow Brinch clay foundation has undrained cohesion 50 kPa, bearing factor 5.14, Brinch shape modifier 1.2, and overburden surcharge 45.8 kPa. Brinch ultimate bearing capacity is 195.",
+          "Brinch ultimate bearing capacity is 354.2",
+          "brinch_bearing_capacity_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W239_244_SFT[kind - 424];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

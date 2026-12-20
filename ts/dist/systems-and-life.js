@@ -4071,29 +4071,31 @@ function formatExactPiOrRational(val, preferPi = false) {
         return null;
     if (Math.abs(val) < 1e-11)
         return "0";
+    if (!preferPi && Math.abs(val - Math.round(val)) < 1e-8)
+        return String(Math.round(val));
     const rat = approxRationalDisplay(val, 720);
     if (rat && !preferPi)
         return rat;
     const piMult = val / Math.PI;
+    if (Math.abs(piMult - Math.round(piMult)) < 1e-7) {
+        const k = Math.round(piMult);
+        return k === 0 ? "0" : k === 1 ? "pi" : k === -1 ? "-pi" : `${k}*pi`;
+    }
     const piRat = approxRationalDisplay(piMult, 720);
     if (piRat) {
-        if (piRat === "0")
-            return "0";
-        if (piRat === "1")
-            return "pi";
-        if (piRat === "-1")
-            return "-pi";
         return piRat.includes("/") ? `(${piRat})*pi` : `${piRat}*pi`;
     }
     const pi2Mult = val / (Math.PI * Math.PI);
+    if (Math.abs(pi2Mult - Math.round(pi2Mult)) < 1e-7) {
+        const k2 = Math.round(pi2Mult);
+        return k2 === 0 ? "0" : k2 === 1 ? "pi^2" : k2 === -1 ? "-pi^2" : `${k2}*pi^2`;
+    }
     const pi2Rat = approxRationalDisplay(pi2Mult, 720);
     if (pi2Rat) {
-        if (pi2Rat === "1")
-            return "pi^2";
-        if (pi2Rat === "-1")
-            return "-pi^2";
         return pi2Rat.includes("/") ? `(${pi2Rat})*pi^2` : `${pi2Rat}*pi^2`;
     }
+    if (Math.abs(val - Math.round(val)) < 1e-8)
+        return String(Math.round(val));
     return rat;
 }
 function trySolveTripleIntegral3D(prompt) {
@@ -4568,6 +4570,526 @@ function trySolveFourierSeriesCoefficients(prompt) {
             `• **DC Mean Term $\\frac{a_0}{2} =$** **${fmtCoeff(meanTerm)}** ($a_0 =$ ${fmtCoeff(a0)})\n` +
             `${harmonicLines}\n` +
             `• **Bessel–Parseval Energy Invariant:** $E_{${N}} = ${fmtNum(parsevalPartial, 6)} \\le E_{\\text{exact}} = ${fmtNum(parsevalExact, 6)}$ (**${energyPct}%** $L^2$ energy captured, $|\\Delta_{\\text{quad}}| = ${maxQuadErr.toExponential(2)}$)`,
+    };
+}
+function trySolveScalarSurfaceIntegral(prompt) {
+    const lo = prompt.toLowerCase();
+    const isArea = /\bsurface\s+area\s+of\b/i.test(lo) &&
+        (/\bz\s*=/i.test(prompt) || /\bx\s*\^\s*2\s*\+\s*y\s*\^\s*2\s*\+\s*z\s*\^\s*2\s*=/i.test(prompt));
+    const isScalarSurfInt = /\b(?:scalar\s+surface\s+integral|surface\s+integral)\s+of\b/i.test(lo) &&
+        !/\[[^\]]*,[^\]]*,[^\]]*\]|<[^>]*,[^>]*,[^>]*>|\b(?:flux|stokes|circulation|divergence\s+theorem|curl)\b/i.test(lo);
+    if (!isArea && !isScalarSurfInt)
+        return null;
+    if (/\b(?:prove|theorem)\b/i.test(lo))
+        return null;
+    let fExpr = "1";
+    if (isScalarSurfInt) {
+        const fM = /\b(?:scalar\s+surface\s+integral|surface\s+integral)\s+of\s+(?:f\s*\(\s*x\s*,\s*y\s*,\s*z\s*\)\s*=\s*)?(.+?)\s+(?:over|on|across)\s+/i.exec(prompt);
+        if (!fM)
+            return null;
+        fExpr = fM[1].trim().replace(/\s*dS\s*$/i, "").trim();
+    }
+    const fAst = parseSymExpr(fExpr);
+    if (!fAst)
+        return null;
+    let valRich = NaN;
+    let quadGap = NaN;
+    let surfDesc = "";
+    let preferPi = false;
+    const sphereM = /\bx\s*\^\s*2\s*\+\s*y\s*\^\s*2\s*\+\s*z\s*\^\s*2\s*=\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+    if (sphereM) {
+        preferPi = true;
+        const r2 = Number(sphereM[1]);
+        if (r2 <= 0)
+            return null;
+        const R = Math.sqrt(r2);
+        let uMin = -1;
+        let uMax = 1;
+        const zGeM = /\bz\s*(?:>=|≥)\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+        const zLeM = /\bz\s*(?:<=|≤)\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+        if (/\bupper\s+hemisphere\b/i.test(lo))
+            uMin = 0;
+        if (/\blower\s+hemisphere\b/i.test(lo))
+            uMax = 0;
+        if (zGeM)
+            uMin = Math.max(-1, Math.min(1, Number(zGeM[1]) / R));
+        if (zLeM)
+            uMax = Math.max(-1, Math.min(1, Number(zLeM[1]) / R));
+        if (!(uMax > uMin))
+            return null;
+        const evalSphereSurf = (NU, NT) => {
+            const hu = (uMax - uMin) / NU;
+            const ht = (2 * Math.PI) / NT;
+            let acc = 0;
+            for (let iu = 0; iu <= NU; iu++) {
+                const wu = iu === 0 || iu === NU ? 1 : iu % 2 === 1 ? 4 : 2;
+                const uv = uMin + iu * hu;
+                const sp = Math.sqrt(Math.max(0, 1 - uv * uv));
+                const zv = R * uv;
+                let tSum = 0;
+                for (let it = 0; it <= NT; it++) {
+                    const wt = it === 0 || it === NT ? 1 : it % 2 === 1 ? 4 : 2;
+                    const th = it * ht;
+                    const fv = evalSymNode(fAst, { x: R * sp * Math.cos(th), y: R * sp * Math.sin(th), z: zv });
+                    if (!Number.isFinite(fv))
+                        return null;
+                    tSum += wt * fv;
+                }
+                acc += wu * tSum;
+            }
+            return (R * R * acc * hu * ht) / 9;
+        };
+        const vC = evalSphereSurf(24, 32);
+        const vF = evalSphereSurf(48, 64);
+        if (vC === null || vF === null)
+            return null;
+        valRich = (16 * vF - vC) / 15;
+        quadGap = Math.abs(valRich - vF);
+        surfDesc = `spherical surface $x^2 + y^2 + z^2 = ${fmtNum(r2, 6)}$ ($u = z/R \\in [${fmtNum(uMin, 4)}, ${fmtNum(uMax, 4)}]$)`;
+    }
+    else {
+        const zGraphM = /\bz\s*=\s*([^,;]+?)(?=\s+(?:over|on|above|below|for|where)\b|$)/i.exec(prompt);
+        if (!zGraphM)
+            return null;
+        const gStr = zGraphM[1].trim();
+        const gAst = parseSymExpr(gStr);
+        if (!gAst)
+            return null;
+        const gxAst = simpSym(diffSym(gAst, "x"));
+        const gyAst = simpSym(diffSym(gAst, "y"));
+        const diskM = /\bx\s*\^\s*2\s*\+\s*y\s*\^\s*2\s*(?:<=|≤|<|=)\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+        const abovePlaneM = !diskM ? /\b(?:above|below)\s+(?:the\s+plane\s+)?z\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt) : null;
+        let diskR2 = diskM ? Number(diskM[1]) : null;
+        if (diskR2 === null && abovePlaneM) {
+            const zCut = Number(abovePlaneM[1]);
+            const g0 = evalSymNode(gAst, { x: 0, y: 0 });
+            const g1 = evalSymNode(gAst, { x: 1, y: 0 });
+            const slope = g1 - g0;
+            if (Math.abs(slope) > 1e-12 && (zCut - g0) / slope > 0) {
+                diskR2 = (zCut - g0) / slope;
+            }
+        }
+        if (diskR2 !== null && diskR2 > 0) {
+            preferPi = true;
+            const R = Math.sqrt(diskR2);
+            const evalDiskGraph = (NR, NT) => {
+                const hr = R / NR;
+                const ht = (2 * Math.PI) / NT;
+                let acc = 0;
+                for (let ir = 0; ir <= NR; ir++) {
+                    const wr = ir === 0 || ir === NR ? 1 : ir % 2 === 1 ? 4 : 2;
+                    const rv = ir * hr;
+                    let tSum = 0;
+                    for (let it = 0; it <= NT; it++) {
+                        const wt = it === 0 || it === NT ? 1 : it % 2 === 1 ? 4 : 2;
+                        const th = it * ht;
+                        const xv = rv * Math.cos(th);
+                        const yv = rv * Math.sin(th);
+                        const zv = evalSymNode(gAst, { x: xv, y: yv });
+                        const gx = evalSymNode(gxAst, { x: xv, y: yv });
+                        const gy = evalSymNode(gyAst, { x: xv, y: yv });
+                        const fv = evalSymNode(fAst, { x: xv, y: yv, z: zv });
+                        if (!Number.isFinite(zv) || !Number.isFinite(gx) || !Number.isFinite(gy) || !Number.isFinite(fv))
+                            return null;
+                        tSum += wt * fv * Math.sqrt(1 + gx * gx + gy * gy);
+                    }
+                    acc += wr * rv * tSum;
+                }
+                return (acc * hr * ht) / 9;
+            };
+            const vC = evalDiskGraph(28, 36);
+            const vF = evalDiskGraph(56, 72);
+            if (vC === null || vF === null)
+                return null;
+            valRich = (16 * vF - vC) / 15;
+            quadGap = Math.abs(valRich - vF);
+            surfDesc = `graph $z = ${gStr}$ over disk $x^2 + y^2 \\le ${fmtNum(diskR2, 6)}$`;
+        }
+        else {
+            const boxM = /\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]\s*(?:x|×|\*)\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(prompt);
+            const xInM = /\bx\s*(?:in|∈|=|from)\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(prompt);
+            const yInM = /\by\s*(?:in|∈|=|from)\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(prompt);
+            const ax = boxM ? parseBoundScalarExpr(boxM[1]) : xInM ? parseBoundScalarExpr(xInM[1]) : null;
+            const bx = boxM ? parseBoundScalarExpr(boxM[2]) : xInM ? parseBoundScalarExpr(xInM[2]) : null;
+            const ay = boxM ? parseBoundScalarExpr(boxM[3]) : yInM ? parseBoundScalarExpr(yInM[1]) : null;
+            const by = boxM ? parseBoundScalarExpr(boxM[4]) : yInM ? parseBoundScalarExpr(yInM[2]) : null;
+            if (ax === null || bx === null || ay === null || by === null)
+                return null;
+            const evalRectGraph = (N) => {
+                const hx = (bx - ax) / N;
+                const hy = (by - ay) / N;
+                let acc = 0;
+                for (let i = 0; i <= N; i++) {
+                    const wx = i === 0 || i === N ? 1 : i % 2 === 1 ? 4 : 2;
+                    const xv = ax + i * hx;
+                    let row = 0;
+                    for (let j = 0; j <= N; j++) {
+                        const wy = j === 0 || j === N ? 1 : j % 2 === 1 ? 4 : 2;
+                        const yv = ay + j * hy;
+                        const zv = evalSymNode(gAst, { x: xv, y: yv });
+                        const gx = evalSymNode(gxAst, { x: xv, y: yv });
+                        const gy = evalSymNode(gyAst, { x: xv, y: yv });
+                        const fv = evalSymNode(fAst, { x: xv, y: yv, z: zv });
+                        if (!Number.isFinite(zv) || !Number.isFinite(gx) || !Number.isFinite(gy) || !Number.isFinite(fv))
+                            return null;
+                        row += wy * fv * Math.sqrt(1 + gx * gx + gy * gy);
+                    }
+                    acc += wx * row;
+                }
+                return (acc * hx * hy) / 9;
+            };
+            const vC = evalRectGraph(24);
+            const vF = evalRectGraph(48);
+            if (vC === null || vF === null)
+                return null;
+            valRich = (16 * vF - vC) / 15;
+            quadGap = Math.abs(valRich - vF);
+            surfDesc = `graph $z = ${gStr}$ over $[${fmtNum(ax, 6)}, ${fmtNum(bx, 6)}] \\times [${fmtNum(ay, 6)}, ${fmtNum(by, 6)}]$`;
+        }
+    }
+    if (!Number.isFinite(valRich) || quadGap > Math.max(1e-5, 1e-5 * Math.abs(valRich))) {
+        return null;
+    }
+    const cleanVal = Math.abs(valRich) < 1e-12 ? 0 : valRich;
+    const ex = formatExactPiOrRational(cleanVal, preferPi);
+    const disp = ex && ex !== fmtNum(cleanVal, 6) ? `**\`${ex}\`** (**${fmtNum(cleanVal, 6)}**)` : `**${fmtNum(cleanVal, 6)}**`;
+    return {
+        handled: true,
+        route: "math:scalar_surface_integral",
+        answer: `**${isArea ? "3D Surface Area" : "3D Scalar Surface Integral"}** $\\iint_{S} ${isArea ? "1" : `(${fExpr})`}\\,dS$ on ${surfDesc}:\n\n` +
+            `• **Value:** ${disp}\n` +
+            `• **Richardson–Simpson Surface Refinement Verification ($|I_{\\text{Rich}} - I_{2N}|$):** $${quadGap.toExponential(2)}$`,
+    };
+}
+function trySolveMatrixNxNDetInvEig(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\b(?:determinant|det\b|inverse|invert|trace|eigenvalues?|eigenvectors?|spectrum|definiteness)\b/i.test(lo) ||
+        /\b(?:moore[-\s–]+penrose|pseudoinverse|pseudo[-\s]+inverse|svd|cholesky|qr|matrix\s+exponential|exp\s*\(\s*a\s*\)|prove|theorem)\b/i.test(lo)) {
+        return null;
+    }
+    const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const A = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const n = A.length;
+    // 2x2 and 3x3 are already handled by dedicated closed-form cofactor/Cardano handlers; handle n >= 4 (up to 12x12)!
+    if (n < 4 || n > 12 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v)))) {
+        return null;
+    }
+    const tr = A.reduce((acc, row, i) => acc + row[i], 0);
+    // Partial-pivoting Gauss-Jordan on [A | I_n] for exact determinant, rank, and inverse!
+    const aug = A.map((row, i) => [
+        ...row,
+        ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)),
+    ]);
+    let detSign = 1;
+    let detProd = 1;
+    let rank = 0;
+    for (let col = 0; col < n; col++) {
+        let piv = rank;
+        for (let r = rank + 1; r < n; r++) {
+            if (Math.abs(aug[r][col]) > Math.abs(aug[piv][col]))
+                piv = r;
+        }
+        if (piv >= n || Math.abs(aug[piv][col]) <= 1e-11) {
+            detProd = 0;
+            continue;
+        }
+        if (piv !== rank) {
+            [aug[rank], aug[piv]] = [aug[piv], aug[rank]];
+            detSign = -detSign;
+        }
+        const pv = aug[rank][col];
+        detProd *= pv;
+        for (let j = col; j < 2 * n; j++)
+            aug[rank][j] /= pv;
+        for (let r = 0; r < n; r++) {
+            if (r !== rank && Math.abs(aug[r][col]) > 1e-14) {
+                const fac = aug[r][col];
+                for (let j = col; j < 2 * n; j++)
+                    aug[r][j] -= fac * aug[rank][j];
+            }
+        }
+        rank++;
+    }
+    const detRaw = rank === n ? detSign * detProd : 0;
+    const det = Math.abs(detRaw - Math.round(detRaw)) < 1e-8 ? Math.round(detRaw) : detRaw;
+    // Check symmetry for full cyclic Jacobi real spectral decomposition A = Q Lambda Q^T!
+    let isSym = true;
+    let normASq = 0;
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            normASq += A[i][j] * A[i][j];
+            if (Math.abs(A[i][j] - A[j][i]) > 1e-10)
+                isSym = false;
+        }
+    }
+    const wantsEig = /\b(?:eigenvalues?|eigenvectors?|spectrum|definiteness)\b/i.test(lo);
+    let eigSection = "";
+    if (isSym) {
+        const D = A.map((r) => [...r]);
+        const Q = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => (i === j ? 1 : 0)));
+        for (let sweep = 0; sweep < 60; sweep++) {
+            let maxOff = 0;
+            for (let p = 0; p < n; p++) {
+                for (let q = p + 1; q < n; q++) {
+                    const dpq = D[p][q];
+                    if (Math.abs(dpq) > maxOff)
+                        maxOff = Math.abs(dpq);
+                    if (Math.abs(dpq) <= 1e-15)
+                        continue;
+                    const tau = (D[q][q] - D[p][p]) / (2 * dpq);
+                    const t = (tau >= 0 ? 1 : -1) / (Math.abs(tau) + Math.sqrt(1 + tau * tau));
+                    const c = 1 / Math.sqrt(1 + t * t);
+                    const s = t * c;
+                    const dpp = D[p][p];
+                    const dqq = D[q][q];
+                    D[p][p] = c * c * dpp - 2 * s * c * dpq + s * s * dqq;
+                    D[q][q] = s * s * dpp + 2 * s * c * dpq + c * c * dqq;
+                    D[p][q] = 0;
+                    D[q][p] = 0;
+                    for (let r = 0; r < n; r++) {
+                        if (r !== p && r !== q) {
+                            const drp = D[r][p];
+                            const drq = D[r][q];
+                            D[r][p] = c * drp - s * drq;
+                            D[p][r] = D[r][p];
+                            D[r][q] = s * drp + c * drq;
+                            D[q][r] = D[r][q];
+                        }
+                        const qrp = Q[r][p];
+                        const qrq = Q[r][q];
+                        Q[r][p] = c * qrp - s * qrq;
+                        Q[r][q] = s * qrp + c * qrq;
+                    }
+                }
+            }
+            if (maxOff <= 1e-14)
+                break;
+        }
+        const pairs = Array.from({ length: n }, (_, j) => ({
+            val: Math.abs(D[j][j] - Math.round(D[j][j])) < 1e-9 ? Math.round(D[j][j]) : D[j][j],
+            vec: Q.map((row) => (Math.abs(row[j]) < 1e-12 ? 0 : row[j])),
+        })).sort((a, b) => b.val - a.val);
+        // Fail-closed spectral reconstruction check ||Q Lambda Q^T - A||_F
+        let specErrSq = 0;
+        for (let i = 0; i < n; i++) {
+            for (let j = 0; j < n; j++) {
+                let rec = 0;
+                for (let k = 0; k < n; k++)
+                    rec += pairs[k].vec[i] * pairs[k].val * pairs[k].vec[j];
+                const diff = rec - A[i][j];
+                specErrSq += diff * diff;
+            }
+        }
+        const specErr = Math.sqrt(specErrSq);
+        if (specErr > 1e-8 * Math.max(1, Math.sqrt(normASq)))
+            return null;
+        const eigs = pairs.map((p) => p.val);
+        const tolE = 1e-9 * Math.max(1, ...eigs.map(Math.abs));
+        const defClass = eigs.every((e) => e > tolE)
+            ? "Symmetric Positive Definite (SPD)"
+            : eigs.every((e) => e >= -tolE)
+                ? "Symmetric Positive Semidefinite (SPSD)"
+                : eigs.every((e) => e < -tolE)
+                    ? "Symmetric Negative Definite"
+                    : "Symmetric Indefinite";
+        const eigFmt = `[${eigs.map((e) => approxRationalDisplay(e, 360) || fmtNum(e, 6)).join(", ")}]`;
+        const vecFmt = pairs
+            .map((p, idx) => `$\\mathbf{q}_{${idx + 1}} = [${p.vec.map((v) => fmtNum(v, 6)).join(", ")}]^\\top$`)
+            .join(", ");
+        eigSection =
+            `• **Eigenvalues $\\lambda =$** **\`${eigFmt}\`** (**${defClass}**)\n` +
+                `• **Orthonormal Eigenvectors:** ${vecFmt}\n` +
+                `• **Spectral Reconstruction ($\\|Q\\Lambda Q^\\top - A\\|_F$):** $${specErr.toExponential(2)}$\n`;
+    }
+    else if (wantsEig) {
+        return null;
+    }
+    if (rank < n) {
+        return {
+            handled: true,
+            route: wantsEig ? "math:matrix_nxn_eigenvalues" : "math:matrix_nxn_singular",
+            answer: `**$${n}\\times ${n}$ Matrix Analysis** ($\\operatorname{tr} A = ${fmtNum(tr, 6)}$, $\\operatorname{rank}(A) = ${rank}$, $\\operatorname{nullity}(A) = ${n - rank}$):\n\n` +
+                `• **Determinant:** $\\det(A) = \\mathbf{0}$ (*singular — inverse does not exist*)\n` +
+                eigSection.trimEnd(),
+        };
+    }
+    const inv = aug.map((row) => row.slice(n).map((v) => (Math.abs(v) < 1e-13 ? 0 : v)));
+    // Fail-closed inverse verification ||A A^-1 - I_n||_F
+    let invErrSq = 0;
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            let s = 0;
+            for (let k = 0; k < n; k++)
+                s += A[i][k] * inv[k][j];
+            const d = s - (i === j ? 1 : 0);
+            invErrSq += d * d;
+        }
+    }
+    const invErr = Math.sqrt(invErrSq);
+    if (invErr > 1e-8)
+        return null;
+    const ratInv = `[${inv.map((row) => `[${row.map((v) => approxRationalDisplay(v, 360) || fmtNum(v, 6)).join(", ")}]`).join(", ")}]`;
+    const decInv = `[${inv.map((row) => `[${row.map((v) => fmtNum(v, 6)).join(", ")}]`).join(", ")}]`;
+    return {
+        handled: true,
+        route: wantsEig ? "math:matrix_nxn_eigenvalues" : "math:matrix_nxn_det_inverse",
+        answer: `**$${n}\\times ${n}$ Matrix Analysis** ($\\operatorname{tr}(A) = ${fmtNum(tr, 6)}$, $\\operatorname{rank}(A) = ${n}$):\n\n` +
+            `• **Determinant:** $\\det(A) =$ **${approxRationalDisplay(det, 360) || fmtNum(det, 6)}**\n` +
+            eigSection +
+            `• **Inverse $A^{-1} =$** **\`${ratInv}\`**${ratInv !== decInv ? ` (**\`${decInv}\`**)` : ""}\n` +
+            `• **Verification ($\\|A A^{-1} - I_{${n}}\\|_F$):** $${invErr.toExponential(2)}$`,
+    };
+}
+function trySolveEulerLagrangeVariational(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\beuler[-\s–]+lagrange\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
+        return null;
+    const eqM = /\b(?:L|F)\s*\(\s*([xt])\s*,\s*([yq])\s*,\s*(?:\2'|\\dot\{\2\}|\2_dot)\s*\)\s*=\s*(.+?)(?:[?.!]*$)/i.exec(prompt) ||
+        /\b(?:for|of)\s+(?:the\s+(?:lagrangian|functional|integrand)\s+)?(.+?)(?:[?.!]*$)/i.exec(prompt);
+    if (!eqM)
+        return null;
+    const indepVar = eqM.length === 4 ? eqM[1].toLowerCase() : /\bq'\b/.test(prompt) ? "t" : "x";
+    const depVar = eqM.length === 4 ? eqM[2].toLowerCase() : /\bq'\b/.test(prompt) ? "q" : "y";
+    const rawLag = (eqM.length === 4 ? eqM[3] : eqM[1]).trim().replace(/^L\s*=\s*/i, "");
+    // Map (indepVar -> x, depVar -> y, depVar' -> s) inside our symbolic AST!
+    const normLag = rawLag
+        .replace(new RegExp(`\\(\\s*${depVar}'\\s*\\)`, "gi"), "(s)")
+        .replace(new RegExp(`\\b${depVar}'`, "gi"), "s")
+        .replace(new RegExp(`\\bd${depVar}\\s*/\\s*d${indepVar}\\b`, "gi"), "s")
+        .replace(new RegExp(`\\b${depVar}\\b`, "g"), "y")
+        .replace(new RegExp(`\\b${indepVar}\\b`, "g"), "x");
+    const lAst = parseSymExpr(normLag);
+    if (!lAst)
+        return null;
+    const dLdy = simpSym(diffSym(lAst, "y"));
+    const dLdp = simpSym(diffSym(lAst, "s"));
+    const dLdx = simpSym(diffSym(lAst, "x"));
+    const d2Ldxdp = simpSym(diffSym(dLdp, "x"));
+    const d2Ldydp = simpSym(diffSym(dLdp, "y"));
+    const d2Ldp2 = simpSym(diffSym(dLdp, "s"));
+    // Total derivative d/dx (dL/dy') = L_{xp} + L_{yp} * s + L_{pp} * z (where z represents y'')
+    const totalDeriv = simpSym({
+        kind: "bin",
+        op: "+",
+        l: simpSym({
+            kind: "bin",
+            op: "+",
+            l: d2Ldxdp,
+            r: simpSym({ kind: "bin", op: "*", l: d2Ldydp, r: { kind: "var", name: "s" } }),
+        }),
+        r: simpSym({ kind: "bin", op: "*", l: d2Ldp2, r: { kind: "var", name: "z" } }),
+    });
+    const elLhs = simpSym({ kind: "bin", op: "-", l: totalDeriv, r: dLdy });
+    // Fail-closed Gateaux First-Variation Verification along a local RK4 solution of the derived Euler-Lagrange ODE!
+    const x0 = 0.7;
+    const y0 = 1.1;
+    const p0 = 0.4;
+    const lpp0 = evalSymNode(d2Ldp2, { x: x0, y: y0, s: p0 });
+    let gateauxVar = 0;
+    if (Number.isFinite(lpp0) && Math.abs(lpp0) > 1e-7) {
+        const accel = (xv, yv, pv) => {
+            const den = evalSymNode(d2Ldp2, { x: xv, y: yv, s: pv });
+            const num = evalSymNode(dLdy, { x: xv, y: yv, s: pv }) -
+                evalSymNode(d2Ldxdp, { x: xv, y: yv, s: pv }) -
+                evalSymNode(d2Ldydp, { x: xv, y: yv, s: pv }) * pv;
+            return num / den;
+        };
+        const M = 200;
+        const span = 0.2;
+        const h = span / M;
+        const xs = new Array(M + 1);
+        const ys = new Array(M + 1);
+        const ps = new Array(M + 1);
+        xs[0] = x0;
+        ys[0] = y0;
+        ps[0] = p0;
+        for (let i = 0; i < M; i++) {
+            const xi = xs[i];
+            const yi = ys[i];
+            const pi = ps[i];
+            const k1y = pi;
+            const k1p = accel(xi, yi, pi);
+            const k2y = pi + 0.5 * h * k1p;
+            const k2p = accel(xi + 0.5 * h, yi + 0.5 * h * k1y, pi + 0.5 * h * k1p);
+            const k3y = pi + 0.5 * h * k2p;
+            const k3p = accel(xi + 0.5 * h, yi + 0.5 * h * k2y, pi + 0.5 * h * k2p);
+            const k4y = pi + h * k3p;
+            const k4p = accel(xi + h, yi + h * k3y, pi + h * k3p);
+            xs[i + 1] = xi + h;
+            ys[i + 1] = yi + (h / 6) * (k1y + 2 * k2y + 2 * k3y + k4y);
+            ps[i + 1] = pi + (h / 6) * (k1p + 2 * k2p + 2 * k3p + k4p);
+            if (!Number.isFinite(ys[i + 1]) || !Number.isFinite(ps[i + 1]))
+                return null;
+        }
+        const actionAt = (eps) => {
+            let acc = 0;
+            const xm = x0 + 0.5 * span;
+            const half = 0.5 * span;
+            for (let i = 0; i <= M; i++) {
+                const w = i === 0 || i === M ? 1 : i % 2 === 1 ? 4 : 2;
+                const u = xs[i] - xm;
+                const gap = half * half - u * u;
+                const eta = gap * gap;
+                const dEta = -4 * u * gap;
+                const lv = evalSymNode(lAst, { x: xs[i], y: ys[i] + eps * eta, s: ps[i] + eps * dEta });
+                acc += w * lv;
+            }
+            return (acc * h) / 3;
+        };
+        const eps = 1e-5;
+        gateauxVar = Math.abs((actionAt(eps) - actionAt(-eps)) / (2 * eps));
+        if (!Number.isFinite(gateauxVar) || gateauxVar > 1e-4) {
+            return null; // Fail-closed Gateaux stationarity check!
+        }
+    }
+    const restoreNames = (str) => str
+        .replace(/\bz\b/g, `${depVar}''`)
+        .replace(/\bs\b/g, `${depVar}'`)
+        .replace(/\by\b/g, depVar)
+        .replace(/\bx\b/g, indepVar);
+    const rawElStr = `${restoreNames(formatSymNode(elLhs))} = 0`;
+    let monicLine = "";
+    if (d2Ldp2.kind === "num" && Math.abs(d2Ldp2.v) > 1e-12 && Math.abs(d2Ldp2.v - 1) > 1e-12) {
+        const c = d2Ldp2.v;
+        const rhsYpp = simpSym({
+            kind: "bin",
+            op: "/",
+            l: simpSym({
+                kind: "bin",
+                op: "-",
+                l: dLdy,
+                r: simpSym({
+                    kind: "bin",
+                    op: "+",
+                    l: d2Ldxdp,
+                    r: simpSym({ kind: "bin", op: "*", l: d2Ldydp, r: { kind: "var", name: "s" } }),
+                }),
+            }),
+            r: { kind: "num", v: c },
+        });
+        const monicZero = simpSym({ kind: "bin", op: "-", l: { kind: "var", name: "z" }, r: rhsYpp });
+        monicLine = `\n• **Normalized Monic ODE:** **\`${restoreNames(formatSymNode(monicZero))} = 0\`** ($${depVar}'' = ${restoreNames(formatSymNode(rhsYpp))}$)`;
+    }
+    const isAutonomous = dLdx.kind === "num" && Math.abs(dLdx.v) < 1e-12;
+    let beltramiLine = "";
+    if (isAutonomous) {
+        const beltrami = simpSym({
+            kind: "bin",
+            op: "-",
+            l: simpSym({ kind: "bin", op: "*", l: { kind: "var", name: "s" }, r: dLdp }),
+            r: lAst,
+        });
+        beltramiLine = `\n• **Autonomous Beltrami First Integral ($\\partial L / \\partial ${indepVar} = 0$):** **\`${restoreNames(formatSymNode(beltrami))} = C\`**`;
+    }
+    return {
+        handled: true,
+        route: "math:euler_lagrange_equation",
+        answer: `**Calculus of Variations — Euler–Lagrange Equation** $\\frac{d}{d${indepVar}}\\left(\\frac{\\partial L}{\\partial ${depVar}'}\\right) - \\frac{\\partial L}{\\partial ${depVar}} = 0$ for $L(${indepVar}, ${depVar}, ${depVar}') = ${rawLag}$:\n\n` +
+            `• **Partials:** $\\frac{\\partial L}{\\partial ${depVar}} =$ \`${restoreNames(formatSymNode(dLdy))}\`, $\\frac{\\partial L}{\\partial ${depVar}'} =$ \`${restoreNames(formatSymNode(dLdp))}\`\n` +
+            `• **Euler–Lagrange Equation:** **\`${rawElStr}\`**${monicLine}${beltramiLine}\n` +
+            `• **Gateaux First-Variation Stationarity Verification ($|\\delta J[${depVar}^*; \\eta]|$):** $${gateauxVar.toExponential(2)}$`,
     };
 }
 function trySolveOverdeterminedLeastSquares(prompt) {
@@ -5314,6 +5836,12 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const pinvHit = trySolveMoorePenrosePseudoinverse(prompt);
     if (pinvHit)
         return pinvHit;
+    const matNxNHit = trySolveMatrixNxNDetInvEig(prompt);
+    if (matNxNHit)
+        return matNxNHit;
+    const elVarHit = trySolveEulerLagrangeVariational(prompt);
+    if (elVarHit)
+        return elVarHit;
     const fourierSerHit = trySolveFourierSeriesCoefficients(prompt);
     if (fourierSerHit)
         return fourierSerHit;
@@ -5332,6 +5860,9 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const greenHit = trySolveGreensTheoremCirculation(prompt);
     if (greenHit)
         return greenHit;
+    const surfIntHit = trySolveScalarSurfaceIntegral(prompt);
+    if (surfIntHit)
+        return surfIntHit;
     const trpIntHit = trySolveTripleIntegral3D(prompt);
     if (trpIntHit)
         return trpIntHit;

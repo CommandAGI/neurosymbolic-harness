@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 424 structural families (Wave 238 — 424 Families!)
-                variant = (i // 2) % 420
+                # Genuinely understood across 436 structural families (Wave 244 — 436 Families!)
+                variant = (i // 2) % 432
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1467,6 +1467,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w233_ok[variant - 407]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 419 <= variant <= 430:
+                    w239_ok = [
+                        "A transient Theis confined well has pumping discharge 600 m3/d, well function value 2.4, and radial transmissivity conductance 720 m2/d. Theis transient drawdown is 2.",
+                        "A delayed-yield Boulton water-table aquifer has transmissivity 400 m2/d, specific yield 0.2, and delayed drainage reciprocal 5 1/d. Boulton drainage length is 20.",
+                        "A gravel-bed MeyerPeter mountain stream has effective Shields stress 0.137 and critical Shields threshold 0.047. MeyerPeter bedload intensity is 0.216.",
+                        "A sandy Schmertmann spread footing has embedment factor 0.8, creep factor 1.25, net bearing pressure 160 kPa, and compliance integral 0.0005 m/kPa. Schmertmann footing settlement is 0.08.",
+                        "A normally-consolidated Jaky sand deposit has friction sine 0.5 and effective overburden stress 180 kPa. Jaky at-rest horizontal stress is 90.",
+                        "A resonant-column Hardin soil specimen has stiffness constant 625, void ratio 1, atmospheric reference pressure 0.1 MPa, and mean effective stress 0.4 MPa. Hardin small-strain shear modulus is 125.",
+                        "A cyclic Drnevich torsional shear sample has initial shear modulus 150 MPa, cyclic shear strain 0.0006, and reference threshold strain 0.0004. Drnevich secant shear modulus is 60.",
+                        "A borehole Menard pressuremeter test has Poisson ratio 0.25, mean cavity volume 600 cm3, pressure increment 180 kPa, and volume expansion 15 cm3. Menard pressuremeter modulus is 18000.",
+                        "An in-situ Marchetti flat dilatometer sounding has lift-off pressure 220 kPa, expansion pressure 460 kPa, and equilibrium pore pressure 60 kPa. Marchetti material index is 1.5.",
+                        "A seismic Mononobe retaining wall has backfill unit weight 20 kN/m3, wall height 6 m, dynamic active coefficient 0.45, and vertical seismic coefficient 0.1. Mononobe seismic thrust is 145.8.",
+                        "A level-ground Ishihara liquefaction layer has peak acceleration ratio 0.4, total vertical stress 200 kPa, effective vertical stress 100 kPa, and depth reduction factor 0.9. Ishihara cyclic stress ratio is 0.468.",
+                        "A shallow Brinch clay foundation has undrained cohesion 50 kPa, bearing factor 5.14, Brinch shape modifier 1.2, and overburden surcharge 45.8 kPa. Brinch ultimate bearing capacity is 354.2.",
+                    ]
+                    txt = w239_ok[variant - 419]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1562,8 +1579,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 424 physical/conservation/bound laws (Wave 238 — 424 Families!)
-                sub = (i // 8) % 416
+                # Quantitative inconsistency across 436 physical/conservation/bound laws (Wave 244 — 436 Families!)
+                sub = (i // 8) % 428
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2308,6 +2325,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A coarse-bed Ackers alluvial channel has sediment mobility number 0.54, critical mobility threshold 0.18, Ackers coefficient 0.025, and Ackers exponent 3. Ackers transport parameter is 0.75.",
                     ]
                     txt = w233_bad[sub - 403]
+                elif 415 <= sub <= 426:
+                    w239_bad = [
+                        "A transient Theis confined well has pumping discharge 600 m3/d, well function value 2.4, and radial transmissivity conductance 720 m2/d. Theis transient drawdown is 5.5.",
+                        "A delayed-yield Boulton water-table aquifer has transmissivity 400 m2/d, specific yield 0.2, and delayed drainage reciprocal 5 1/d. Boulton drainage length is 48.",
+                        "A gravel-bed MeyerPeter mountain stream has effective Shields stress 0.137 and critical Shields threshold 0.047. MeyerPeter bedload intensity is 0.75.",
+                        "A sandy Schmertmann spread footing has embedment factor 0.8, creep factor 1.25, net bearing pressure 160 kPa, and compliance integral 0.0005 m/kPa. Schmertmann footing settlement is 0.28.",
+                        "A normally-consolidated Jaky sand deposit has friction sine 0.5 and effective overburden stress 180 kPa. Jaky at-rest horizontal stress is 135.",
+                        "A resonant-column Hardin soil specimen has stiffness constant 625, void ratio 1, atmospheric reference pressure 0.1 MPa, and mean effective stress 0.4 MPa. Hardin small-strain shear modulus is 260.",
+                        "A cyclic Drnevich torsional shear sample has initial shear modulus 150 MPa, cyclic shear strain 0.0006, and reference threshold strain 0.0004. Drnevich secant shear modulus is 115.",
+                        "A borehole Menard pressuremeter test has Poisson ratio 0.25, mean cavity volume 600 cm3, pressure increment 180 kPa, and volume expansion 15 cm3. Menard pressuremeter modulus is 9500.",
+                        "An in-situ Marchetti flat dilatometer sounding has lift-off pressure 220 kPa, expansion pressure 460 kPa, and equilibrium pore pressure 60 kPa. Marchetti material index is 0.45.",
+                        "A seismic Mononobe retaining wall has backfill unit weight 20 kN/m3, wall height 6 m, dynamic active coefficient 0.45, and vertical seismic coefficient 0.1. Mononobe seismic thrust is 82.5.",
+                        "A level-ground Ishihara liquefaction layer has peak acceleration ratio 0.4, total vertical stress 200 kPa, effective vertical stress 100 kPa, and depth reduction factor 0.9. Ishihara cyclic stress ratio is 0.19.",
+                        "A shallow Brinch clay foundation has undrained cohesion 50 kPa, bearing factor 5.14, Brinch shape modifier 1.2, and overburden surcharge 45.8 kPa. Brinch ultimate bearing capacity is 195.",
+                    ]
+                    txt = w239_bad[sub - 415]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2329,7 +2362,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 20400), build_split(val_concepts, 5100)
+    return build_split(train_concepts, 21000), build_split(val_concepts, 5250)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

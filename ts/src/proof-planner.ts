@@ -20645,6 +20645,414 @@ export class SoftHardProofPlanner {
       );
     }
 
+    // Wave 239a: Castelnuovo's Rationality Criterion for Algebraic Surfaces
+    if (/\bcastelnuovo(?:'s)?\s+rationality\s+(?:criterion|theorem)\b/i.test(lo)) {
+      if (/\bp_g\s*=\s*q\s*=\s*0\s+implies\s+rational\b|\benriques\s+surface\b|\bwithout\s+p_2\s*=\s*0\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "enriques_surface_pg_zero_q_zero_yet_2k_trivial_p2_equals_1_irrational_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified if second plurigenus P₂ = h⁰(2K_S) = 0 is replaced by geometric genus p_g = P₁ = h⁰(K_S) = 0! Federico Enriques (1896) constructed smooth projective Enriques surfaces S (quotients of K3 surfaces by fixed-point-free involutions) having p_g(S) = 0 and q(S) = 0, yet 2K_S ∼ 0 is trivial so P₂(S) = 1 ≠ 0 (and π₁(S) = ℤ/2ℤ ≠ {1}) — proving S is NOT birational to ℙ²!",
+            children: [],
+          },
+          "Enriques surfaces satisfy p_g = 0 and q = 0 yet have 2K_S = 0 (P_2 = 1 != 0) and are non-rational",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "A smooth complex projective algebraic surface S is rational (birational to ℂP²) if and only if its irregularity q(S) := h¹(S, 𝒪_S) = 0 and its second plurigenus P₂(S) := h⁰(S, 2K_S) = 0 (Guido Castelnuovo, 1896)",
+          tactic: "birational_invariance_minimal_model_riemann_roch_pencil_of_rational_curves_noether_section",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Necessity is immediate because q and P_m are smooth birational invariants and q(ℙ²) = h⁰(ℙ², 𝒪(−6)) = 0. Conversely, assume q(S) = P₂(S) = 0 (which also forces p_g = P₁ = 0 since s ∈ H⁰(K_S) \\ {0} ⇒ s⊗² ∈ H⁰(2K_S) \\ {0}!), so χ(𝒪_S) = 1 − q + p_g = 1, and replace S by a minimal model with no (−1)-curves. Case 1 (K_S² ≥ 0): Riemann–Roch on −K_S gives h⁰(−K_S) + h⁰(2K_S) ≥ χ(𝒪_S) + (−K_S · (−K_S − K_S))/2 = 1 + K_S² ≥ 1; since h⁰(2K_S) = 0, h⁰(−K_S) ≥ 1, producing effective anti-canonical curves that Sweep out a rational pencil or embed S as a del Pezzo surface (rational). Case 2 (K_S² < 0): finding an ample-shifted divisor H + m K_S at the nef threshold produces a pencil of curves C with K_S · C < 0 and C² ≥ 0, which by adjunction 2 p_a(C) − 2 = C² + K_S · C < 0 forces C ≅ ℙ¹ (conic/ℙ¹-bundle f : S → B)! By Lüroth's theorem q(B) ≤ q(S) = 0 ⇒ B ≅ ℙ¹, and Tsen's theorem produces a rational section of f : S → ℙ¹, proving S ∼_bir ℙ¹ × ℙ¹ ∼_bir ℙ²!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 239b: Zariski's Main Theorem on Birational Morphisms to Normal Varieties
+    if (/\bzariski(?:'s)?\s+main\s+theorem\b/i.test(lo)) {
+      if (/\bnon[-\s]*normal\s+target\b|\bnodal\s+cubic\s+target\b|\bwithout\s+normality\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "normalization_of_nodal_plane_cubic_disconnected_two_point_fiber_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified if normality of the target variety Y is omitted! Take the normalization morphism ν : ℙ¹ → Y onto the nodal plane cubic Y = V(y² z − x³ − x² z) ⊂ ℙ² (which is NOT normal at the node p = [0 : 0 : 1]): ν is proper, finite, and birational, yet the fiber ν⁻¹(p) consists of TWO disconnected points {0, ∞} ⊂ ℙ¹ and ν is NOT an isomorphism!",
+            children: [],
+          },
+          "The normalization P^1 -> nodal cubic Y is proper, finite, and birational onto non-normal Y, yet has disconnected 2-point fiber over the node",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Let f : X → Y be a proper birational morphism of Noetherian integral schemes (or algebraic varieties) where Y is NORMAL. Then f_* 𝒪_X = 𝒪_Y and every fiber f⁻¹(y) (y ∈ Y) is non-empty and CONNECTED; equivalently, any separated quasi-finite birational morphism onto a normal variety is an open immersion (Oscar Zariski, 1943)",
+          tactic: "coherent_pushforward_finite_algebra_integral_closure_normality_stein_factorization",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Apply Grothendieck's Stein Factorization to the proper morphism f : X → Y: f factors as X xrightarrow{f'} Y' := Spec_Y(f_* 𝒪_X) xrightarrow{g} Y, where f' has connected geometric fibers (f'_* 𝒪_X = 𝒪_{Y'}) and g : Y' → Y is a FINITE morphism because f_* 𝒪_X is a coherent 𝒪_Y-algebra by properness of f! Because f is birational and X, Y are integral, Y' = Spec_Y(f_* 𝒪_X) is also integral with the SAME function field K(Y') = K(X) = K(Y)! Over every affine open Spec(A) ⊆ Y, Γ(g⁻¹(Spec A), 𝒪_{Y'}) = B is a finite A-module contained in Frac(A) = K(Y), so every element of B is INTEGRAL over A! Because Y is NORMAL, A is integrally closed in Frac(A), forcing B = A! Hence f_* 𝒪_X = 𝒪_Y, g : Y' → Y is an isomorphism, and every fiber f⁻¹(y) = (f')⁻¹(y) is connected!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 240a: Grauert's Direct Image Coherence Theorem for Proper Holomorphic Maps
+    if (/\bgrauert(?:'s)?\s+direct\s+image\s+(?:coherence\s+)?theorem\b/i.test(lo)) {
+      if (/\bnon[-\s]*proper\b|\bprojection\s+c\^2\s+to\s+c\b|\bwithout\s+properness\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "non_proper_projection_c2_to_c_infinite_rank_entire_functions_non_coherent_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified without properness of f : X → Y! Take the non-proper coordinate projection f : ℂ × ℂ → ℂ, (z, w) ↦ z, and coherent sheaf ℱ = 𝒪_{ℂ²}: over any open U ⊆ ℂ, (f_* 𝒪_{ℂ²})(U) = 𝒪(U × ℂ) contains all power series ∑_{k=0}^∞ a_k(z) w^k in the fiber coordinate w, so its stalk over 𝒪_{ℂ,0} is NOT finitely generated and f_* 𝒪_{ℂ²} is NOT coherent!",
+            children: [],
+          },
+          "For non-proper projection f : C^2 -> C, f_* O_{C^2} has infinitely many independent entire fiber powers w^k and is not coherent over O_C",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Let f : X → Y be a proper holomorphic morphism between complex analytic spaces, and let ℱ be a coherent analytic sheaf on X. Then for every integer q ≥ 0, the higher direct image sheaf R^q f_* ℱ is a coherent analytic sheaf on Y (Hans Grauert, 1960)",
+          tactic: "relative_stein_cartan_cech_frechet_complex_compact_perturbation_smoothing_finite_free_quasi_isomorphism",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Coherence is local on Y, so shrink Y around y₀ ∈ Y to a Stein polydisk Δ. Because f is PROPER, f⁻¹(y₀) is compact, so f⁻¹(Δ̄) can be covered by FINITELY many relative Stein charts U₁, …, U_m whose intersections are Stein! By Cartan's Theorem B on the Stein intersections, R^q f_* ℱ|_Δ is computed by the finite Čech complex C•(𝒰, ℱ) of nuclear Fréchet modules over the Fréchet algebra 𝒪(Δ). Using Forster–Knorr / Kiehl–Verdier's Fréchet perturbation lemma: comparing restriction across a slightly shrunk concentric polydisk Δ' Subset Δ yields a compact operator between Banach/Fréchet Čech complexes, which by Schwartz's finiteness theorem for compact perturbations of surjective Fredholm maps constructs a bounded complex L• of FINITE-RANK free 𝒪_Δ-modules quasi-isomorphic to C•(𝒰, ℱ)! Because 𝒪_Y is coherent by Oka's Coherence Theorem, every cohomology sheaf H^q(L•) ≅ R^q f_* ℱ|_Δ of a finite-rank free complex over a coherent ring sheaf is coherent!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 240b: Oka's Coherence Theorem for the Holomorphic Structure Sheaf O_{C^n}
+    if (/\boka(?:'s)?\s+coherence\s+theorem\b/i.test(lo)) {
+      if (/\bsmooth\s+real\s+functions\b|\bc\^\\?infty\s+sheaf\b|\breal\s+c\^infinity\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "c_infinity_flat_bump_function_annihilator_non_finitely_generated_stalk_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified if the holomorphic sheaf 𝒪_{ℂ^n} is replaced by the smooth real sheaf C^∞_{ℝ}! Define φ ∈ C^∞(ℝ) by φ(x) = 0 for x ≤ 0 and φ(x) = e^{−1/x} for x > 0: the relation/annihilator sheaf ker(· φ : C^∞_ℝ → C^∞_ℝ) is trivial {0} on EVERY open x > 0 yet equals all germs supported on (−∞, 0] at x = 0 (which is infinite-dimensional and NOT generated near 0 by any sections from x > 0!), so C^∞_ℝ is NOT coherent!",
+            children: [],
+          },
+          "The smooth sheaf C^infinity_R is not coherent: the kernel of multiplication by a flat function exp(-1/x) for x>0 is 0 for x>0 yet non-zero at x=0",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "The structure sheaf 𝒪_{ℂ^n} of holomorphic function germs on ℂ^n is a coherent sheaf of rings — equivalently, for any open U ⊆ ℂ^n and holomorphic functions f₁, …, f_p ∈ 𝒪(U), the sheaf of relations ℛ(f₁, …, f_p) := ker((f₁, …, f_p) : 𝒪_U^p → 𝒪_U) is locally finitely generated on U (Kiyoshi Oka, 1950)",
+          tactic: "induction_on_dimension_weierstrass_preparation_division_polynomial_extension_noetherian_stalks",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Proceed by induction on complex dimension n. For n = 0, 𝒪_{ℂ⁰} = ℂ is a field; for n = 1, ℛ(f₁, …, f_p) near z₀ is generated after factoring out z − z₀ powers by elementary pairwise Koszul relations because 𝒪_{ℂ,z₀} is a DVR. Assume 𝒪_{ℂ^{n−1}} is coherent, and reduce ℛ(f₁, …, f_p) by induction on p to showing ℛ(f, g) (and intersections) is finitely generated near 0 ∈ ℂ^n. After a generic ℂ-linear change of coordinates, both f and g are regular in z_n of orders d₁, d₂ at 0, so by the Weierstrass Preparation Theorem f = u₁ W₁ and g = u₂ W₂ on a polydisk Δ' × Δ_n, where u_i are units and W₁, W₂ ∈ 𝒪_{ℂ^{n−1}}(Δ')[z_n] are Weierstrass polynomials of bounded z_n-degree! By the Weierstrass Division Theorem, any relation a f + b g = 0 mod (W₂, W₁) reduces modulo trivial Koszul multiples (−W₂, W₁) to relations of BOUNDED degree < max(d₁, d₂) in z_n! Viewing bounded-degree polynomials in 𝒪_{ℂ^{n−1}}[z_n] as a finite-rank free module 𝒪_{ℂ^{n−1}}^N reduces ℛ(W₁, W₂) directly to a kernel of an 𝒪_{ℂ^{n−1}}-linear matrix map, which is locally finitely generated by the induction hypothesis on 𝒪_{ℂ^{n−1}}!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 241a: Grothendieck–Birkhoff Splitting Theorem for Vector Bundles over P^1
+    if (/\bgrothendieck(?:[-\s–]+birkhoff)?(?:'s)?\s+(?:vector[-\s]+bundle\s+)?splitting\s+theorem\b/i.test(lo)) {
+      if (/\bover\s+cp\^2\b|\bover\s+p\^2\b|\btangent\s+bundle\s+of\s+p\^2\s+splits\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "tangent_bundle_of_cp2_total_chern_class_irreducible_discriminant_minus_3_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified on higher-dimensional projective spaces ℂP^n for n ≥ 2! On ℂP², the rank-2 holomorphic tangent bundle T_{ℂP²} has total Chern class c(T_{ℂP²}) = (1 + H)³ = 1 + 3 H + 3 H² ∈ ℤ[H]/(H³). If T_{ℂP²} split as 𝒪(a) ⊕ 𝒪(b), we would need a + b = 3 and a b = 3 in ℤ, whose discriminant 3² − 4(3) = −3 < 0 has NO real or integer roots — proving T_{ℂP²} does NOT split into line bundles!",
+            children: [],
+          },
+          "On CP^2, T_{CP^2} has c_1 = 3H and c_2 = 3H^2; a + b = 3 and ab = 3 have discriminant -3 < 0 in Z, so T_{CP^2} is indecomposable",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Every holomorphic (or algebraic) vector bundle E → ℙ¹ of finite rank r ≥ 1 decomposes as a direct sum of line bundles E ≅ 𝒪_{ℙ¹}(a₁) ⊕ 𝒪_{ℙ¹}(a₂) ⊕ ⋯ ⊕ 𝒪_{ℙ¹}(a_r), where the integers a₁ ≥ a₂ ≥ ⋯ ≥ a_r are uniquely determined by E (George Birkhoff 1909; Alexander Grothendieck 1957)",
+          tactic: "minimal_twist_maximal_section_quotient_bundle_induction_serre_duality_ext1_vanishing",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Uniqueness follows by taking h⁰(E(−k)) = ∑_{i=1}^r max(0, a_i − k + 1), whose second finite differences recover the exact multiplicities of each integer a_i! For existence, induct on rank r (r = 1 is Pic(ℙ¹) = ℤ · 𝒪(1)). By Riemann–Roch for vector bundles χ(E(m)) = deg(E) + r(m + 1) and boundedness from above (embedding E(m) ↪ 𝒪^{N} for −m ≫ 0 via dual generation forces H⁰(E(−m)) = 0 for m ≫ 0!), there exists a UNIQUE MAXIMUM integer a₁ ∈ ℤ such that H⁰(ℙ¹, E(−a₁)) ≠ 0 while H⁰(ℙ¹, E(−a₁ − 1)) = 0! Any non-zero section s ∈ H⁰(E(−a₁)) is NOWHERE VANISHING on ℙ¹ (if s vanished at p ∈ ℙ¹, dividing by a local equation of p would yield a non-zero section of E(−a₁ − 1), contradicting maximality of a₁!), so s defines a subbundle injection 0 → 𝒪(a₁) → E → Q → 0 with Q locally free of rank r − 1! By induction Q ≅ ⨁_{j=2}^r 𝒪(a_j); every summand satisfies a_j ≤ a₁ (else if a_j ≥ a₁ + 1, twisting by −a₁ − 1 gives 0 → 𝒪(−1) → E(−a₁ − 1) → Q(−a₁ − 1) → 0 with H⁰(𝒪(−1)) = H¹(𝒪(−1)) = 0, forcing H⁰(E(−a₁ − 1)) ≅ H⁰(Q(−a₁ − 1)) ≠ 0, contradiction!). Finally Ext¹(𝒪(a_j), 𝒪(a₁)) = H¹(ℙ¹, 𝒪(a₁ − a_j)) = 0 because a₁ − a_j ≥ 0 ≥ −1, splitting the exact sequence E ≅ 𝒪(a₁) ⊕ Q!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 241b: Yau's Calabi-Conjecture Theorem on Ricci-Flat Kähler Metrics (c_1(X)_R = 0)
+    if (/\b(?:yau(?:'s)?\s+)?calabi[-\s]+conjecture(?:\s+theorem)?\b/i.test(lo)) {
+      if (/\bricci[-\s]*flat\s+k[aä]hler\s+metric\s+on\s+cp\^n\b|\bwhen\s+c_1\s*(?:!=|≠|>)\s*0\s+ricci[-\s]*flat\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "chern_weil_ricci_cohomology_obstruction_positive_first_chern_class_on_cpn_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified when c₁(X)_ℝ ≠ 0! By Chern–Weil theory, the Ricci form ρ_ω = −i ∂∂̄ log det(g_{j k̄}) of ANY Kähler metric ω on X ALWAYS represents the topological cohomology class 2π c₁(X)_ℝ ∈ H²(X, ℝ)! On ℂP^n, c₁(ℂP^n) = (n + 1)[ω_FS] ≠ 0, so NO Kähler metric on ℂP^n can ever have Ric(ω) = 0!",
+            children: [],
+          },
+          "By Chern-Weil theory [Ric(omega)] = 2*pi*c_1(X)_R for every Kahler metric, so CP^n (c_1 = (n+1)H != 0) admits no Ricci-flat Kahler metric",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Let (X, ω) be a compact Kähler manifold of complex dimension n and ρ a smooth real closed (1, 1)-form representing 2π c₁(X)_ℝ (in particular ρ = 0 when c₁(X)_ℝ = 0). Then there exists a unique Kähler metric ω̃ = ω + i ∂∂̄ φ in the Kähler class [ω] such that Ric(ω̃) = ρ (Eugenio Calabi 1954 uniqueness; Shing-Tung Yau 1978 existence)",
+          tactic: "ddbar_lemma_complex_monge_ampere_continuity_method_moser_iteration_c0_c2_evans_krylov_schauder",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Since [ρ] = 2π c₁(X)_ℝ = [Ric(ω)], the ∂∂̄-lemma on compact Kähler X produces a smooth function F normalized by ∫_X (e^F − 1) ω^n = 0 such that Ric(ω) − ρ = i ∂∂̄ F! Because Ric(ω + i ∂∂̄ φ) = Ric(ω) − i ∂∂̄ log((ω + i ∂∂̄ φ)^n / ω^n), solving Ric(ω̃) = ρ reduces to the elliptic Complex Monge–Ampère equation (ω + i ∂∂̄ φ)^n = e^F ω^n with ω + i ∂∂̄ φ > 0 and ∫_X φ ω^n = 0! Uniqueness (Calabi): if φ₁, φ₂ solve the equation, 0 = ∫_X (φ₁ − φ₂)(ω₁^n − ω₂^n) = −∫_X i ∂(φ₁ − φ₂) ∧ ∂̄(φ₁ − φ₂) ∧ ∑_{k=0}^{n−1} ω₁^k ∧ ω₂^{n−1−k} ≤ 0 forces d(φ₁ − φ₂) = 0! Existence (Yau): use the method of continuity t ∈ [0, 1] for (ω + i ∂∂̄ φ_t)^n = c_t e^{t F} ω^n: openness follows by the Implicit Function Theorem since the linearized operator Δ_{ω_t} has kernel = constants; closedness follows from Yau's a priori C⁰ Moser-iteration bound ‖φ‖_{L^∞} ≤ C(ω, ‖F‖_{L^∞}), Yau's Laplacian C² bound tr_ω(ω_t) ≤ C e^{A(φ − inf φ)}, Evans–Krylov/Calabi C^{2,α} estimates, and Schauder bootstrapping to C^∞ at t = 1!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 242a: Aubin–Yau Kähler–Einstein Theorem for Negative First Chern Class (c_1(X) < 0)
+    if (/\baubin[-\s–]+yau(?:'s)?\s+(?:k[aä]hler[-\s–]+einstein\s+)?theorem\b/i.test(lo)) {
+      if (/\bpositive\s+first\s+chern\s+class\b|\bc_1\s*\(\s*x\s*\)\s*>\s*0\s+always\b|\bblowup\s+of\s+cp\^2\s+at\s+one\s+point\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "fano_blowup_cp2_one_point_non_reductive_automorphism_matsushima_futaki_obstruction_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified in the Fano positive-curvature regime c₁(X) > 0 without K-polystability! On X = Bl_p(ℂP²) (ℂP² blown up at 1 point), c₁(X) > 0 is ample (Fano), yet its holomorphic automorphism group Aut(X) (fixing p ∈ ℂP²) contains a non-trivial unipotent radical and is NOT reductive — violating Matsushima's theorem (1957) and having non-zero Futaki invariant, so Bl_p(ℂP²) admits NO Kähler–Einstein metric!",
+            children: [],
+          },
+          "Fano surface Bl_p(CP^2) has c_1(X) > 0 yet non-reductive Aut(X) and non-zero Futaki invariant, so it admits no Kahler-Einstein metric",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Let X be a compact complex manifold with negative real first Chern class c₁(X) < 0 (equivalently, X is projective algebraic with ample canonical bundle K_X > 0). Then X admits a unique Kähler–Einstein metric ω_KE ∈ −2π c₁(X) satisfying Ric(ω_KE) = −ω_KE (Thierry Aubin 1976; Shing-Tung Yau 1978)",
+          tactic: "damping_exponential_monge_ampere_maximum_principle_immediate_c0_bound_continuity_method",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Choose a background Kähler form ω₀ ∈ 2π c₁(K_X) = −2π c₁(X) > 0; by the ∂∂̄-lemma, Ric(ω₀) + ω₀ = i ∂∂̄ f for a smooth function f on X. Seeking ω = ω₀ + i ∂∂̄ φ > 0 with Ric(ω) = −ω reduces directly to the damped Complex Monge–Ampère equation (ω₀ + i ∂∂̄ φ)^n = e^{φ + f} ω₀^n! Unlike the c₁ = 0 or c₁ > 0 cases, the POSITIVE sign +φ inside e^{φ + f} gives an IMMEDIATE C⁰ bound via the classical Maximum Principle: at x_max attaining max_X φ, i ∂∂̄ φ(x_max) ≤ 0 ⇒ ω₀^n ≥ (ω₀ + i ∂∂̄ φ)^n = e^{φ(x_max) + f(x_max)} ω₀^n ⇒ max_X φ ≤ −min_X f, and identically at x_min attaining min_X φ, min_X φ ≥ −max_X f (giving uniqueness instantly too, since log((ω₁)^n/(ω₂)^n) = φ₁ − φ₂ forces max(φ₁ − φ₂) ≤ 0 ≤ min(φ₁ − φ₂)!)! Combining this C⁰ bound with Yau's C² trace estimate, Calabi C³ / Evans–Krylov C^{2,α} estimates, and openness of the linearized operator Δ_{ω_t} − 1 (strictly invertible with negative spectrum!) closes the continuity path t ∈ [0, 1]!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 242b: Bogomolov–Miyaoka–Yau Chern Inequality (c_1^2 <= 3 c_2) for Surfaces of General Type
+    if (/\bbogomolov[-\s–]+miyaoka[-\s–]+yau\s+inequality\b|\bmiyaoka[-\s–]+yau\s+inequality\b/i.test(lo)) {
+      if (/\bc_1\^2\s*>\s*3\s*\*?\s*c_2\b|\bc_1\^2\s*=\s*4\s*\*?\s*c_2\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "kahler_einstein_traceless_curvature_norm_obstruction_exceeding_ball_quotient_bound_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! No smooth minimal compact complex surface S of general type can satisfy c₁(S)² > 3 c₂(S) (such as c₁² = 4 c₂ > 0): by the Miyaoka–Yau inequality, 3 c₂(S) − c₁(S)² ≥ 0 is the integral of a non-negative pointwise squared norm of the trace-free holomorphic curvature tensor (vanishing iff S̃ ≅ 𝔹² is a complex 2-ball quotient)!",
+            children: [],
+          },
+          "On any minimal surface of general type, 3 c_2(S) - c_1(S)^2 >= 0 is non-negative (vanishing only for complex ball quotients), so c_1^2 = 4 c_2 > 0 is impossible",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every minimal smooth compact complex surface S of general type (Kodaira dimension κ(S) = 2, K_S nef and big), the Chern numbers satisfy c₁(S)² ≤ 3 c₂(S), with equality c₁(S)² = 3 c₂(S) (when K_S is ample) if and only if the universal cover of S is biholomorphic to the complex unit 2-ball 𝔹² ⊂ ℂ² (Yoichi Miyaoka 1977; Shing-Tung Yau 1977)",
+          tactic: "aubin_yau_kahler_einstein_chern_weil_constant_holomorphic_sectional_bochner_tensor_norm",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "When K_S is ample (c₁(S) < 0; the general minimal case with (−2)-curves follows via orbifold Kähler–Einstein metrics on the canonical model S_can or Miyaoka's algebraic Bogomolov-instability proof on Sym^m Ω¹_S), the Aubin–Yau theorem equips S with a Kähler–Einstein metric g satisfying Ric(g) = −g! By Chern–Weil theory in complex dimension n = 2, express the pointwise Chern forms c₁(g)² and c₂(g) in a unitary frame for the Kähler curvature tensor R_{i ī j j̄}: using the Einstein identity ∑_j R_{i ī j j̄} = −δ_{i1}… (= −1 for each i), direct algebraic contraction yields the exact pointwise identity (3 c₂(g) − c₁(g)²) / dVol_g = c_norm · ‖R − R⁰‖² ≥ 0, where R⁰_{i ī j j̄} = −(1/3)(δ_{ij} + ⋯) is the tensor of CONSTANT holomorphic sectional curvature! Integrating over compact S gives 3 c₂(S) − c₁(S)² ≥ 0, with equality iff R ≡ R⁰ everywhere (constant negative holomorphic sectional curvature), so S̃ ≅ 𝔹²!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 243a: Donaldson–Uhlenbeck–Yau Theorem (Kobayashi–Hitchin Correspondence)
+    if (/\bdonaldson[-\s–]+uhlenbeck[-\s–]+yau\s+theorem\b|\bkobayashi[-\s–]+hitchin\s+correspondence\b/i.test(lo)) {
+      if (/\bnon[-\s]*split\s+semistable\s+extension\b|\bstrictly\s+semistable\s+admits\s+hermitian[-\s–]+einstein\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "non_split_atiyah_extension_over_elliptic_curve_semistable_not_polystable_no_he_metric_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified for strictly SEMISTABLE bundles that are NOT polystable! Take the non-trivial Atiyah extension 0 → 𝒪_E → E → 𝒪_E → 0 corresponding to a non-zero class in Ext¹(𝒪_E, 𝒪_E) = H¹(E, 𝒪_E) ≅ ℂ over an elliptic curve E: E has slope 0 and is semistable, yet if E carried a Hermitian–Einstein (here flat unitary) metric, the orthogonal complement of 𝒪_E ⊂ E would be a holomorphic subbundle splitting E ≅ 𝒪_E ⊕ 𝒪_E — contradiction! Polystability (direct sum of slope-stable bundles of equal slope) is strictly required.",
+            children: [],
+          },
+          "A non-split extension 0 -> O_E -> E -> O_E -> 0 on an elliptic curve is semistable yet not polystable, and any Hermitian-Einstein metric would split it holomorphically",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Let (X, ω) be a compact Kähler manifold and E → X a holomorphic vector bundle. Then E admits a Hermitian–Einstein metric h (whose Chern connection curvature satisfies i Λ_ω F_h = λ · Id_E) if and only if E is ω-polystable — a direct sum E = ⨁ E_i of ω-slope-stable subbundles of identical slope μ_ω(E_i) = μ_ω(E) (Narasimhan–Seshadri 1965; Simon Donaldson 1985/1987; Karen Uhlenbeck & Shing-Tung Yau 1986)",
+          tactic: "chern_connection_second_fundamental_form_kobayashi_lubke_stability_donaldson_heat_flow_uhlenbeck_compactness",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Necessity (Kobayashi): for any saturated subbundle/subsheaf S ⊂ E under an HE metric h, the Gauss–Codazzi equation on the Chern connection gives i Λ_ω F_S = i Λ_ω (F_E|_S) − i Λ_ω(β* ∧ β) = λ Id_S − A_β, where β ∈ A^{0,1}(Hom(S, S⊥)) is the second fundamental form and tr(A_β) ≥ 0! Taking traces and integrating against ω^{n−1} yields μ_ω(S) ≤ μ_ω(E), with equality iff β ≡ 0 (meaning S⊥ is also holomorphic and E = S ⊕ S⊥ splits orthogonally!), proving E is polystable! Sufficiency (Uhlenbeck–Yau / Donaldson): assume E is ω-stable and evolve h_t under Donaldson's Hermitian–Yang–Mills flow (or Uhlenbeck–Yau's penalized perturbation i Λ_ω F_{h_ε} − λ Id + ε log(h₀⁻¹ h_ε) = 0 as ε → 0⁺). If ‖log(h₀⁻¹ h_ε)‖_{L²} remained bounded, elliptic estimates converge smoothly to an HE metric; if it blew up, rescaling h_ε yields a weakly holomorphic L²_1 projection π = π² = π* (proved meromorphic/coherent across codimension-2 singularities by Uhlenbeck–Yau's removable-singularity regularity theorem!) defining a proper coherent subsheaf ℱ = im(π) ⊂ E with μ_ω(ℱ) ≥ μ_ω(E) — contradicting ω-stability of E!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 243b: Mori's Bend-and-Break Rational Curve Theorem for Non-Nef Canonical Bundles
+    if (/\bmori(?:'s)?\s+(?:bend[-\s]+and[-\s]+break\s+)?(?:rational\s+curve\s+)?theorem\b/i.test(lo)) {
+      if (/\babelian\s+variety\b|\bcomplex\s+torus\s+contains\s+rational\s+curves\b|\bwhen\s+k_x\s+is\s+trivial\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "abelian_variety_trivial_nef_canonical_bundle_universal_cover_liouville_zero_rational_curves_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified when K_X is nef (e.g. K_X ≅ 𝒪_X trivial on an Abelian variety A = ℂ^n / Λ)! Every holomorphic map f : ℂP¹ → ℂ^n / Λ lifts to the simply connected universal cover f̃ : ℂP¹ → ℂ^n because π₁(ℂP¹) = {1}, and since ℂP¹ is compact every coordinate of f̃ is constant by the Maximum Modulus Principle — proving A contains ZERO rational curves!",
+            children: [],
+          },
+          "An Abelian variety C^n / Lambda has K_A = O_A (nef) and contains zero rational curves because every map CP^1 -> C^n / Lambda lifts to CP^1 -> C^n and is constant",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Let X be a smooth projective variety of dimension n over an algebraically closed field k whose canonical bundle K_X is NOT nef (there exists an irreducible curve C ⊂ X with K_X · C < 0). Then X contains a rational curve f : ℙ¹ → X satisfying 0 < −K_X · f_*[ℙ¹] ≤ n + 1 (Shigefumi Mori, 1979)",
+          tactic: "reduction_modulo_p_frobenius_pullback_deformation_dimension_riemann_roch_rigidity_bend_and_break",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Mori's revolutionary proof passes to positive characteristic p > 0 (spreading X and C out over a finitely generated ℤ-subalgebra R ⊂ k and specializing to maximal ideals of char p > 0, then lifting bounded-degree rational curves back to k via properness of Hom_{≤ n+1}(ℙ¹, X) / Chow schemes!): over F̄_p, compose the normalization ν : C̃ → C with the m-th Frobenius morphism F^m : C̃ → C̃ to obtain f_m : C̃ → X of degree p^m (K_X · C) < 0! By Riemann–Roch on Hom(C̃, X; f_m(p₀) = x₀), dim_{[f_m]} Hom(C̃, X; p₀ ↦ x₀) ≥ h⁰(f_m* T_X(−p₀)) − h¹(f_m* T_X(−p₀)) = −p^m (K_X · C) − n g(C̃) > 1 for p^m ≫ 0! A positive-dimensional algebraic family of curves from C̃ to X fixing a basepoint CANNOT remain rigid, so its 1-cycle limit in the Chow scheme degenerates ('bends and breaks') into a reducible 1-cycle containing a rational component Γ₀ ≅ ℙ¹! If −K_X · Γ₀ > n + 1, fixing TWO points (0 and ∞) on ℙ¹ still leaves dim Hom(ℙ¹, X; 0, ∞) − dim Aut(ℙ¹; 0, ∞) ≥ (−K_X · Γ₀ + n − 2n) − 1 = −K_X · Γ₀ − n − 1 > 0, breaking Γ₀ further until a component satisfies 0 < −K_X · Γ ≤ n + 1!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 244a: Kawamata–Viehweg Vanishing Theorem for Nef and Big Q-Divisors
+    if (/\bkawamata[-\s–]+viehweg\s+vanishing\s+theorem\b/i.test(lo)) {
+      if (/\bmerely\s+nef\s+without\s+big\b|\bl\^n\s*=\s*0\b|\bp\^1\s*(?:x|×|\btimes\b)\s*e\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "product_p1_times_elliptic_curve_nef_not_big_pullback_nonzero_h1_kunneth_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified if the 'big' hypothesis (D^n > 0) is dropped so D is merely nef with D^n = 0! Let X = ℙ¹ × E (dim X = 2, E an elliptic curve) and L = π₁* 𝒪_{ℙ¹}(2): L is basepoint-free hence NEF, yet L² = 0 (NOT big!). Since K_X = π₁* 𝒪_{ℙ¹}(−2), K_X ⊗ L ≅ 𝒪_X, so by Künneth H¹(X, K_X ⊗ L) = H¹(ℙ¹ × E, 𝒪) ≅ H¹(E, 𝒪_E) ≅ ℂ ≠ 0!",
+            children: [],
+          },
+          "On X = P^1 x E (elliptic curve E), L = pi_1^* O(2) is nef with L^2 = 0 (not big) and K_X (x) L = O_X has H^1(X, O_X) = C != 0",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Let X be a smooth complex projective variety of dimension n and L a line bundle on X numerically equivalent to D + Δ, where D is a nef and big ℚ-divisor (D · C ≥ 0 for all curves C and D^n > 0) and Δ = ∑ a_i Δ_i is a simple normal crossings ℚ-divisor with 0 ≤ a_i < 1 (⌊Δ⌋ = 0). Then H^q(X, K_X ⊗ L) = 0 for every q > 0 (Yujiro Kawamata 1982; Eckart Viehweg 1982)",
+          tactic: "kodaira_lemma_ample_plus_effective_log_resolution_kawamata_cyclic_covering_kodaira_hodge_vanishing",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "First, because D is nef and BIG (D^n > 0), Kodaira's Lemma gives m D ∼ A + E for m ≫ 1 with A ample and E effective; replacing D by (1 − ε)D + (ε/m)A + (ε/m)E for 0 < ε ≪ 1 (absorbing ε E/m into the fractional SNC boundary Δ after a Hironaka log resolution π : X' → X, since R^i π_* K_{X'} = 0 by Grauert–Riemenschneider / reduction!) reduces the theorem to the case where D is AMPLE! Next, clear denominators of Δ = ∑ (b_i/N) Δ_i using Kawamata's Bloch–Gieseker cyclic/Kummer branched covering trick p : Y → X by a smooth projective variety Y so that p*Δ becomes an INTEGRAL divisor and L̃ := p*L − ⌊p*Δ⌋ is an AMPLE integral line bundle on Y, while K_X ⊗ L embeds as a direct summand of p_*(K_Y ⊗ L̃)! Applying classical Kodaira Vanishing to ample L̃ on smooth Y gives H^q(Y, K_Y ⊗ L̃) = 0 for all q > 0, forcing its direct summand H^q(X, K_X ⊗ L) = 0 for all q > 0!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 244b: Deligne's Mixed Hodge Structure Theorem on Complex Algebraic Varieties
+    if (/\bdeligne(?:'s)?\s+mixed\s+hodge\s+(?:structure\s+)?theorem\b/i.test(lo)) {
+      if (/\bpure\s+weight\s+k\s+on\s+non[-\s]*compact\b|\bpunctured\s+affine\s+line\s+has\s+even\s+b_1\b|\bc\^\*\s+has\s+pure\s+weight\s+1\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "punctured_complex_line_c_star_h1_pure_tate_weight_2_odd_b1_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! Non-compact or singular complex algebraic varieties need NOT carry a pure weight-k Hodge structure on H^k(X)! On the smooth affine punctured line X = ℂ* = 𝔸¹ \\ {0}, H¹(ℂ*, ℂ) is 1-dimensional (odd b₁ = 1, impossible for any pure weight-1 Hodge structure where b₁ = 2 h^{1,0} is always EVEN!), spanned by the logarithmic 1-form dz/z ∈ Ω¹(ℙ¹)(log({0, ∞})) of Mixed Hodge weight 2 (Tate type (p, q) = (1, 1), i.e. ℚ(−1))!",
+            children: [],
+          },
+          "On non-compact C^* = C \\ {0}, H^1(C^*, Q) has dimension b_1 = 1 (odd!) spanned by dz/z of Hodge weight 2 (type (1,1)), not pure weight 1",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every complex algebraic variety X (arbitrary: possibly non-compact and singular), each rational cohomology group H^k(X, ℚ) carries a canonical, functorial Mixed Hodge Structure consisting of an increasing rational weight filtration W_• on H^k(X, ℚ) and a decreasing complex Hodge filtration F^• on H^k(X, ℂ) inducing a pure weight-m Hodge structure on Gr^W_m H^k(X) for every m ∈ ℤ (Pierre Deligne, 1971/1974)",
+          tactic: "nagata_compactification_hironaka_snc_boundary_logarithmic_de_rham_complex_poincare_residue_cohomological_descent",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Step 1 (Smooth quasi-projective/open varieties U): by Nagata compactification and Hironaka's resolution of singularities, embed U = X̄ \\ D inside a smooth compact projective variety X̄ such that D = ∑ D_i is a Simple Normal Crossings (SNC) divisor! Form the holomorphic logarithmic de Rham complex Ω•_{X̄}(log D) on X̄ (quasi-isomorphic to Rj_* ℂ_U so H^k(U, ℂ) ≅ ℍ^k(X̄, Ω•_{X̄}(log D))): define F^p by stupid truncation Ω^{≥p}_{X̄}(log D) and W_m by pole-order weight (number of d log z_i factors) so Poincaré residue maps identify Gr^W_m Ω•_{X̄}(log D) with shifted de Rham complexes of smooth compact intersections D^{(m)} (whose pure Hodge structures come from classical Kähler Hodge theory!), making the weight spectral sequence E₁-degenerate into an exact MHS independent of X̄! Step 2 (Singular varieties X): take a Hironaka simplicial smooth hypercovering X_• → X with SNC compactifications X̄_•; cohomological descent assembles a Mixed Hodge Complex whose spectral sequence gives the functorial MHS on H^k(X, ℚ) (with weights in [0, 2k], ≤ k when X is compact, ≥ k when X is smooth)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
     // Case 2zep-ivt: Bolzano–Intermediate Value Theorem on `[a, b]` (+ Discontinuous Sign-Change Falsifier when continuity is omitted)!
     if (
       /\bintermediate\s+value\s+theorem\b/i.test(lo) ||

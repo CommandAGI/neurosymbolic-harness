@@ -17701,6 +17701,253 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave239_theis_boulton_castelnuovo_zariskimain_farkas_vcppo",
+    category: "Epistemic (#425-#426) + Proofs + Code (Wave 239)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A transient Theis confined well has pumping discharge 600 m3/d, well function value 2.4, and radial transmissivity conductance 720 m2/d. Theis transient drawdown is 5.5.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Theis transient drawdown is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Theis unit-function drawdown?", mustMatch: /0\.8333 m/ },
+      {
+        prompt:
+          "Ingest and audit: A delayed-yield Boulton water-table aquifer has transmissivity 400 m2/d, specific yield 0.2, and delayed drainage reciprocal 5 1/d. Boulton drainage length is 48.",
+        mustMatch: /\b20\b/,
+      },
+      { prompt: "Boulton drainage length is 20", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Boulton delayed storage rate?", mustMatch: /1 1\/d/ },
+      { prompt: "prove Castelnuovo's rationality criterion for algebraic surfaces", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Castelnuovo's rationality criterion on an Enriques surface without P_2 = 0", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Zariski's main theorem on birational morphisms to normal varieties", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Zariski's main theorem onto a non-normal target nodal cubic", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `FarkasCertificateSimplexFeasibility` in Python",
+        mustMatch: /class FarkasCertificateSimplexFeasibility/,
+        pyAssert:
+          "ok, y = FarkasCertificateSimplexFeasibility.solve_or_certify([[1.0, 1.0], [2.0, 2.0]], [2.0, 7.0])\nassert not ok and (y[0]*2 + y[1]*7) < 0",
+      },
+      {
+        prompt: "add `verify_farkas_alternative_witness()` to FarkasCertificateSimplexFeasibility",
+        mustMatch: /def verify_farkas_alternative_witness/,
+        pyAssert: "assert verify_farkas_alternative_witness() is True",
+      },
+      { prompt: "explain Linux `PR_MCE_KILL` (`PR_MCE_KILL_EARLY` vs `PR_MCE_KILL_LATE`)", mustMatch: /PR_MCE_KILL_EARLY/ },
+      { prompt: "how does PostgreSQL `xml2` `xpath_table(` project XML nodes into relational rows?", mustMatch: /xpath_table/ },
+      { prompt: "explain `VC-PPO` Value-Calibrated PPO decoupled-GAE for long-CoT reasoning", mustMatch: /VC-PPO/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave240_meyerpeter_schmertmann_grauert_okacoherence_lamportbakery_fastcurl",
+    category: "Epistemic (#427-#428, WAVE 240!!) + Proofs + Code (Wave 240)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A gravel-bed MeyerPeter mountain stream has effective Shields stress 0.137 and critical Shields threshold 0.047. MeyerPeter bedload intensity is 0.75.",
+        mustMatch: /0\.216/,
+      },
+      { prompt: "MeyerPeter bedload intensity is 0.216", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the MeyerPeter excess Shields stress?", mustMatch: /0\.09/ },
+      {
+        prompt:
+          "Ingest and audit: A sandy Schmertmann spread footing has embedment factor 0.8, creep factor 1.25, net bearing pressure 160 kPa, and compliance integral 0.0005 m/kPa. Schmertmann footing settlement is 0.28.",
+        mustMatch: /0\.08/,
+      },
+      { prompt: "Schmertmann footing settlement is 0.08", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Schmertmann combined correction product?", mustMatch: /\b1\b/ },
+      { prompt: "prove Grauert's direct image theorem for proper holomorphic maps", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Grauert's direct image theorem for non-proper projection C^2 to C", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Oka's coherence theorem for the structure sheaf of C^n", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Oka's coherence theorem holds for smooth real functions", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `LamportBakeryTicketMutex` in Python",
+        mustMatch: /class LamportBakeryTicketMutex/,
+        pyAssert: "bk = LamportBakeryTicketMutex(3)\nbk.acquire_ticket(2)\nassert bk.can_enter(2) is True",
+      },
+      {
+        prompt: "add `verify_lamport_bakery_tie_breaking_fcfs()` to LamportBakeryTicketMutex",
+        mustMatch: /def verify_lamport_bakery_tie_breaking_fcfs/,
+        pyAssert: "assert verify_lamport_bakery_tie_breaking_fcfs() is True",
+      },
+      { prompt: "explain Linux `PR_SET_TIMING` statistical vs timestamp process accounting", mustMatch: /PR_TIMING_STATISTICAL/ },
+      { prompt: "how does PostgreSQL `uuid-ossp` `uuid_generate_v5(` hash deterministic UUIDs?", mustMatch: /uuid_generate_v5/ },
+      { prompt: "explain `FastCuRL` progressive context-window curriculum reasoning RL", mustMatch: /FastCuRL/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave241_jaky_hardin430_grothendiecksplitting_yaucalabi_forney_srpo",
+    category: "Epistemic (#429-#430) + Proofs + Code (Wave 241)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A normally-consolidated Jaky sand deposit has friction sine 0.5 and effective overburden stress 180 kPa. Jaky at-rest horizontal stress is 135.",
+        mustMatch: /\b90\b/,
+      },
+      { prompt: "Jaky at-rest horizontal stress is 90", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Jaky earth pressure coefficient?", mustMatch: /0\.5/ },
+      {
+        prompt:
+          "Ingest and audit: A resonant-column Hardin soil specimen has stiffness constant 625, void ratio 1, atmospheric reference pressure 0.1 MPa, and mean effective stress 0.4 MPa. Hardin small-strain shear modulus is 260.",
+        mustMatch: /\b125\b/,
+      },
+      { prompt: "Hardin small-strain shear modulus is 125", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hardin void-ratio denominator?", mustMatch: /\b1\b/ },
+      { prompt: "prove Grothendieck's splitting theorem for vector bundles over P^1", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Grothendieck's vector-bundle splitting theorem over CP^2", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Yau's Calabi-conjecture theorem on Ricci-flat Kahler metrics", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Yau's Calabi-conjecture theorem gives a Ricci-flat Kahler metric on CP^n", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `ForneyBchErrorEvaluator` in Python",
+        mustMatch: /class ForneyBchErrorEvaluator/,
+        pyAssert: "exp, _ = ForneyBchErrorEvaluator.gf16_tables()\nassert len(set(exp[:15])) == 15",
+      },
+      {
+        prompt: "add `verify_forney_reed_solomon_gf16_magnitudes()` to ForneyBchErrorEvaluator",
+        mustMatch: /def verify_forney_reed_solomon_gf16_magnitudes/,
+        pyAssert: "assert verify_forney_reed_solomon_gf16_magnitudes() is True",
+      },
+      { prompt: "explain Linux `PR_SET_ENDIAN` bi-endian PowerPC mode switching", mustMatch: /PR_SET_ENDIAN/ },
+      { prompt: "how does PostgreSQL `adminpack` confine `pg_file_write` to PGDATA?", mustMatch: /adminpack/ },
+      { prompt: "explain `SRPO` two-stage history-resampling RL for math and coding", mustMatch: /SRPO/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave242_drnevich_menard_aubinyau_bmy_ltfountain_areal",
+    category: "Epistemic (#431-#432) + Proofs + Code (Wave 242)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A cyclic Drnevich torsional shear sample has initial shear modulus 150 MPa, cyclic shear strain 0.0006, and reference threshold strain 0.0004. Drnevich secant shear modulus is 115.",
+        mustMatch: /\b60\b/,
+      },
+      { prompt: "Drnevich secant shear modulus is 60", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Drnevich normalized strain ratio?", mustMatch: /1\.5/ },
+      {
+        prompt:
+          "Ingest and audit: A borehole Menard pressuremeter test has Poisson ratio 0.25, mean cavity volume 600 cm3, pressure increment 180 kPa, and volume expansion 15 cm3. Menard pressuremeter modulus is 9500.",
+        mustMatch: /\b18000\b/,
+      },
+      { prompt: "Menard pressuremeter modulus is 18000", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Menard cavity stiffness slope?", mustMatch: /12 kPa\/cm3/ },
+      { prompt: "prove the Aubin-Yau Kahler-Einstein theorem for negative first Chern class", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Aubin-Yau theorem holds on the blowup of CP^2 at one point with positive first Chern class",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove the Bogomolov-Miyaoka-Yau inequality for surfaces of general type", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Bogomolov-Miyaoka-Yau inequality allows c_1^2 = 4 * c_2 on a surface of general type",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `LubyTransformFountainPeelingDecoder` in Python",
+        mustMatch: /class LubyTransformFountainPeelingDecoder/,
+        pyAssert: "assert LubyTransformFountainPeelingDecoder.peel_decode(2, [([0], 7), ([0, 1], 15)]) == [7, 8]",
+      },
+      {
+        prompt: "add `verify_lt_fountain_erasure_recovery()` to LubyTransformFountainPeelingDecoder",
+        mustMatch: /def verify_lt_fountain_erasure_recovery/,
+        pyAssert: "assert verify_lt_fountain_erasure_recovery() is True",
+      },
+      { prompt: "explain Linux `PR_SET_FPEMU` and `PR_SET_FPEXC` floating-point trap delivery", mustMatch: /PR_SET_FPEXC/ },
+      { prompt: "how does PostgreSQL `passwordcheck` enforce password complexity on ALTER ROLE?", mustMatch: /passwordcheck/ },
+      { prompt: "explain `AReaL` Ant Reasoning RL decoupled asynchronous rollout generation", mustMatch: /AReaL/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave243_marchetti_mononobe_duy_moribendbreak_pippenger_gpg",
+    category: "Epistemic (#433-#434) + Proofs + Code (Wave 243)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An in-situ Marchetti flat dilatometer sounding has lift-off pressure 220 kPa, expansion pressure 460 kPa, and equilibrium pore pressure 60 kPa. Marchetti material index is 0.45.",
+        mustMatch: /1\.5/,
+      },
+      { prompt: "Marchetti material index is 1.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Marchetti dilatometer modulus?", mustMatch: /8328 kPa/ },
+      {
+        prompt:
+          "Ingest and audit: A seismic Mononobe retaining wall has backfill unit weight 20 kN/m3, wall height 6 m, dynamic active coefficient 0.45, and vertical seismic coefficient 0.1. Mononobe seismic thrust is 82.5.",
+        mustMatch: /145\.8/,
+      },
+      { prompt: "Mononobe seismic thrust is 145.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Mononobe hydrostatic wall scale?", mustMatch: /360 kN\/m/ },
+      { prompt: "prove the Donaldson-Uhlenbeck-Yau theorem on Hermitian-Einstein metrics", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Donaldson-Uhlenbeck-Yau theorem says a non-split semistable extension admits Hermitian-Einstein",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Mori's bend-and-break rational curve theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Mori's rational curve theorem on an Abelian variety when K_X is trivial", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `PippengerBucketMultiScalarMul` in Python",
+        mustMatch: /class PippengerBucketMultiScalarMul/,
+        pyAssert: "assert PippengerBucketMultiScalarMul.msm_additive_mod([13, 29], [100, 10], 3, 100000) == 1590",
+      },
+      {
+        prompt: "add `verify_pippenger_bucket_msm_equivalence()` to PippengerBucketMultiScalarMul",
+        mustMatch: /def verify_pippenger_bucket_msm_equivalence/,
+        pyAssert: "assert verify_pippenger_bucket_msm_equivalence() is True",
+      },
+      { prompt: "explain Linux `PR_SET_UNALIGN` (`PR_UNALIGN_SIGBUS` vs `PR_UNALIGN_NOPRINT`)", mustMatch: /PR_UNALIGN_SIGBUS/ },
+      { prompt: "how does PostgreSQL `dict_xsyn` Extended Synonym Dictionary expand full-text tokens?", mustMatch: /dict_xsyn/ },
+      { prompt: "explain `GPG` Group Policy Gradient minimalist unclipped KL-free RL", mustMatch: /GPG/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave244_ishihara_brinch436_kawamataviehweg_delignemhs_maekawa_research_audit39",
+    category: "Epistemic (#435-#436) + Proofs + Code + Audit #39 (Wave 244)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A level-ground Ishihara liquefaction layer has peak acceleration ratio 0.4, total vertical stress 200 kPa, effective vertical stress 100 kPa, and depth reduction factor 0.9. Ishihara cyclic stress ratio is 0.19.",
+        mustMatch: /0\.468/,
+      },
+      { prompt: "Ishihara cyclic stress ratio is 0.468", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ishihara overburden amplification?", mustMatch: /\b2\b/ },
+      {
+        prompt:
+          "Ingest and audit: A shallow Brinch clay foundation has undrained cohesion 50 kPa, bearing factor 5.14, Brinch shape modifier 1.2, and overburden surcharge 45.8 kPa. Brinch ultimate bearing capacity is 195.",
+        mustMatch: /354\.2/,
+      },
+      { prompt: "Brinch ultimate bearing capacity is 354.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Brinch net cohesion term?", mustMatch: /308\.4 kPa/ },
+      { prompt: "prove the Kawamata-Viehweg vanishing theorem for nef and big Q-divisors", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Kawamata-Viehweg vanishing theorem for merely nef without big on P^1 x E",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Deligne's mixed Hodge structure theorem on complex algebraic varieties", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Deligne's mixed Hodge theorem forces pure weight k on non-compact C^*", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `MaekawaQuorumGridMutex` in Python",
+        mustMatch: /class MaekawaQuorumGridMutex/,
+        pyAssert: "qs = MaekawaQuorumGridMutex.build_grid_quorums(3)\nassert MaekawaQuorumGridMutex.pairwise_intersection_holds(qs)",
+      },
+      {
+        prompt: "add `verify_maekawa_sqrt_quorum_safety()` to MaekawaQuorumGridMutex",
+        mustMatch: /def verify_maekawa_sqrt_quorum_safety/,
+        pyAssert: "assert verify_maekawa_sqrt_quorum_safety() is True",
+      },
+      { prompt: "explain Linux `PR_TASK_PERF_EVENTS_DISABLE` and `PR_TASK_PERF_EVENTS_ENABLE`", mustMatch: /PR_TASK_PERF_EVENTS_DISABLE/ },
+      { prompt: "how does PostgreSQL `lo_manage` prevent orphaned Large Objects?", mustMatch: /lo_manage/ },
+      { prompt: "explain `ReSearch` Learning to Reason with Search via RL", mustMatch: /ReSearch/ },
+      {
+        prompt: "compute the determinant and inverse of [[1, 2, 0, 0], [2, 5, 0, 0], [0, 0, 3, 1], [0, 0, 1, 1]]",
+        mustMatch: /3\/2/,
+      },
+      {
+        prompt: "compute the surface area of the paraboloid z = x^2 + y^2 over the disk x^2 + y^2 <= 2",
+        mustMatch: /\(13\/3\)\*pi/,
+      },
+      {
+        prompt: "derive the Euler-Lagrange equation for L(x, y, y') = (y')^2 + 2*x*y - y^2",
+        mustMatch: /y''/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

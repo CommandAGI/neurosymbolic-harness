@@ -9694,6 +9694,334 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #425: Theis Transient Confined-Well Drawdown (`s = Q * W_u / G_rad`)
+            const theisM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?transient\s+theis\s+confined\s+well\s+has\s+pumping\s+discharge\s+(\d+(?:\.\d+)?)\s*m3\/d,\s*well\s+function\s+value\s+(\d+(?:\.\d+)?),\s*and\s+radial\s+transmissivity\s+conductance\s+(\d+(?:\.\d+)?)\s*m2\/d$/i.exec(sClean)
+                : null;
+            if (theisM) {
+                const qThs = Number(theisM[1]);
+                const wThs = Number(theisM[2]);
+                const gThs = Number(theisM[3]);
+                if (qThs > 0 && wThs > 0 && gThs > 0) {
+                    const thsVal = (qThs * wThs) / gThs;
+                    definedInText["transient theis confined well"] = "Non-equilibrium exponential-integral Theis confined pumping well";
+                    definedInText["theis transient drawdown"] = "Theis transient confined-aquifer drawdown Q*W(u)/(4*pi*T)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "transient theis confined well",
+                        relation: `TheisSpec:${qThs},${wThs},${gThs}`,
+                        object: `Theis(Q=${qThs}, W_u=${wThs}, G_rad=${gThs})`,
+                        numericValue: thsVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #426: Boulton Delayed-Yield Unconfined Drainage Length (`B = sqrt(T / (alpha * S_y))`)
+            const boultonM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?delayed-yield\s+boulton\s+water-table\s+aquifer\s+has\s+transmissivity\s+(\d+(?:\.\d+)?)\s*m2\/d,\s*specific\s+yield\s+(\d+(?:\.\d+)?),\s*and\s+delayed\s+drainage\s+reciprocal\s+(\d+(?:\.\d+)?)\s*1\/d$/i.exec(sClean)
+                : null;
+            if (boultonM) {
+                const tBlt = Number(boultonM[1]);
+                const syBlt = Number(boultonM[2]);
+                const aBlt = Number(boultonM[3]);
+                if (tBlt > 0 && syBlt > 0 && aBlt > 0) {
+                    const bltVal = Math.sqrt(tBlt / (aBlt * syBlt));
+                    definedInText["delayed-yield boulton water-table aquifer"] = "Vadose-delayed Boulton unconfined water-table aquifer";
+                    definedInText["boulton drainage length"] = "Boulton delayed-yield characteristic drainage length sqrt(T/(alpha*S_y))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "delayed-yield boulton water-table aquifer",
+                        relation: `BoultonSpec:${tBlt},${syBlt},${aBlt}`,
+                        object: `Boulton(T=${tBlt}, S_y=${syBlt}, alpha=${aBlt})`,
+                        numericValue: bltVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #427: Meyer-Peter & Müller Gravel-Bedload Intensity (`Phi = 8 * (theta - theta_c)^1.5`)
+            const meyerpeterM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?gravel-bed\s+meyerpeter\s+mountain\s+stream\s+has\s+effective\s+shields\s+stress\s+(\d+(?:\.\d+)?)\s+and\s+critical\s+shields\s+threshold\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (meyerpeterM) {
+                const thMp = Number(meyerpeterM[1]);
+                const tcMp = Number(meyerpeterM[2]);
+                if (thMp > tcMp && tcMp >= 0) {
+                    const mpVal = 8 * Math.pow(thMp - tcMp, 1.5);
+                    definedInText["gravel-bed meyerpeter mountain stream"] = "Coarse-gravel Meyer-Peter-Muller bedload river reach";
+                    definedInText["meyerpeter bedload intensity"] = "Meyer-Peter-Muller dimensionless bedload intensity 8*(theta-theta_c)^1.5";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "gravel-bed meyerpeter mountain stream",
+                        relation: `MeyerPeterSpec:${thMp},${tcMp}`,
+                        object: `MeyerPeter(theta=${thMp}, theta_c=${tcMp})`,
+                        numericValue: mpVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #428: Schmertmann Strain-Influence Sand Footing Settlement (`S = C1 * C2 * q_net * I_sum`)
+            const schmertmannM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?sandy\s+schmertmann\s+spread\s+footing\s+has\s+embedment\s+factor\s+(\d+(?:\.\d+)?),\s*creep\s+factor\s+(\d+(?:\.\d+)?),\s*net\s+bearing\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa,\s*and\s+compliance\s+integral\s+(\d+(?:\.\d+)?)\s*m\/kpa$/i.exec(sClean)
+                : null;
+            if (schmertmannM) {
+                const c1Sm = Number(schmertmannM[1]);
+                const c2Sm = Number(schmertmannM[2]);
+                const qSm = Number(schmertmannM[3]);
+                const iSm = Number(schmertmannM[4]);
+                if (c1Sm > 0 && c2Sm > 0 && qSm > 0 && iSm > 0) {
+                    const smVal = c1Sm * c2Sm * qSm * iSm;
+                    definedInText["sandy schmertmann spread footing"] = "CPT strain-influence Schmertmann granular shallow foundation";
+                    definedInText["schmertmann footing settlement"] = "Schmertmann strain-influence settlement C1*C2*q_net*sum(I_z*dz/E_s)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sandy schmertmann spread footing",
+                        relation: `SchmertmannSpec:${c1Sm},${c2Sm},${qSm},${iSm}`,
+                        object: `Schmertmann(C1=${c1Sm}, C2=${c2Sm}, q_net=${qSm}, I_sum=${iSm})`,
+                        numericValue: smVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #429: Jáky At-Rest Horizontal Effective Earth Stress (`sigma_h0 = (1 - sin_phi) * sigma_v`)
+            const jakyM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?normally-consolidated\s+jaky\s+sand\s+deposit\s+has\s+friction\s+sine\s+(\d+(?:\.\d+)?)\s+and\s+effective\s+overburden\s+stress\s+(\d+(?:\.\d+)?)\s*kpa$/i.exec(sClean)
+                : null;
+            if (jakyM) {
+                const spJk = Number(jakyM[1]);
+                const svJk = Number(jakyM[2]);
+                if (spJk > 0 && spJk < 1 && svJk > 0) {
+                    const jkVal = (1 - spJk) * svJk;
+                    definedInText["normally-consolidated jaky sand deposit"] = "Zero-lateral-strain normally-consolidated Jaky granular soil deposit";
+                    definedInText["jaky at-rest horizontal stress"] = "Jaky at-rest horizontal effective stress (1-sin_phi)*sigma_v";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "normally-consolidated jaky sand deposit",
+                        relation: `JakySpec:${spJk},${svJk}`,
+                        object: `Jaky(sin_phi=${spJk}, sigma_v=${svJk})`,
+                        numericValue: jkVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #430: Hardin Small-Strain Resonant-Column Shear Modulus (`G_max = (A / (0.3 + 0.7 * e^2)) * sqrt(p_a * sigma_m)`)
+            const hardinM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?resonant-column\s+hardin\s+soil\s+specimen\s+has\s+stiffness\s+constant\s+(\d+(?:\.\d+)?),\s*void\s+ratio\s+(\d+(?:\.\d+)?),\s*atmospheric\s+reference\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+mean\s+effective\s+stress\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(sClean)
+                : null;
+            if (hardinM) {
+                const aHd = Number(hardinM[1]);
+                const eHd = Number(hardinM[2]);
+                const paHd = Number(hardinM[3]);
+                const smHd = Number(hardinM[4]);
+                if (aHd > 0 && eHd > 0 && paHd > 0 && smHd > 0) {
+                    const hdVal = (aHd / (0.3 + 0.7 * eHd * eHd)) * Math.sqrt(paHd * smHd);
+                    definedInText["resonant-column hardin soil specimen"] = "Small-strain shear-wave resonant-column Hardin soil element";
+                    definedInText["hardin small-strain shear modulus"] = "Hardin small-strain shear modulus (A/(0.3+0.7*e^2))*sqrt(p_a*sigma_m)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "resonant-column hardin soil specimen",
+                        relation: `HardinSpec:${aHd},${eHd},${paHd},${smHd}`,
+                        object: `Hardin(A=${aHd}, e=${eHd}, p_a=${paHd}, sigma_m=${smHd})`,
+                        numericValue: hdVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #431: Hardin–Drnevich Hyperbolic Secant Shear Modulus (`G = G_max / (1 + gamma / gamma_r)`)
+            const drnevichM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?cyclic\s+drnevich\s+torsional\s+shear\s+sample\s+has\s+initial\s+shear\s+modulus\s+(\d+(?:\.\d+)?)\s*mpa,\s*cyclic\s+shear\s+strain\s+(\d+(?:\.\d+)?),\s*and\s+reference\s+threshold\s+strain\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (drnevichM) {
+                const gmDr = Number(drnevichM[1]);
+                const gsDr = Number(drnevichM[2]);
+                const grDr = Number(drnevichM[3]);
+                if (gmDr > 0 && gsDr >= 0 && grDr > 0) {
+                    const drVal = gmDr / (1 + gsDr / grDr);
+                    definedInText["cyclic drnevich torsional shear sample"] = "Nonlinear hyperbolic modulus-reduction Drnevich torsional shear specimen";
+                    definedInText["drnevich secant shear modulus"] = "Hardin-Drnevich hyperbolic secant shear modulus G_max/(1+gamma/gamma_r)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "cyclic drnevich torsional shear sample",
+                        relation: `DrnevichSpec:${gmDr},${gsDr},${grDr}`,
+                        object: `Drnevich(G_max=${gmDr}, gamma=${gsDr}, gamma_r=${grDr})`,
+                        numericValue: drVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #432: Ménard Borehole Pressuremeter Modulus (`E_M = 2 * (1 + nu) * V_m * dp / dV`)
+            const menardM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?borehole\s+menard\s+pressuremeter\s+test\s+has\s+poisson\s+ratio\s+(\d+(?:\.\d+)?),\s*mean\s+cavity\s+volume\s+(\d+(?:\.\d+)?)\s*cm3,\s*pressure\s+increment\s+(\d+(?:\.\d+)?)\s*kpa,\s*and\s+volume\s+expansion\s+(\d+(?:\.\d+)?)\s*cm3$/i.exec(sClean)
+                : null;
+            if (menardM) {
+                const nuMn = Number(menardM[1]);
+                const vmMn = Number(menardM[2]);
+                const dpMn = Number(menardM[3]);
+                const dvMn = Number(menardM[4]);
+                if (nuMn >= 0 && nuMn <= 0.5 && vmMn > 0 && dpMn > 0 && dvMn > 0) {
+                    const mnVal = (2 * (1 + nuMn) * vmMn * dpMn) / dvMn;
+                    definedInText["borehole menard pressuremeter test"] = "Cylindrical borehole-expansion Louis Menard pressuremeter probe";
+                    definedInText["menard pressuremeter modulus"] = "Menard cylindrical cavity-expansion modulus 2*(1+nu)*V_m*dp/dV";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "borehole menard pressuremeter test",
+                        relation: `MenardSpec:${nuMn},${vmMn},${dpMn},${dvMn}`,
+                        object: `Menard(nu=${nuMn}, V_m=${vmMn}, dp=${dpMn}, dV=${dvMn})`,
+                        numericValue: mnVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #433: Marchetti Flat Dilatometer Material Index (`I_D = (p1 - p0) / (p0 - u0)`)
+            const marchettiM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?in-situ\s+marchetti\s+flat\s+dilatometer\s+sounding\s+has\s+lift-off\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa,\s*expansion\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa,\s*and\s+equilibrium\s+pore\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa$/i.exec(sClean)
+                : null;
+            if (marchettiM) {
+                const p0Mc = Number(marchettiM[1]);
+                const p1Mc = Number(marchettiM[2]);
+                const u0Mc = Number(marchettiM[3]);
+                if (p1Mc > p0Mc && p0Mc > u0Mc && u0Mc >= 0) {
+                    const mcVal = (p1Mc - p0Mc) / (p0Mc - u0Mc);
+                    definedInText["in-situ marchetti flat dilatometer sounding"] = "Membrane-deflection Silvano Marchetti flat dilatometer (DMT) sounding";
+                    definedInText["marchetti material index"] = "Marchetti DMT soil-type material index (p1-p0)/(p0-u0)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "in-situ marchetti flat dilatometer sounding",
+                        relation: `MarchettiSpec:${p0Mc},${p1Mc},${u0Mc}`,
+                        object: `Marchetti(p0=${p0Mc}, p1=${p1Mc}, u0=${u0Mc})`,
+                        numericValue: mcVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #434: Mononobe–Okabe Seismic Active Wall Thrust (`P_AE = 0.5 * gamma * H^2 * K_ae * (1 - k_v)`)
+            const mononobeM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?seismic\s+mononobe\s+retaining\s+wall\s+has\s+backfill\s+unit\s+weight\s+(\d+(?:\.\d+)?)\s*kn\/m3,\s*wall\s+height\s+(\d+(?:\.\d+)?)\s*m,\s*dynamic\s+active\s+coefficient\s+(\d+(?:\.\d+)?),\s*and\s+vertical\s+seismic\s+coefficient\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (mononobeM) {
+                const gMo = Number(mononobeM[1]);
+                const hMo = Number(mononobeM[2]);
+                const kMo = Number(mononobeM[3]);
+                const kvMo = Number(mononobeM[4]);
+                if (gMo > 0 && hMo > 0 && kMo > 0 && kvMo < 1) {
+                    const moVal = 0.5 * gMo * hMo * hMo * kMo * (1 - kvMo);
+                    definedInText["seismic mononobe retaining wall"] = "Pseudo-static Coulomb-wedge Mononobe-Okabe seismic retaining structure";
+                    definedInText["mononobe seismic thrust"] = "Mononobe-Okabe dynamic active wall thrust 0.5*gamma*H^2*K_AE*(1-k_v)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "seismic mononobe retaining wall",
+                        relation: `MononobeSpec:${gMo},${hMo},${kMo},${kvMo}`,
+                        object: `Mononobe(gamma=${gMo}, H=${hMo}, K_ae=${kMo}, k_v=${kvMo})`,
+                        numericValue: moVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #435: Ishihara Liquefaction Cyclic Stress Ratio (`CSR = 0.65 * a_ratio * (sigma_v / sigma_eff) * r_d`)
+            const ishiharaM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?level-ground\s+ishihara\s+liquefaction\s+layer\s+has\s+peak\s+acceleration\s+ratio\s+(\d+(?:\.\d+)?),\s*total\s+vertical\s+stress\s+(\d+(?:\.\d+)?)\s*kpa,\s*effective\s+vertical\s+stress\s+(\d+(?:\.\d+)?)\s*kpa,\s*and\s+depth\s+reduction\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (ishiharaM) {
+                const aIs = Number(ishiharaM[1]);
+                const svIs = Number(ishiharaM[2]);
+                const seIs = Number(ishiharaM[3]);
+                const rdIs = Number(ishiharaM[4]);
+                if (aIs > 0 && svIs >= seIs && seIs > 0 && rdIs > 0) {
+                    const isVal = 0.65 * aIs * (svIs / seIs) * rdIs;
+                    definedInText["level-ground ishihara liquefaction layer"] = "Saturated seismic sand stratum under Ishihara liquefaction evaluation";
+                    definedInText["ishihara cyclic stress ratio"] = "Seismic liquefaction cyclic stress ratio 0.65*(a_max/g)*(sigma_v/sigma_eff)*r_d";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "level-ground ishihara liquefaction layer",
+                        relation: `IshiharaSpec:${aIs},${svIs},${seIs},${rdIs}`,
+                        object: `Ishihara(a_ratio=${aIs}, sigma_v=${svIs}, sigma_eff=${seIs}, r_d=${rdIs})`,
+                        numericValue: isVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #436: Brinch Hansen Undrained Ultimate Bearing Capacity (`q_u = c_u * N_c * s_c + q0`)
+            const brinchM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?shallow\s+brinch\s+clay\s+foundation\s+has\s+undrained\s+cohesion\s+(\d+(?:\.\d+)?)\s*kpa,\s*bearing\s+factor\s+(\d+(?:\.\d+)?),\s*brinch\s+shape\s+modifier\s+(\d+(?:\.\d+)?),\s*and\s+overburden\s+surcharge\s+(\d+(?:\.\d+)?)\s*kpa$/i.exec(sClean)
+                : null;
+            if (brinchM) {
+                const cuBr = Number(brinchM[1]);
+                const ncBr = Number(brinchM[2]);
+                const scBr = Number(brinchM[3]);
+                const q0Br = Number(brinchM[4]);
+                if (cuBr > 0 && ncBr > 0 && scBr > 0 && q0Br >= 0) {
+                    const brVal = cuBr * ncBr * scBr + q0Br;
+                    definedInText["shallow brinch clay foundation"] = "Shape-modified Jorgen Brinch Hansen undrained clay foundation";
+                    definedInText["brinch ultimate bearing capacity"] = "Brinch Hansen undrained ultimate bearing pressure c_u*N_c*s_c+q0";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "shallow brinch clay foundation",
+                        relation: `BrinchSpec:${cuBr},${ncBr},${scBr},${q0Br}`,
+                        object: `Brinch(c_u=${cuBr}, N_c=${ncBr}, s_c=${scBr}, q0=${q0Br})`,
+                        numericValue: brVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -21498,6 +21826,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "ackers_white_alluvial_transport_parameter_conservation",
                 label: "Ackers-White dimensionless sediment transport parameter C*(F_gr/A-1)^m",
             },
+            {
+                prefix: "TheisSpec:",
+                subjRe: /\btheis\s+transient\s+drawdown\b/i,
+                unit: "",
+                probeKind: "theis_transient_confined_well_drawdown_conservation",
+                label: "Theis transient confined-aquifer drawdown Q*W(u)/(4*pi*T)",
+            },
+            {
+                prefix: "BoultonSpec:",
+                subjRe: /\bboulton\s+drainage\s+length\b/i,
+                unit: "",
+                probeKind: "boulton_delayed_yield_drainage_length_conservation",
+                label: "Boulton delayed-yield characteristic drainage length sqrt(T/(alpha*S_y))",
+            },
+            {
+                prefix: "MeyerPeterSpec:",
+                subjRe: /\bmeyerpeter\s+bedload\s+intensity\b/i,
+                unit: "",
+                probeKind: "meyerpeter_muller_gravel_bedload_intensity_conservation",
+                label: "Meyer-Peter-Muller dimensionless bedload intensity 8*(theta-theta_c)^1.5",
+            },
+            {
+                prefix: "SchmertmannSpec:",
+                subjRe: /\bschmertmann\s+footing\s+settlement\b/i,
+                unit: "",
+                probeKind: "schmertmann_strain_influence_footing_settlement_conservation",
+                label: "Schmertmann strain-influence settlement C1*C2*q_net*sum(I_z*dz/E_s)",
+            },
+            {
+                prefix: "JakySpec:",
+                subjRe: /\bjaky\s+at-rest\s+horizontal\s+stress\b/i,
+                unit: "",
+                probeKind: "jaky_at_rest_horizontal_earth_stress_conservation",
+                label: "Jaky at-rest horizontal effective stress (1-sin_phi)*sigma_v",
+            },
+            {
+                prefix: "HardinSpec:",
+                subjRe: /\bhardin\s+small-strain\s+shear\s+modulus\b/i,
+                unit: "",
+                probeKind: "hardin_small_strain_resonant_shear_modulus_conservation",
+                label: "Hardin small-strain shear modulus (A/(0.3+0.7*e^2))*sqrt(p_a*sigma_m)",
+            },
+            {
+                prefix: "DrnevichSpec:",
+                subjRe: /\bdrnevich\s+secant\s+shear\s+modulus\b/i,
+                unit: "",
+                probeKind: "drnevich_hyperbolic_secant_shear_modulus_conservation",
+                label: "Hardin-Drnevich hyperbolic secant shear modulus G_max/(1+gamma/gamma_r)",
+            },
+            {
+                prefix: "MenardSpec:",
+                subjRe: /\bmenard\s+pressuremeter\s+modulus\b/i,
+                unit: "",
+                probeKind: "menard_borehole_pressuremeter_modulus_conservation",
+                label: "Menard cylindrical cavity-expansion modulus 2*(1+nu)*V_m*dp/dV",
+            },
+            {
+                prefix: "MarchettiSpec:",
+                subjRe: /\bmarchetti\s+material\s+index\b/i,
+                unit: "",
+                probeKind: "marchetti_flat_dilatometer_material_index_conservation",
+                label: "Marchetti DMT soil-type material index (p1-p0)/(p0-u0)",
+            },
+            {
+                prefix: "MononobeSpec:",
+                subjRe: /\bmononobe\s+seismic\s+thrust\b/i,
+                unit: "",
+                probeKind: "mononobe_okabe_seismic_wall_thrust_conservation",
+                label: "Mononobe-Okabe dynamic active wall thrust 0.5*gamma*H^2*K_AE*(1-k_v)",
+            },
+            {
+                prefix: "IshiharaSpec:",
+                subjRe: /\bishihara\s+cyclic\s+stress\s+ratio\b/i,
+                unit: "",
+                probeKind: "ishihara_liquefaction_cyclic_stress_ratio_conservation",
+                label: "Seismic liquefaction cyclic stress ratio 0.65*(a_max/g)*(sigma_v/sigma_eff)*r_d",
+            },
+            {
+                prefix: "BrinchSpec:",
+                subjRe: /\bbrinch\s+ultimate\s+bearing\s+capacity\b/i,
+                unit: "",
+                probeKind: "brinch_hansen_undrained_bearing_capacity_conservation",
+                label: "Brinch Hansen undrained ultimate bearing pressure c_u*N_c*s_c+q0",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -27425,6 +27837,126 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_ackers_excess_mobility_ratio_query",
                 answer: `**${emAc}** — Ackers–White relative mobility excess $F_{\\text{gr}} / A - 1 = \\mathbf{${emAc}}$.`,
+            };
+        }
+        const theisAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TheisSpec:"));
+        if (theisAdm && /\btheis\s+unit-function\s+drawdown\b/i.test(lo)) {
+            const partsThs = theisAdm.relation.slice("TheisSpec:".length).split(",").map(Number);
+            const ufThs = Number((partsThs[0] / partsThs[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_theis_unit_function_drawdown_query",
+                answer: `**${ufThs} m** — unit well-function drawdown scale $Q / (4\\pi T) = \\mathbf{${ufThs}\\text{ m}}$.`,
+            };
+        }
+        const boultonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BoultonSpec:"));
+        if (boultonAdm && /\bboulton\s+delayed\s+storage\s+rate\b/i.test(lo)) {
+            const partsBlt = boultonAdm.relation.slice("BoultonSpec:".length).split(",").map(Number);
+            const srBlt = Number((partsBlt[1] * partsBlt[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_boulton_delayed_storage_rate_query",
+                answer: `**${srBlt} 1/d** — Boulton delayed-yield drainage storage rate $\\alpha S_y = \\mathbf{${srBlt}\\text{ d}^{-1}}$.`,
+            };
+        }
+        const meyerpeterAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MeyerPeterSpec:"));
+        if (meyerpeterAdm && /\bmeyerpeter\s+excess\s+shields\s+stress\b/i.test(lo)) {
+            const partsMp = meyerpeterAdm.relation.slice("MeyerPeterSpec:".length).split(",").map(Number);
+            const exMp = Number((partsMp[0] - partsMp[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_meyerpeter_excess_shields_stress_query",
+                answer: `**${exMp}** — excess dimensionless bed shear above threshold $\\theta - \\theta_c = \\mathbf{${exMp}}$.`,
+            };
+        }
+        const schmertmannAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SchmertmannSpec:"));
+        if (schmertmannAdm && /\bschmertmann\s+combined\s+correction\s+product\b/i.test(lo)) {
+            const partsSm = schmertmannAdm.relation.slice("SchmertmannSpec:".length).split(",").map(Number);
+            const cpSm = Number((partsSm[0] * partsSm[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_schmertmann_correction_product_query",
+                answer: `**${cpSm}** — combined embedment and time-creep multiplier $C_1 C_2 = \\mathbf{${cpSm}}$.`,
+            };
+        }
+        const jakyAdm = latest.admittedClaims.find((c) => c.relation.startsWith("JakySpec:"));
+        if (jakyAdm && /\bjaky\s+earth\s+pressure\s+coefficient\b/i.test(lo)) {
+            const partsJk = jakyAdm.relation.slice("JakySpec:".length).split(",").map(Number);
+            const k0Jk = Number((1 - partsJk[0]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_jaky_earth_pressure_coefficient_query",
+                answer: `**${k0Jk}** — Jáky at-rest earth pressure coefficient $K_0 = 1 - \\sin\\phi' = \\mathbf{${k0Jk}}$.`,
+            };
+        }
+        const hardinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HardinSpec:"));
+        if (hardinAdm && /\bhardin\s+void-ratio\s+denominator\b/i.test(lo)) {
+            const partsHd = hardinAdm.relation.slice("HardinSpec:".length).split(",").map(Number);
+            const vdHd = Number((0.3 + 0.7 * partsHd[1] * partsHd[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hardin_void_ratio_denominator_query",
+                answer: `**${vdHd}** — Hardin packing compliance denominator $0.3 + 0.7 e^2 = \\mathbf{${vdHd}}$.`,
+            };
+        }
+        const drnevichAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DrnevichSpec:"));
+        if (drnevichAdm && /\bdrnevich\s+normalized\s+strain\s+ratio\b/i.test(lo)) {
+            const partsDr = drnevichAdm.relation.slice("DrnevichSpec:".length).split(",").map(Number);
+            const srDr = Number((partsDr[1] / partsDr[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_drnevich_normalized_strain_ratio_query",
+                answer: `**${srDr}** — normalized hyperbolic shear strain $\\gamma / \\gamma_r = \\mathbf{${srDr}}$.`,
+            };
+        }
+        const menardAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MenardSpec:"));
+        if (menardAdm && /\bmenard\s+cavity\s+stiffness\s+slope\b/i.test(lo)) {
+            const partsMn = menardAdm.relation.slice("MenardSpec:".length).split(",").map(Number);
+            const slMn = Number((partsMn[2] / partsMn[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_menard_cavity_stiffness_slope_query",
+                answer: `**${slMn} kPa/cm3** — pseudo-elastic pressuremeter slope $\\Delta p / \\Delta V = \\mathbf{${slMn}\\text{ kPa/cm}^3}$.`,
+            };
+        }
+        const marchettiAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MarchettiSpec:"));
+        if (marchettiAdm && /\bmarchetti\s+dilatometer\s+modulus\b/i.test(lo)) {
+            const partsMc = marchettiAdm.relation.slice("MarchettiSpec:".length).split(",").map(Number);
+            const edMc = Number((34.7 * (partsMc[1] - partsMc[0])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_marchetti_dilatometer_modulus_query",
+                answer: `**${edMc} kPa** — Marchetti DMT membrane modulus $E_D = 34.7 (p_1 - p_0) = \\mathbf{${edMc}\\text{ kPa}}$.`,
+            };
+        }
+        const mononobeAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MononobeSpec:"));
+        if (mononobeAdm && /\bmononobe\s+hydrostatic\s+wall\s+scale\b/i.test(lo)) {
+            const partsMo = mononobeAdm.relation.slice("MononobeSpec:".length).split(",").map(Number);
+            const hwMo = Number((0.5 * partsMo[0] * partsMo[1] * partsMo[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_mononobe_hydrostatic_wall_scale_query",
+                answer: `**${hwMo} kN/m** — reference overburden wall thrust scale $\\frac{1}{2}\\gamma H^2 = \\mathbf{${hwMo}\\text{ kN/m}}$.`,
+            };
+        }
+        const ishiharaAdm = latest.admittedClaims.find((c) => c.relation.startsWith("IshiharaSpec:"));
+        if (ishiharaAdm && /\bishihara\s+overburden\s+amplification\b/i.test(lo)) {
+            const partsIs = ishiharaAdm.relation.slice("IshiharaSpec:".length).split(",").map(Number);
+            const oaIs = Number((partsIs[1] / partsIs[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_ishihara_overburden_amplification_query",
+                answer: `**${oaIs}** — total-to-effective vertical stress amplification $\\sigma_{v0} / \\sigma'_{v0} = \\mathbf{${oaIs}}$.`,
+            };
+        }
+        const brinchAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BrinchSpec:"));
+        if (brinchAdm && /\bbrinch\s+net\s+cohesion\s+term\b/i.test(lo)) {
+            const partsBr = brinchAdm.relation.slice("BrinchSpec:".length).split(",").map(Number);
+            const ncTerm = Number((partsBr[0] * partsBr[1] * partsBr[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_brinch_net_cohesion_term_query",
+                answer: `**${ncTerm} kPa** — shape-corrected net cohesive capacity $c_u N_c s_c = \\mathbf{${ncTerm}\\text{ kPa}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

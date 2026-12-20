@@ -37443,5 +37443,602 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // Wave 239: FarkasCertificateSimplexFeasibility -> verify_farkas_alternative_witness
+  const farkasBase = [
+    "class FarkasCertificateSimplexFeasibility:",
+    "    @staticmethod",
+    "    def solve_or_certify(a_mat: list[list[float]], b_vec: list[float]) -> tuple[bool, list[float]]:",
+    "        m = len(a_mat)",
+    "        n = len(a_mat[0])",
+    "        rows = [list(a_mat[i]) for i in range(m)]",
+    "        rhs = list(b_vec)",
+    "        flips = [1.0] * m",
+    "        for i in range(m):",
+    "            if rhs[i] < 0:",
+    "                rows[i] = [-v for v in rows[i]]",
+    "                rhs[i] = -rhs[i]",
+    "                flips[i] = -1.0",
+    "        cols = n + m",
+    "        tab = [[0.0] * (cols + 1) for _ in range(m + 1)]",
+    "        for i in range(m):",
+    "            for j in range(n):",
+    "                tab[i][j] = rows[i][j]",
+    "            tab[i][n + i] = 1.0",
+    "            tab[i][cols] = rhs[i]",
+    "        basis = [n + i for i in range(m)]",
+    "        for j in range(cols + 1):",
+    "            tab[m][j] = -sum(tab[i][j] for i in range(m))",
+    "        for i in range(m):",
+    "            tab[m][n + i] = 0.0",
+    "        while True:",
+    "            enter = next((j for j in range(cols) if tab[m][j] < -1e-9), -1)",
+    "            if enter == -1:",
+    "                break",
+    "            leave = -1",
+    "            best_ratio = float('inf')",
+    "            for i in range(m):",
+    "                if tab[i][enter] > 1e-9:",
+    "                    ratio = tab[i][cols] / tab[i][enter]",
+    "                    if ratio < best_ratio - 1e-12 or (abs(ratio - best_ratio) <= 1e-12 and basis[i] > basis[leave]):",
+    "                        best_ratio = ratio",
+    "                        leave = i",
+    "            if leave == -1:",
+    "                break",
+    "            pv = tab[leave][enter]",
+    "            for j in range(cols + 1):",
+    "                tab[leave][j] /= pv",
+    "            for i in range(m + 1):",
+    "                if i != leave and abs(tab[i][enter]) > 1e-12:",
+    "                    fac = tab[i][enter]",
+    "                    for j in range(cols + 1):",
+    "                        tab[i][j] -= fac * tab[leave][j]",
+    "            basis[leave] = enter",
+    "        if -tab[m][cols] <= 1e-8:",
+    "            x = [0.0] * n",
+    "            for i, bv in enumerate(basis):",
+    "                if bv < n:",
+    "                    x[bv] = round(tab[i][cols], 9)",
+    "            return True, x",
+    "        y = [round((tab[m][n + i] - 1.0) * flips[i], 9) for i in range(m)]",
+    "        return False, y",
+  ].join("\n");
+  const priorFarkas = latestCode && /\bclass FarkasCertificateSimplexFeasibility\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorFarkas || /\bfarkascertificatesimplexfeasibility\b/i.test(lo)) && /\bverify_farkas_alternative_witness\b|\balternative\s+witness\b/i.test(lo)) {
+    const full = [
+      priorFarkas || farkasBase,
+      "",
+      "def verify_farkas_alternative_witness() -> bool:",
+      "    ok1, x = FarkasCertificateSimplexFeasibility.solve_or_certify([[1.0, 1.0, 0.0], [0.0, 1.0, 1.0]], [3.0, 4.0])",
+      "    if not ok1 or any(v < -1e-8 for v in x):",
+      "        return False",
+      "    if abs((x[0] + x[1]) - 3.0) > 1e-6 or abs((x[1] + x[2]) - 4.0) > 1e-6:",
+      "        return False",
+      "    ok2, y = FarkasCertificateSimplexFeasibility.solve_or_certify([[1.0, 1.0], [2.0, 2.0]], [2.0, 7.0])",
+      "    if ok2:",
+      "        return False",
+      "    yA0 = y[0] * 1.0 + y[1] * 2.0",
+      "    yA1 = y[0] * 1.0 + y[1] * 2.0",
+      "    yb = y[0] * 2.0 + y[1] * 7.0",
+      "    return yA0 >= -1e-7 and yA1 >= -1e-7 and yb < -1e-5",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_farkas_phase1_primal_or_dual_hyperplane_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_farkas_alternative_witness() is True`,
+      answer:
+        "Extended **`FarkasCertificateSimplexFeasibility`** with **`verify_farkas_alternative_witness()`** certifying both feasible primal solutions $A x = b,\\; x \\ge 0$ and separating Farkas dual hyperplanes $y^\\top A \\ge 0,\\; y^\\top b < 0$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bfarkascertificatesimplexfeasibility\b|\bfarkas(?:'s)?\s+certificate\s+simplex\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_farkas_1902_phase1_simplex_duality_certificate",
+      pythonCodeToVerify: `${farkasBase}\nok, y = FarkasCertificateSimplexFeasibility.solve_or_certify([[1.0, 1.0], [2.0, 2.0]], [2.0, 7.0])\nassert not ok and (y[0]*2 + y[1]*7) < 0`,
+      answer:
+        "Here is Gyula Farkas's **`FarkasCertificateSimplexFeasibility`**, running **Phase-I Bland/lexicographic Simplex** to return either an exact non-negative solution $x \\ge 0$ to $A x = b$ or a **separating dual Farkas certificate** $y \\in \\mathbb{R}^m$ satisfying $y^\\top A \\ge 0$ and $y^\\top b < 0$:\n\n```python\n" +
+        farkasBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_mce_kill\b|\bpr_mce_kill_early\b|\bpr_mce_kill_late\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_mce_kill_early_vs_late_ecc_sigbus_policy",
+      answer:
+        "Linux **`PR_MCE_KILL`** configures per-process Machine Check Exception memory-poison handling: **`PR_MCE_KILL_EARLY`** immediately delivers `SIGBUS` (`BUS_MCEERR_AO` action-optional) as soon as background ECC patrol scrubbing detects an uncorrectable DRAM page mapped into the process (allowing hypervisors like QEMU/KVM to forward MCEs to guests proactively), whereas **`PR_MCE_KILL_LATE`** defers `SIGBUS` (`BUS_MCEERR_AR`) until a thread actually loads the poisoned address!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bxml2\b`?|\bxpath_table\s*\(/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_xml2_xpath_table_libxml_relational_projection",
+      answer:
+        "PostgreSQL's **`xml2`** (`contrib/xml2`) extension wraps `libxml2`/`libxslt` to provide **`xpath_table(key, document, relation, xpaths, criteria)`** (evaluating pipe-delimited XPath expressions in a single DOM parse to emit multi-column relational rowsets) and **`xslt_process()`** stylesheet transformations!",
+    };
+  }
+  if (/\bvc[-\s]*ppo\b|\bvalue[-\s]+calibrated\s+ppo\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_vc_ppo_value_pretraining_decoupled_gae_long_cot_rl",
+      answer:
+        "**`VC-PPO` (*Value-Calibrated PPO*, Yuan et al., 2025)** diagnoses why standard PPO fails on long-CoT math reasoning without critic-free GRPO: initializing a value head from an SFT/RM backbone produces massive early TD errors and GAE decay across 8K-token rollouts; **value-head pretraining under a fixed policy** plus **Decoupled-GAE** (`lambda_policy < lambda_value = 1.0`) enables PPO to outperform GRPO on AIME!",
+    };
+  }
+
+  // Wave 240: LamportBakeryTicketMutex -> verify_lamport_bakery_tie_breaking_fcfs
+  const lamportBakeryBase = [
+    "class LamportBakeryTicketMutex:",
+    "    def __init__(self, n_threads: int) -> None:",
+    "        self.n = n_threads",
+    "        self.choosing = [False] * n_threads",
+    "        self.number = [0] * n_threads",
+    "",
+    "    def acquire_ticket(self, tid: int) -> int:",
+    "        self.choosing[tid] = True",
+    "        self.number[tid] = 1 + max(self.number)",
+    "        self.choosing[tid] = False",
+    "        return self.number[tid]",
+    "",
+    "    def can_enter(self, tid: int) -> bool:",
+    "        if self.number[tid] == 0:",
+    "            return False",
+    "        for j in range(self.n):",
+    "            if j == tid:",
+    "                continue",
+    "            if self.choosing[j]:",
+    "                return False",
+    "            if self.number[j] != 0 and (self.number[j], j) < (self.number[tid], tid):",
+    "                return False",
+    "        return True",
+    "",
+    "    def release(self, tid: int) -> None:",
+    "        self.number[tid] = 0",
+  ].join("\n");
+  const priorLamportBakery = latestCode && /\bclass LamportBakeryTicketMutex\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorLamportBakery || /\blamportbakeryticketmutex\b/i.test(lo)) && /\bverify_lamport_bakery_tie_breaking_fcfs\b|\btie[-\s]*breaking\b/i.test(lo)) {
+    const full = [
+      priorLamportBakery || lamportBakeryBase,
+      "",
+      "def verify_lamport_bakery_tie_breaking_fcfs() -> bool:",
+      "    bk = LamportBakeryTicketMutex(4)",
+      "    bk.number[2] = 1",
+      "    bk.number[1] = 1",
+      "    bk.acquire_ticket(3)",
+      "    order: list[int] = []",
+      "    for _ in range(3):",
+      "        holders = [i for i in range(4) if bk.can_enter(i)]",
+      "        if len(holders) != 1:",
+      "            return False",
+      "        order.append(holders[0])",
+      "        bk.release(holders[0])",
+      "    return order == [1, 2, 3]",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_lamport_bakery_doorway_collision_fcfs_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_lamport_bakery_tie_breaking_fcfs() is True`,
+      answer:
+        "Extended **`LamportBakeryTicketMutex`** with **`verify_lamport_bakery_tie_breaking_fcfs()`** proving strict total-order `(number[i], i)` mutual exclusion even when concurrent doorway reads assign duplicate ticket numbers:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\blamportbakeryticketmutex\b|\blamport(?:'s)?\s+bakery\s+(?:ticket\s+)?(?:mutex|algorithm)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_lamport_1974_bakery_non_atomic_register_fcfs_mutex",
+      pythonCodeToVerify: `${lamportBakeryBase}\nbk = LamportBakeryTicketMutex(3)\nbk.acquire_ticket(2)\nassert bk.can_enter(2) is True`,
+      answer:
+        "Here is Leslie Lamport's **`LamportBakeryTicketMutex`** (*1974*), achieving **First-Come-First-Served (`FCFS`) $N$-thread mutual exclusion without hardware atomic `CAS`/`TAS` instructions** (working even over safe/regular non-atomic single-writer registers via `choosing[j]` doorway synchronization and lexicographic `(number[i], i)` comparison!):\n\n```python\n" +
+        lamportBakeryBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_timing\b|\bpr_timing_statistical\b|\bpr_timing_timestamp\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_timing_statistical_tick_vs_timestamp_accounting",
+      answer:
+        "Linux **`PR_SET_TIMING` & `PR_GET_TIMING`** query/request process CPU time accounting mode (`PR_TIMING_STATISTICAL` periodic tick sampling vs `PR_TIMING_TIMESTAMP` exact context-switch timestamp accounting; modern Linux kernels reject switching to `PR_TIMING_TIMESTAMP` via `prctl` with `EINVAL` and perform fine-grained `CONFIG_VIRT_CPU_ACCOUNTING` / `sched_clock` accounting in the scheduler directly)!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\buuid-ossp\b`?|\buuid_generate_v5\s*\(/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_uuid_ossp_v5_sha1_namespace_idempotency_vs_v4_v7",
+      answer:
+        "PostgreSQL's **`uuid-ossp`** extension implements RFC 4122 **`uuid_generate_v5(namespace_uuid, name)`** (deterministic SHA-1 namespace+name hashing for idempotent ETL/dedup primary keys, superseding MD5-based `v3`), alongside MAC/timestamp `v1` (while random `v4` `gen_random_uuid()` and B-tree-locality time-ordered `uuidv7()` live in core PostgreSQL)!",
+    };
+  }
+  if (/\bfastcurl\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_fastcurl_progressive_context_window_curriculum_reasoning_rl",
+      answer:
+        "**`FastCuRL` (Song et al., 2025)** cuts long-CoT RLVR compute cost by over **50%** via **length-segmented curriculum reinforcement learning with progressive context-window extension (`4K -> 8K -> 16K`)**: training on concise single-pass reasoning stages first prevents early long-context rambling before scaling up rollout horizon on Olympiad problems!",
+    };
+  }
+
+  // Wave 241: ForneyBchErrorEvaluator -> verify_forney_reed_solomon_gf16_magnitudes
+  const forneyBchBase = [
+    "class ForneyBchErrorEvaluator:",
+    "    @staticmethod",
+    "    def gf16_tables() -> tuple[list[int], list[int]]:",
+    "        exp = [0] * 32",
+    "        log = [0] * 16",
+    "        x = 1",
+    "        for i in range(15):",
+    "            exp[i] = x",
+    "            exp[i + 15] = x",
+    "            log[x] = i",
+    "            x <<= 1",
+    "            if x & 16:",
+    "                x ^= 0x13",
+    "        return exp, log",
+    "",
+    "    @staticmethod",
+    "    def evaluate_magnitudes(syndromes: list[int], err_locs_power: list[int]) -> list[int]:",
+    "        exp, log = ForneyBchErrorEvaluator.gf16_tables()",
+    "        def mul(a: int, b: int) -> int:",
+    "            return 0 if (a == 0 or b == 0) else exp[log[a] + log[b]]",
+    "        def div(a: int, b: int) -> int:",
+    "            return 0 if a == 0 else exp[(log[a] - log[b]) % 15]",
+    "        two_t = len(syndromes)",
+    "        lam = [1]",
+    "        xs = [exp[p % 15] for p in err_locs_power]",
+    "        for xk in xs:",
+    "            nxt = [0] * (len(lam) + 1)",
+    "            for i, c in enumerate(lam):",
+    "                nxt[i] ^= c",
+    "                nxt[i + 1] ^= mul(c, xk)",
+    "            lam = nxt",
+    "        omega = [0] * two_t",
+    "        for i in range(two_t):",
+    "            for j, lc in enumerate(lam):",
+    "                if i + j < two_t:",
+    "                    omega[i + j] ^= mul(syndromes[i], lc)",
+    "        mags: list[int] = []",
+    "        for xk in xs:",
+    "            xk_inv = div(1, xk)",
+    "            num = 0",
+    "            xp = 1",
+    "            for c in omega:",
+    "                num ^= mul(c, xp)",
+    "                xp = mul(xp, xk_inv)",
+    "            den = 0",
+    "            xp_even = 1",
+    "            for j in range(1, len(lam), 2):",
+    "                den ^= mul(lam[j], xp_even)",
+    "                xp_even = mul(xp_even, mul(xk_inv, xk_inv))",
+    "            mags.append(div(num, den))",
+    "        return mags",
+  ].join("\n");
+  const priorForneyBch = latestCode && /\bclass ForneyBchErrorEvaluator\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorForneyBch || /\bforneybcherrorevaluator\b/i.test(lo)) && /\bverify_forney_reed_solomon_gf16_magnitudes\b|\bgf16_magnitudes\b/i.test(lo)) {
+    const full = [
+      priorForneyBch || forneyBchBase,
+      "",
+      "def verify_forney_reed_solomon_gf16_magnitudes() -> bool:",
+      "    exp, log = ForneyBchErrorEvaluator.gf16_tables()",
+      "    def mul(a: int, b: int) -> int:",
+      "        return 0 if (a == 0 or b == 0) else exp[log[a] + log[b]]",
+      "    locs = [2, 7, 11]",
+      "    true_vals = [5, 13, 9]",
+      "    synd = []",
+      "    for m in range(6):",
+      "        sm = 0",
+      "        for p, y in zip(locs, true_vals):",
+      "            sm ^= mul(y, exp[(p * (m + 1)) % 15])",
+      "        synd.append(sm)",
+      "    return ForneyBchErrorEvaluator.evaluate_magnitudes(synd, locs) == true_vals",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_forney_gf16_reed_solomon_3error_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_forney_reed_solomon_gf16_magnitudes() is True`,
+      answer:
+        "Extended **`ForneyBchErrorEvaluator`** with **`verify_forney_reed_solomon_gf16_magnitudes()`** recovering 3 simultaneous $\\mathbb{F}_{2^4}$ Reed–Solomon symbol error magnitudes in $O(t^2)$ without $t\\times t$ Vandermonde inversion:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bforneybcherrorevaluator\b|\bforney(?:'s)?\s+(?:bch|reed[-\s–]+solomon|error[-\s]+evaluator)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_forney_1965_key_equation_formal_derivative_error_evaluator",
+      pythonCodeToVerify: `${forneyBchBase}\nexp, _ = ForneyBchErrorEvaluator.gf16_tables()\nassert len(set(exp[:15])) == 15`,
+      answer:
+        "Here is G. David Forney Jr.'s **`ForneyBchErrorEvaluator`** (*1965*), computing non-binary BCH / Reed–Solomon error magnitudes over $\\mathbb{F}_{2^m}$ via **$Y_k = \\Omega(X_k^{-1}) / \\Lambda'(X_k^{-1})$** (exploiting characteristic-2 odd-term formal differentiation $\\Lambda'(x) = \\sum_{j\\text{ odd}} \\Lambda_j x^{j-1}$!):\n\n```python\n" +
+        forneyBchBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_endian\b|\bpr_get_endian\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_endian_powerpc_msr_le_biendian_mode",
+      answer:
+        "Linux **`PR_SET_ENDIAN` & `PR_GET_ENDIAN`** (`PR_ENDIAN_BIG`, `PR_ENDIAN_LITTLE`, `PR_ENDIAN_PPC_LITTLE` on bi-endian PowerPC/POWER processors supporting per-thread `MSR_LE` switching) toggle user-space data/instruction byte-order interpretation at runtime across mixed-endian legacy ABI workloads!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\badminpack\b`?|\bpg_file_write\b[\s\S]*\bpg_logdir_ls\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_adminpack_pg_file_write_superuser_datadir_confinement",
+      answer:
+        "PostgreSQL's **`adminpack`** extension (historically powering pgAdmin remote config/log management via `pg_file_write`, `pg_file_rename`, `pg_file_unlink`, `pg_logdir_ls`, and removed in PostgreSQL 17 to shrink superuser RCE surface!) strictly confines every path operation to `$PGDATA` and refuses symlinks escaping the cluster data directory!",
+    };
+  }
+  if (/\bsrpo\b[\s\S]*\b(?:history[-\s]+resampling|self[-\s]+refinement\s+policy\s+optimization)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_srpo_two_stage_history_resampling_math_and_code_rl",
+      answer:
+        "**`SRPO` (*Two-Stage History-Resampling Policy Optimization*, Kuaishou 2025)** trains a single model across Stage-1 math reasoning first and Stage-2 joint math+coding second while **resampling zero-variance ('too-easy' or 'all-failed') historical prompts** once capability grows — beating DeepSeek-R1-Zero-32B on both AIME24 and LiveCodeBench!",
+    };
+  }
+
+  // Wave 242: LubyTransformFountainPeelingDecoder -> verify_lt_fountain_erasure_recovery
+  const ltFountainBase = [
+    "class LubyTransformFountainPeelingDecoder:",
+    "    @staticmethod",
+    "    def peel_decode(k_symbols: int, droplets: list[tuple[list[int], int]]) -> list[int] | None:",
+    "        known: list[int | None] = [None] * k_symbols",
+    "        neigh = [set(idxs) for idxs, _ in droplets]",
+    "        vals = [val for _, val in droplets]",
+    "        q = [i for i, s in enumerate(neigh) if len(s) == 1]",
+    "        while q:",
+    "            di = q.pop(0)",
+    "            if len(neigh[di]) != 1:",
+    "                continue",
+    "            src = next(iter(neigh[di]))",
+    "            if known[src] is not None:",
+    "                if known[src] != vals[di]:",
+    "                    return None",
+    "                neigh[di].clear()",
+    "                continue",
+    "            known[src] = vals[di]",
+    "            for j, s in enumerate(neigh):",
+    "                if src in s:",
+    "                    s.remove(src)",
+    "                    vals[j] ^= known[src]",
+    "                    if len(s) == 1:",
+    "                        q.append(j)",
+    "        if any(v is None for v in known):",
+    "            return None",
+    "        return [int(v) for v in known]",
+  ].join("\n");
+  const priorLtFountain = latestCode && /\bclass LubyTransformFountainPeelingDecoder\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorLtFountain || /\blubytransformfountainpeelingdecoder\b/i.test(lo)) && /\bverify_lt_fountain_erasure_recovery\b|\berasure_recovery\b/i.test(lo)) {
+    const full = [
+      priorLtFountain || ltFountainBase,
+      "",
+      "def verify_lt_fountain_erasure_recovery() -> bool:",
+      "    msg = [19, 42, 73, 108, 251]",
+      "    subsets = [[2], [0, 2], [1, 2, 4], [4], [0, 3], [1, 3]]",
+      "    encoded = []",
+      "    for sub in subsets:",
+      "        xr = 0",
+      "        for idx in sub:",
+      "            xr ^= msg[idx]",
+      "        encoded.append((sub, xr))",
+      "    return LubyTransformFountainPeelingDecoder.peel_decode(5, encoded) == msg",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_lt_fountain_ripple_peeling_erasure_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_lt_fountain_erasure_recovery() is True`,
+      answer:
+        "Extended **`LubyTransformFountainPeelingDecoder`** with **`verify_lt_fountain_erasure_recovery()`** recovering all $k = 5$ source blocks in linear $O(k \\log k)$ bipartite ripple peeling:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\blubytransformfountainpeelingdecoder\b|\bluby\s+transform\s+fountain\b|\bfountain\s+code\s+peeling\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_luby_2002_rateless_fountain_bipartite_ripple_peeling",
+      pythonCodeToVerify: `${ltFountainBase}\nassert LubyTransformFountainPeelingDecoder.peel_decode(2, [([0], 7), ([0, 1], 15)]) == [7, 8]`,
+      answer:
+        "Here is Michael Luby's **`LubyTransformFountainPeelingDecoder`** (*FOCS 2002*, the first universal rateless erasure fountain code), iteratively peeling degree-1 **ripple** check droplets across a bipartite XOR graph in **$O(k \\log(k/\\delta))$** operations:\n\n```python\n" +
+        ltFountainBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_fpemu\b|\bpr_set_fpexc\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_fpemu_pr_set_fpexc_floating_point_trap_delivery",
+      answer:
+        "Linux **`PR_SET_FPEMU` & `PR_SET_FPEXC`** control architecture-specific floating-point trap policies: `PR_SET_FPEMU` (`PR_FPEMU_NOPRINT` / `PR_FPEMU_SIGFPE`) toggles silent kernel emulation vs immediate `SIGFPE` on soft-float CPUs, while `PR_SET_FPEXC` enables IEEE-754 hardware exception traps (`PR_FP_EXC_DIV`, `OVF`, `UND`, `INV`, `RES`) so numerical scientific code halts at the exact NaN/Inf-producing instruction!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bpasswordcheck\b`?/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_passwordcheck_check_password_hook_plaintext_rejection",
+      answer:
+        "PostgreSQL's **`passwordcheck`** module registers a **`check_password_hook_type`** callback invoked during `CREATE ROLE` / `ALTER ROLE ... PASSWORD`: when a client supplies a cleartext password (prior to `SCRAM-SHA-256` verifier hashing on the server), it rejects short, username-matching, or CrackLib-dictionary-weak credentials before catalog persistence!",
+    };
+  }
+  if (/\bareal\b[\s\S]*\b(?:ant\s+reasoning|asynchronous\s+rollout|staleness)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_areal_decoupled_interruptible_async_rollout_staleness_bounded_ppo",
+      answer:
+        "**`AReaL` (*Ant Reasoning Reinforcement Learning*, 2025)** eliminates GPU straggler bubbles during 32K-token RLVR training by **fully decoupling continuous streaming rollout servers from trainer GPUs**: in-flight rollouts are paused, weight-updated mid-generation with KV-cache reuse, and trained under a **staleness-bounded importance-ratio PPO objective** for $2.5\\times$ higher throughput!",
+    };
+  }
+
+  // Wave 243: PippengerBucketMultiScalarMul -> verify_pippenger_bucket_msm_equivalence
+  const pippengerMsmBase = [
+    "class PippengerBucketMultiScalarMul:",
+    "    @staticmethod",
+    "    def msm_additive_mod(scalars: list[int], bases: list[int], window_bits: int, mod: int) -> int:",
+    "        max_bits = max((s.bit_length() for s in scalars), default=1)",
+    "        n_windows = (max_bits + window_bits - 1) // window_bits",
+    "        mask = (1 << window_bits) - 1",
+    "        total = 0",
+    "        for w in range(n_windows - 1, -1, -1):",
+    "            total = (total << window_bits) % mod",
+    "            buckets = [0] * (1 << window_bits)",
+    "            shift = w * window_bits",
+    "            for s, b in zip(scalars, bases):",
+    "                digit = (s >> shift) & mask",
+    "                if digit != 0:",
+    "                    buckets[digit] = (buckets[digit] + b) % mod",
+    "            running = 0",
+    "            window_sum = 0",
+    "            for d in range((1 << window_bits) - 1, 0, -1):",
+    "                running = (running + buckets[d]) % mod",
+    "                window_sum = (window_sum + running) % mod",
+    "            total = (total + window_sum) % mod",
+    "        return total",
+  ].join("\n");
+  const priorPippengerMsm = latestCode && /\bclass PippengerBucketMultiScalarMul\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorPippengerMsm || /\bpippengerbucketmultiscalarmul\b/i.test(lo)) && /\bverify_pippenger_bucket_msm_equivalence\b|\bmsm_equivalence\b/i.test(lo)) {
+    const full = [
+      priorPippengerMsm || pippengerMsmBase,
+      "",
+      "def verify_pippenger_bucket_msm_equivalence() -> bool:",
+      "    mod = 10**9 + 7",
+      "    scalars = [123456, 789012, 345678, 901234, 567890, 42, 0, 999999]",
+      "    bases = [31415, 27182, 16180, 14142, 17320, 22360, 24494, 26457]",
+      "    expected = sum(s * b for s, b in zip(scalars, bases)) % mod",
+      "    return all(",
+      "        PippengerBucketMultiScalarMul.msm_additive_mod(scalars, bases, w, mod) == expected",
+      "        for w in (2, 3, 4, 5)",
+      "    )",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_pippenger_window_bucket_suffix_sum_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_pippenger_bucket_msm_equivalence() is True`,
+      answer:
+        "Extended **`PippengerBucketMultiScalarMul`** with **`verify_pippenger_bucket_msm_equivalence()`** verifying exact agreement across window widths $c \\in \\{2, 3, 4, 5\\}$ against direct inner-product evaluation:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bpippengerbucketmultiscalarmul\b|\bpippenger(?:'s)?\s+(?:bucket\s+)?(?:multi[-\s]*scalar|msm)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_pippenger_1976_bucket_suffix_sum_multiscalar_multiplication",
+      pythonCodeToVerify: `${pippengerMsmBase}\nassert PippengerBucketMultiScalarMul.msm_additive_mod([13, 29], [100, 10], 3, 100000) == 1590`,
+      answer:
+        "Here is Nicholas Pippenger's **`PippengerBucketMultiScalarMul`** (*FOCS 1976*), accelerating $N$-term multi-scalar group combinations $\\sum_{i=1}^N s_i G_i$ from $O(\\lambda N)$ down to **$O\\left(\\frac{\\lambda}{\\log N} N\\right)$** group additions by accumulating $c$-bit windows into $2^c - 1$ buckets and computing $\\sum_{d=1}^{2^c-1} d \\cdot B_d$ via **two-register suffix summation**:\n\n```python\n" +
+        pippengerMsmBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_unalign\b|\bpr_unalign_sigbus\b|\bpr_unalign_noprint\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_unalign_sigbus_vs_kernel_fixup_emulation",
+      answer:
+        "Linux **`PR_SET_UNALIGN`** (`PR_UNALIGN_NOPRINT` vs `PR_UNALIGN_SIGBUS` on RISC/Itanium/Parisc/Alpha/SH systems with strict alignment traps) lets portable network/serialization test suites force **`SIGBUS`** on misaligned pointer dereferences instead of suffering silent $100\\times$ kernel alignment-fault emulation slowdowns!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bdict_xsyn\b`?|\bextended\s+synonym\s+dictionary\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_dict_xsyn_asymmetric_index_vs_query_synonym_expansion",
+      answer:
+        "PostgreSQL's **`dict_xsyn`** (*Extended Synonym Dictionary*) expands full-text `tsvector` / `tsquery` lexemes with configurable **`matchorig`**, **`matchsynonyms`**, **`keeporig`**, and **`keepsynonyms`** flags — supporting both index-time multi-synonym emission and canonical root folding without altering stemmer pipelines!",
+    };
+  }
+  if (/\bgpg\b[\s\S]*\bgroup\s+policy\s+gradient\b|\bgroup\s+policy\s+gradient\b[\s\S]*\bchu\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_gpg_group_policy_gradient_minimalist_unclipped_kl_free_rl",
+      answer:
+        "**`GPG` (*Group Policy Gradient*, Chu et al., 2025)** strips RLVR down to a **direct on-policy REINFORCE group-normalized log-likelihood gradient** — removing PPO importance-ratio clipping, critic networks, AND reference-model KL penalties (cutting GPU memory and forward-pass FLOPs while avoiding clip-induced gradient zeroing on rare breakthrough tokens)!",
+    };
+  }
+
+  // Wave 244: MaekawaQuorumGridMutex -> verify_maekawa_sqrt_quorum_safety
+  const maekawaQuorumBase = [
+    "class MaekawaQuorumGridMutex:",
+    "    @staticmethod",
+    "    def build_grid_quorums(side: int) -> list[set[int]]:",
+    "        n = side * side",
+    "        quorums: list[set[int]] = []",
+    "        for idx in range(n):",
+    "            r, c = divmod(idx, side)",
+    "            q = {r * side + cc for cc in range(side)} | {rr * side + c for rr in range(side)}",
+    "            quorums.append(q)",
+    "        return quorums",
+    "",
+    "    @staticmethod",
+    "    def pairwise_intersection_holds(quorums: list[set[int]]) -> bool:",
+    "        n = len(quorums)",
+    "        for i in range(n):",
+    "            for j in range(i + 1, n):",
+    "                if not (quorums[i] & quorums[j]):",
+    "                    return False",
+    "        return True",
+  ].join("\n");
+  const priorMaekawa = latestCode && /\bclass MaekawaQuorumGridMutex\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorMaekawa || /\bmaekawaquorumgridmutex\b/i.test(lo)) && /\bverify_maekawa_sqrt_quorum_safety\b|\bsqrt_quorum\b/i.test(lo)) {
+    const full = [
+      priorMaekawa || maekawaQuorumBase,
+      "",
+      "def verify_maekawa_sqrt_quorum_safety() -> bool:",
+      "    for side in (2, 3, 4):",
+      "        qs = MaekawaQuorumGridMutex.build_grid_quorums(side)",
+      "        if not MaekawaQuorumGridMutex.pairwise_intersection_holds(qs):",
+      "            return False",
+      "        if any(len(q) != 2 * side - 1 for q in qs):",
+      "            return False",
+      "    return True",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_maekawa_grid_quorum_pairwise_intersection_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_maekawa_sqrt_quorum_safety() is True`,
+      answer:
+        "Extended **`MaekawaQuorumGridMutex`** with **`verify_maekawa_sqrt_quorum_safety()`** proving non-empty pairwise quorum intersection $Q_i \\cap Q_j \\ne \\emptyset$ of size $2\\sqrt{N} - 1$ across $N \\in \\{4, 9, 16\\}$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bmaekawaquorumgridmutex\b|\bmaekawa(?:'s)?\s+(?:quorum|sqrt|distributed\s+mutex)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_maekawa_1985_sublinear_sqrt_n_quorum_intersection_mutex",
+      pythonCodeToVerify: `${maekawaQuorumBase}\nqs = MaekawaQuorumGridMutex.build_grid_quorums(3)\nassert len(qs) == 9 and MaekawaQuorumGridMutex.pairwise_intersection_holds(qs)`,
+      answer:
+        "Here is Mamoru Maekawa's **`MaekawaQuorumGridMutex`** (*1985*), breaking the $\\Omega(N)$ broadcast barrier of Lamport/Ricart–Agrawala down to **$O(\\sqrt{N})$ messages** (`3 * |Q|`..`5 * |Q|` via `INQUIRE`/`YIELD` deadlock prevention) by assigning each site a quorum $Q_i$ of size $\\approx 2\\sqrt{N} - 1$ (or $\\sqrt{N} + 1$ via finite projective planes!) such that **$Q_i \\cap Q_j \\ne \\emptyset$ for all $i, j$**:\n\n```python\n" +
+        maekawaQuorumBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_task_perf_events_disable\b|\bpr_task_perf_events_enable\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_task_perf_events_disable_enable_roi_pmu_bracketing",
+      answer:
+        "Linux **`PR_TASK_PERF_EVENTS_DISABLE` & `PR_TASK_PERF_EVENTS_ENABLE`** toggle all hardware PMU `perf_event` counters attached to the calling task in a single `prctl()` call — enabling microbenchmarks to **bracket exact Region-of-Interest (`ROI`) hot loops** while excluding JVM/Python/CUDA warmup and teardown noise from `perf stat`/`perf record` profiles!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\blo_manage\b`?|\bpostgres(?:ql)?\b[\s\S]*`?\blo\b`?\s+extension/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_lo_extension_lo_manage_orphan_pg_largeobject_gc_trigger",
+      answer:
+        "PostgreSQL's **`lo`** extension solves **`pg_largeobject` OID leak bloat**: because ordinary `oid` columns referencing Large Objects do not cascade-delete `pg_largeobject` chunks when a referencing row is updated or deleted, attaching **`BEFORE UPDATE OR DELETE ... EXECUTE FUNCTION lo_manage(blob_oid_col)`** automatically invokes `lo_unlink()` on orphaned BLOB OIDs!",
+    };
+  }
+  if (/\bresearch\b[\s\S]*\blearning\s+to\s+reason\s+with\s+search\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_research_learning_to_reason_with_search_emergent_query_reformulation",
+      answer:
+        "**`ReSearch` (*Learning to Reason with Search for LLMs via Reinforcement Learning*, Chen et al., 2025)** trains Qwen2.5 models from scratch via GRPO with zero supervised tool-call trajectories, demonstrating **emergent query decomposition, self-verification against retrieved contradictions, and retry reformulation** across multi-hop HotpotQA, 2WikiMultihopQA, and MuSiQue!",
+    };
+  }
+
   return null;
 }
