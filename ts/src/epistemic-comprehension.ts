@@ -293,6 +293,18 @@ export interface ComprehensionProbeResult {
     | "knudsen_rarefied_flow_number_conservation"
     | "peclet_advection_diffusion_number_conservation"
     | "nusselt_convective_heat_number_conservation"
+    | "sherwood_convective_mass_number_conservation"
+    | "pert_beta_mean_reconciliation"
+    | "schmidt_momentum_mass_number_conservation"
+    | "log_uniform_reciprocal_mean_reconciliation"
+    | "lewis_thermal_mass_number_conservation"
+    | "damkohler_reaction_residence_number_conservation"
+    | "capillary_viscous_interfacial_number_conservation"
+    | "ohnesorge_viscous_capillary_number_conservation"
+    | "deborah_viscoelastic_relaxation_number_conservation"
+    | "rossby_coriolis_geophysical_number_conservation"
+    | "ekman_rotating_viscous_number_conservation"
+    | "hartmann_mhd_lorentz_number_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -6330,6 +6342,363 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      // Wave 161a (#269): Convective Mass-Transfer Sherwood Number (`Sh = k_c * L / D`)
+      const sherwoodM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?mass[-\s]+transfer\s+boundary\s+layer\s+has\s+mass[-\s]+transfer\s+coefficient\s+(\d+(?:\.\d+)?)\s*mm\/s(?:,\s*|\s+)length\s+(\d+(?:\.\d+)?)\s*mm(?:,?\s+and\s+|\s+)diffusivity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (sherwoodM) {
+        const kcSh = Number(sherwoodM[1]);
+        const lSh = Number(sherwoodM[2]);
+        const dSh = Number(sherwoodM[3]);
+        if (kcSh > 0 && lSh > 0 && dSh > 0) {
+          const shVal = (kcSh * lSh) / dSh;
+          definedInText["mass-transfer boundary layer"] = "Concentration boundary layer governed by Sherwood number Sh = k_c*L/D";
+          definedInText["sherwood number"] = "Convective-to-diffusive mass transfer ratio Sh = k_c * L / D";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "mass-transfer boundary layer",
+            relation: `SherwoodSpec:${kcSh},${lSh},${dSh}`,
+            object: `Sherwood(k_c=${kcSh} mm/s, L=${lSh} mm, D=${dSh} mm^2/s)`,
+            numericValue: shVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 161b (#270): Three-Point PERT Beta Distribution Mean (`mu = (a + 4*m + b) / 6`)
+      const pertDistM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?pert\s+three[-\s]+point\s+distribution\s+has\s+optimistic\s+bound\s+(-?\d+(?:\.\d+)?)(?:,\s*|\s+)most[-\s]+likely\s+mode\s+(-?\d+(?:\.\d+)?)(?:,?\s+and\s+|\s+)pessimistic\s+bound\s+(-?\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (pertDistM) {
+        const aPt = Number(pertDistM[1]);
+        const mPt = Number(pertDistM[2]);
+        const bPt = Number(pertDistM[3]);
+        if (bPt > aPt && mPt >= aPt && mPt <= bPt) {
+          const muPt = (aPt + 4 * mPt + bPt) / 6;
+          definedInText["pert three-point distribution"] = "Scaled 4-parameter Beta schedule duration distribution on [a, b]";
+          definedInText["pert mean"] = "PERT expected value (a + 4*m + b) / 6";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "pert three-point distribution",
+            relation: `PERTDistSpec:${aPt},${mPt},${bPt}`,
+            object: `PERT(a=${aPt}, m=${mPt}, b=${bPt})`,
+            numericValue: muPt,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 162a (#271): Momentum-to-Mass Fluid Schmidt Number (`Sc = nu / D`)
+      const schmidtM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?solute[-\s]+laden\s+fluid\s+has\s+kinematic\s+viscosity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s\s+and\s+mass\s+diffusivity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (schmidtM) {
+        const nuSc = Number(schmidtM[1]);
+        const dSc = Number(schmidtM[2]);
+        if (nuSc > 0 && dSc > 0) {
+          const scVal = nuSc / dSc;
+          definedInText["solute-laden fluid"] = "Fluid mixture governed by kinematic-viscosity to diffusivity ratio Sc = nu/D";
+          definedInText["schmidt number"] = "Momentum-to-mass diffusivity ratio Sc = nu / D";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "solute-laden fluid",
+            relation: `SchmidtSpec:${nuSc},${dSc}`,
+            object: `Schmidt(nu=${nuSc} mm^2/s, D=${dSc} mm^2/s)`,
+            numericValue: scVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 162b (#272): Log-Uniform / Reciprocal Distribution Mean (`E[X] = (b - a) / ln(b / a)`)
+      const logUniformM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?log[-\s]+uniform\s+distribution\s+spans\s+minimum\s+(\d+(?:\.\d+)?)\s+to\s+maximum\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (logUniformM) {
+        const aLu = Number(logUniformM[1]);
+        const bLu = Number(logUniformM[2]);
+        if (aLu > 0 && bLu > aLu) {
+          const meanLu = (bLu - aLu) / Math.log(bLu / aLu);
+          definedInText["log-uniform distribution"] = "Scale-invariant reciprocal density f(x) = 1/(x*ln(b/a)) on [a, b]";
+          definedInText["log-uniform mean"] = "Expected value (b - a) / ln(b / a)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "log-uniform distribution",
+            relation: `LogUniformSpec:${aLu},${bLu}`,
+            object: `LogUniform(a=${aLu}, b=${bLu})`,
+            numericValue: meanLu,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 163a (#273): Thermal-to-Mass Diffusivity Lewis Number (`Le = alpha / D`)
+      const lewisM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?reacting\s+gas\s+mixture\s+has\s+thermal\s+diffusivity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s\s+and\s+mass\s+diffusivity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (lewisM) {
+        const alLe = Number(lewisM[1]);
+        const dLe = Number(lewisM[2]);
+        if (alLe > 0 && dLe > 0) {
+          const leVal = alLe / dLe;
+          definedInText["reacting gas mixture"] = "Combustion/transport gas mixture governed by Lewis number Le = alpha/D";
+          definedInText["lewis number"] = "Thermal-to-mass diffusivity ratio Le = alpha / D";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "reacting gas mixture",
+            relation: `LewisNumberSpec:${alLe},${dLe}`,
+            object: `Lewis(alpha=${alLe} mm^2/s, D=${dLe} mm^2/s)`,
+            numericValue: leVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 163b (#274): First-Order Reaction-to-Residence Damköhler Number (`Da = k * tau`)
+      const damkohlerM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?continuous\s+flow\s+reactor\s+has\s+first[-\s]+order\s+rate\s+constant\s+(\d+(?:\.\d+)?)\s*(?:1\/s|s\^-1)\s+and\s+residence\s+time\s+(\d+(?:\.\d+)?)\s*s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (damkohlerM) {
+        const kDa = Number(damkohlerM[1]);
+        const tauDa = Number(damkohlerM[2]);
+        if (kDa > 0 && tauDa > 0) {
+          const daVal = kDa * tauDa;
+          definedInText["continuous flow reactor"] = "Chemical reactor balancing reaction rate k against mean residence time tau";
+          definedInText["damkohler number"] = "Dimensionless reaction-to-residence timescale ratio Da = k * tau";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "continuous flow reactor",
+            relation: `DamkohlerSpec:${kDa},${tauDa}`,
+            object: `Damkohler(k=${kDa}/s, tau=${tauDa} s)`,
+            numericValue: daVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 164a (#275): Viscous-to-Interfacial Capillary Number (`Ca = mu * V / sigma`)
+      const capillaryNumM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?pore[-\s]+scale\s+two[-\s]+phase\s+flow\s+has\s+viscosity\s+(\d+(?:\.\d+)?)\s*mpa\*s(?:,\s*|\s+)front\s+speed\s+(\d+(?:\.\d+)?)\s*mm\/s(?:,?\s+and\s+|\s+)interfacial\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (capillaryNumM) {
+        const muCa = Number(capillaryNumM[1]);
+        const vMmsCa = Number(capillaryNumM[2]);
+        const sigCa = Number(capillaryNumM[3]);
+        if (muCa > 0 && vMmsCa > 0 && sigCa > 0) {
+          const caVal = (muCa * 1e-3 * (vMmsCa * 1e-3)) / sigCa;
+          definedInText["pore-scale two-phase flow"] = "Multiphase capillary displacement governed by Ca = mu*V/sigma";
+          definedInText["capillary number"] = "Viscous drag to surface-tension force ratio Ca = mu * V / sigma";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "pore-scale two-phase flow",
+            relation: `CapillaryNumberSpec:${muCa},${vMmsCa},${sigCa}`,
+            object: `Capillary(mu=${muCa} mPa*s, V=${vMmsCa} mm/s, sigma=${sigCa} N/m)`,
+            numericValue: caVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 164b (#276): Inkjet / Droplet Ohnesorge Number (`Oh = mu / sqrt(rho * sigma * d)`)
+      const ohnesorgeM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?jetted\s+ink\s+droplet\s+has\s+viscosity\s+(\d+(?:\.\d+)?)\s*mpa\*s(?:,\s*|\s+)density\s+(\d+(?:\.\d+)?)\s*kg\/m\^?3(?:,\s*|\s+)surface\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m(?:,?\s+and\s+|\s+)diameter\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(
+            sClean,
+          )
+        : null;
+      if (ohnesorgeM) {
+        const muOh = Number(ohnesorgeM[1]);
+        const rhoOh = Number(ohnesorgeM[2]);
+        const sigOh = Number(ohnesorgeM[3]);
+        const dMmOh = Number(ohnesorgeM[4]);
+        if (muOh > 0 && rhoOh > 0 && sigOh > 0 && dMmOh > 0) {
+          const ohVal = (muOh * 1e-3) / Math.sqrt(rhoOh * sigOh * (dMmOh * 1e-3));
+          definedInText["jetted ink droplet"] = "Capillary droplet breakup/coalescence system governed by Ohnesorge number";
+          definedInText["ohnesorge number"] = "Viscous-to-inertiocapillary damping ratio Oh = mu / sqrt(rho*sigma*d)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "jetted ink droplet",
+            relation: `OhnesorgeSpec:${muOh},${rhoOh},${sigOh},${dMmOh}`,
+            object: `Ohnesorge(mu=${muOh} mPa*s, rho=${rhoOh}, sigma=${sigOh}, d=${dMmOh} mm)`,
+            numericValue: ohVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 165a (#277): Viscoelastic Relaxation Deborah Number (`De = t_c / t_p`)
+      const deborahM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?viscoelastic\s+polymer\s+melt\s+has\s+relaxation\s+time\s+(\d+(?:\.\d+)?)\s*ms\s+and\s+observation\s+time\s+(\d+(?:\.\d+)?)\s*ms$/i.exec(
+            sClean,
+          )
+        : null;
+      if (deborahM) {
+        const tcDe = Number(deborahM[1]);
+        const tpDe = Number(deborahM[2]);
+        if (tcDe > 0 && tpDe > 0) {
+          const deVal = tcDe / tpDe;
+          definedInText["viscoelastic polymer melt"] = "Non-Newtonian viscoelastic material governed by Deborah number De = t_c/t_p";
+          definedInText["deborah number"] = "Intrinsic relaxation-to-process observation time ratio De = t_c / t_p";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "viscoelastic polymer melt",
+            relation: `DeborahSpec:${tcDe},${tpDe}`,
+            object: `Deborah(t_c=${tcDe} ms, t_p=${tpDe} ms)`,
+            numericValue: deVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 165b (#278): Geophysical Coriolis Rossby Number (`Ro = U / (L * f)`)
+      const rossbyM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?geophysical\s+planetary\s+current\s+has\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s(?:,\s*|\s+)length\s+scale\s+(\d+(?:\.\d+)?)\s*km(?:,?\s+and\s+|\s+)coriolis\s+parameter\s+(\d+(?:\.\d+)?)\s*(?:1\/s|s\^-1)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (rossbyM) {
+        const uRo = Number(rossbyM[1]);
+        const lKmRo = Number(rossbyM[2]);
+        const fRo = Number(rossbyM[3]);
+        if (uRo > 0 && lKmRo > 0 && fRo > 0) {
+          const roVal = uRo / (lKmRo * 1000 * fRo);
+          definedInText["geophysical planetary current"] = "Rotating atmospheric/oceanic current governed by Rossby number Ro = U/(L*f)";
+          definedInText["rossby number"] = "Inertial-to-Coriolis acceleration ratio Ro = U / (L * f)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "geophysical planetary current",
+            relation: `RossbySpec:${uRo},${lKmRo},${fRo}`,
+            object: `Rossby(U=${uRo} m/s, L=${lKmRo} km, f=${fRo}/s)`,
+            numericValue: roVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 166a (#279): Rotating Viscous Ekman Number (`Ek = nu / (f * H^2)`)
+      const ekmanM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?rotating\s+ocean\s+layer\s+has\s+eddy\s+viscosity\s+(\d+(?:\.\d+)?)\s*m\^?2\/s(?:,\s*|\s+)coriolis\s+parameter\s+(\d+(?:\.\d+)?)\s*(?:1\/s|s\^-1)(?:,?\s+and\s+|\s+)depth\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (ekmanM) {
+        const nuEk = Number(ekmanM[1]);
+        const fEk = Number(ekmanM[2]);
+        const hEk = Number(ekmanM[3]);
+        if (nuEk > 0 && fEk > 0 && hEk > 0) {
+          const ekVal = nuEk / (fEk * hEk * hEk);
+          definedInText["rotating ocean layer"] = "Rotating viscous fluid layer forming an Ekman spiral boundary layer";
+          definedInText["ekman number"] = "Viscous-to-Coriolis force ratio Ek = nu / (f * H^2)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "rotating ocean layer",
+            relation: `EkmanSpec:${nuEk},${fEk},${hEk}`,
+            object: `Ekman(nu=${nuEk} m^2/s, f=${fEk}/s, H=${hEk} m)`,
+            numericValue: ekVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // Wave 166b (#280 — 280th Epistemic Family!): Magnetohydrodynamic Hartmann Number (`Ha = B * L * sqrt(sigma / mu)`)
+      const hartmannM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?liquid[-\s]+metal\s+mhd\s+duct\s+has\s+magnetic\s+field\s+(\d+(?:\.\d+)?)\s*t(?:,\s*|\s+)half[-\s]+width\s+(\d+(?:\.\d+)?)\s*m(?:,\s*|\s+)electrical\s+conductivity\s+(\d+(?:\.\d+)?)\s*s\/m(?:,?\s+and\s+|\s+)dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (hartmannM) {
+        const bHa = Number(hartmannM[1]);
+        const lHa = Number(hartmannM[2]);
+        const sigHa = Number(hartmannM[3]);
+        const muHa = Number(hartmannM[4]);
+        if (bHa > 0 && lHa > 0 && sigHa > 0 && muHa > 0) {
+          const haVal = bHa * lHa * Math.sqrt(sigHa / muHa);
+          definedInText["liquid-metal mhd duct"] = "Conducting liquid-metal channel flow under transverse magnetic damping";
+          definedInText["hartmann number"] = "Electromagnetic-to-viscous force square-root ratio Ha = B * L * sqrt(sigma / mu)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "liquid-metal mhd duct",
+            relation: `HartmannSpec:${bHa},${lHa},${sigHa},${muHa}`,
+            object: `Hartmann(B=${bHa} T, L=${lHa} m, sigma=${sigHa} S/m, mu=${muHa} Pa*s)`,
+            numericValue: haVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -6659,7 +7028,7 @@ export class EpistemicComprehensionEngine {
           );
         const eitherOrM =
           !eitherNegEventM
-            ? /^either\s+(.+?)\s+or\s+(.+?)\s+((?:handles?|serves?|provides?|routes?|processes?|carries|controls?|drives?|runs?|manages?)\s+.+|is\s+(?:active|selected|elected|online))$/i.exec(
+            ? /^either\s+(.+?)\s+or\s+(.+?)\s+((?:handles?|serves?|provides?|routes?|processes?|carries|controls?|drives?|runs?|manages?|powers?|supplies|feeds?|charges?|monitors?|protects?|validates?|enforces?|governs?|schedules?|executes?|hosts?|stores?|encrypts?|signs?|transmits?|receives?|streams?|authenticates?|authorizes?|balances?|caches?|replicates?|indexes?|exceeds?)\s+.+|is\s+(?:active|selected|elected|online))$/i.exec(
                 strippedXorCore,
               )
             : null;
@@ -8087,18 +8456,84 @@ export class EpistemicComprehensionEngine {
     }
 
     // Fixed-Point Propositional Event Truth Propagation (Forward Modus Ponens + Backward Modus Tollens + Constructive Dilemma / Proof by Cases)!
-    const eventFacts = claims.filter(
+    const rawEventFacts = claims.filter(
       (c) => c.kind === "property_rel" && c.relation === "EventOccurred" && !c.scopeCondition && c.status === "admitted",
     );
-    const disjEventClaims = claims.filter(
+    const capablePropFacts = claims.filter(
+      (c) =>
+        c.kind === "property_rel" &&
+        c.relation === "CapableOf" &&
+        !c.scopeCondition &&
+        !c.defeasible &&
+        c.status === "admitted" &&
+        !/^(?:every|all|no|none|some)\b/i.test(c.rawSentence.trim()),
+    );
+    const rawDisjEventClaims = claims.filter(
       (c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveEvent:") && c.status === "admitted",
+    );
+    const disjRolePropClaims = claims.filter(
+      (c) => c.kind === "property_rel" && c.relation.startsWith("DisjunctiveWith:") && c.status === "admitted",
     );
     const disjFailureClaims = claims.filter(
       (c) => c.kind === "property_rel" && c.relation === "DisjunctiveFailure" && c.status === "admitted",
     );
-    const uncondCausal = claims.filter(
+    const rawUncondCausal = claims.filter(
       (c) => c.kind === "causal_edge" && !c.scopeCondition && c.status === "admitted",
     );
+
+    const canonVerbPredicate = (vp: string): string => {
+      const toks = vp.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      if (toks.length === 0) return "";
+      return [normalizeBaseVerb(toks[0]), ...toks.slice(1)].join(" ");
+    };
+    const propAliasToCanon = new Map<string, string>();
+    const registerPropVariant = (subj: string, vp: string): string => {
+      const sNorm = subj.trim().toLowerCase();
+      const vpCanon = canonVerbPredicate(vp);
+      const canon = `${sNorm} ${vpCanon}`.trim();
+      const vpToks = vpCanon.split(/\s+/);
+      const v0 = vpToks[0] || "";
+      const v3s = v0.endsWith("y") && !/[aeiou]y$/.test(v0)
+        ? `${v0.slice(0, -1)}ies`
+        : /(?:s|sh|ch|x|z|o)$/.test(v0)
+          ? `${v0}es`
+          : `${v0}s`;
+      const vp3s = [v3s, ...vpToks.slice(1)].join(" ");
+      propAliasToCanon.set(canon, canon);
+      propAliasToCanon.set(`${sNorm} ${vp.trim().toLowerCase()}`.trim(), canon);
+      propAliasToCanon.set(`${sNorm} ${vp3s}`.trim(), canon);
+      return canon;
+    };
+
+    const syntheticCapableEvents: ExtractedTextClaim[] = capablePropFacts.map((cf) => ({
+      ...cf,
+      subject: registerPropVariant(cf.subject, cf.object),
+    }));
+    const syntheticDisjEvents: ExtractedTextClaim[] = disjRolePropClaims.map((dc) => {
+      const rolePred = dc.relation.slice("DisjunctiveWith:".length);
+      return {
+        ...dc,
+        subject: registerPropVariant(dc.subject, rolePred),
+        object: registerPropVariant(dc.object, rolePred),
+      };
+    });
+    const eventFacts = [...rawEventFacts, ...syntheticCapableEvents];
+    const disjEventClaims = [...rawDisjEventClaims, ...syntheticDisjEvents];
+    const canonEndpoint = (ep: string): string => propAliasToCanon.get(ep.trim().toLowerCase()) || ep;
+    const uncondCausal = rawUncondCausal.map((ce) => ({
+      ...ce,
+      subject: canonEndpoint(ce.subject),
+      object: canonEndpoint(ce.object),
+    }));
+    const backingClaimById = new Map<string, ExtractedTextClaim>(claims.map((c) => [c.id, c]));
+    const quarantinePropClaims = (list: ExtractedTextClaim[], reason: string) => {
+      for (const item of list) {
+        const orig = backingClaimById.get(item.id) || item;
+        orig.status = "quarantined";
+        orig.quarantineReason = reason;
+      }
+    };
+
     if ((eventFacts.length > 0 || disjEventClaims.length > 0 || disjFailureClaims.length > 0) && uncondCausal.length > 0) {
       const truthTable = new Map<string, { val: boolean; trace: string; sourceSentence: number; stated: boolean }>();
       let propClash = false;
@@ -8108,8 +8543,7 @@ export class EpistemicComprehensionEngine {
         if (prev && prev.val !== nextVal) {
           propClash = true;
           contradictionCount++;
-          ef.status = "quarantined";
-          ef.quarantineReason = `Contradicts ${prev.trace}`;
+          quarantinePropClaims([ef], `Contradicts ${prev.trace}`);
           gaps.push({
             kind: "logical_contradiction",
             location: `Sentences ${prev.sourceSentence} & ${ef.sentenceIndex}`,
@@ -8156,10 +8590,10 @@ export class EpistemicComprehensionEngine {
             } else if (existing.val !== valA) {
               propClash = true;
               contradictionCount++;
-              for (const f of [...eventFacts, dc]) {
-                f.status = "quarantined";
-                f.quarantineReason = `Participates in inconsistent proof-by-cases dilemma (${traceStr} vs ${existing.trace})`;
-              }
+              quarantinePropClaims(
+                [...eventFacts, dc],
+                `Participates in inconsistent proof-by-cases dilemma (${traceStr} vs ${existing.trace})`,
+              );
               const blameClaim = eventFacts[eventFacts.length - 1] || dc;
               gaps.push({
                 kind: "logical_contradiction",
@@ -8203,10 +8637,10 @@ export class EpistemicComprehensionEngine {
             } else if (existing.val !== false) {
               propClash = true;
               contradictionCount++;
-              for (const f of [...eventFacts, dfc]) {
-                f.status = "quarantined";
-                f.quarantineReason = `Participates in inconsistent Destructive Dilemma (${traceStr} vs ${existing.trace})`;
-              }
+              quarantinePropClaims(
+                [...eventFacts, dfc],
+                `Participates in inconsistent Destructive Dilemma (${traceStr} vs ${existing.trace})`,
+              );
               const blameClaim = eventFacts[eventFacts.length - 1] || dfc;
               gaps.push({
                 kind: "logical_contradiction",
@@ -8237,10 +8671,10 @@ export class EpistemicComprehensionEngine {
             } else if (dstT.val !== derivedVal) {
               propClash = true;
               contradictionCount++;
-              for (const f of eventFacts) {
-                f.status = "quarantined";
-                f.quarantineReason = `Participates in inconsistent Modus Ponens / Modus Tollens chain (${traceStr} vs ${dstT.trace})`;
-              }
+              quarantinePropClaims(
+                eventFacts,
+                `Participates in inconsistent Modus Ponens / Modus Tollens chain (${traceStr} vs ${dstT.trace})`,
+              );
               const blameClaim = eventFacts[eventFacts.length - 1] || ce;
               gaps.push({
                 kind: "logical_contradiction",
@@ -8260,10 +8694,10 @@ export class EpistemicComprehensionEngine {
             } else if (srcT.val !== false) {
               propClash = true;
               contradictionCount++;
-              for (const f of [...eventFacts, ...disjEventClaims]) {
-                f.status = "quarantined";
-                f.quarantineReason = `Participates in inconsistent Modus Tollens chain (${traceStr} vs ${srcT.trace})`;
-              }
+              quarantinePropClaims(
+                [...eventFacts, ...disjEventClaims],
+                `Participates in inconsistent Modus Tollens chain (${traceStr} vs ${srcT.trace})`,
+              );
               const blameClaim = eventFacts[eventFacts.length - 1] || ce;
               gaps.push({
                 kind: "logical_contradiction",
@@ -8283,10 +8717,10 @@ export class EpistemicComprehensionEngine {
           if (aT && aT.val === false && bT && bT.val === false) {
             propClash = true;
             contradictionCount++;
-            for (const f of [...eventFacts, dc]) {
-              f.status = "quarantined";
-              f.quarantineReason = `Violates event disjunction (${dc.subject} ∨ ${dc.object}): both branches ruled out (${aT.trace} & ${bT.trace})`;
-            }
+            quarantinePropClaims(
+              [...eventFacts, dc],
+              `Violates event disjunction (${dc.subject} ∨ ${dc.object}): both branches ruled out (${aT.trace} & ${bT.trace})`,
+            );
             const blameClaim = eventFacts[eventFacts.length - 1] || dc;
             gaps.push({
               kind: "logical_contradiction",
@@ -8322,10 +8756,10 @@ export class EpistemicComprehensionEngine {
           if (aT && aT.val === true && bT && bT.val === true) {
             propClash = true;
             contradictionCount++;
-            for (const f of [...eventFacts, dfc]) {
-              f.status = "quarantined";
-              f.quarantineReason = `Violates negative disjunction (¬${dfc.subject} ∨ ¬${dfc.object}): both occurred (${aT.trace} & ${bT.trace})`;
-            }
+            quarantinePropClaims(
+              [...eventFacts, dfc],
+              `Violates negative disjunction (¬${dfc.subject} ∨ ¬${dfc.object}): both occurred (${aT.trace} & ${bT.trace})`,
+            );
             const blameClaim = eventFacts[eventFacts.length - 1] || dfc;
             gaps.push({
               kind: "logical_contradiction",
@@ -18303,6 +18737,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "nusselt_convective_heat_number_conservation",
         label: "Convective Nusselt number h*L/k_f",
       },
+      {
+        prefix: "SherwoodSpec:",
+        subjRe: /\bsherwood\s+number\b/i,
+        unit: "",
+        probeKind: "sherwood_convective_mass_number_conservation",
+        label: "Convective Sherwood number k_c*L/D",
+      },
+      {
+        prefix: "PERTDistSpec:",
+        subjRe: /\bpert\s+mean\b/i,
+        unit: "",
+        probeKind: "pert_beta_mean_reconciliation",
+        label: "PERT three-point mean (a + 4*m + b)/6",
+      },
+      {
+        prefix: "SchmidtSpec:",
+        subjRe: /\bschmidt\s+number\b/i,
+        unit: "",
+        probeKind: "schmidt_momentum_mass_number_conservation",
+        label: "Fluid Schmidt number nu/D",
+      },
+      {
+        prefix: "LogUniformSpec:",
+        subjRe: /\blog[-\s]+uniform\s+mean\b/i,
+        unit: "",
+        probeKind: "log_uniform_reciprocal_mean_reconciliation",
+        label: "Log-Uniform mean (b - a)/ln(b/a)",
+      },
+      {
+        prefix: "LewisNumberSpec:",
+        subjRe: /\blewis\s+number\b/i,
+        unit: "",
+        probeKind: "lewis_thermal_mass_number_conservation",
+        label: "Lewis number alpha/D",
+      },
+      {
+        prefix: "DamkohlerSpec:",
+        subjRe: /\bdamkohler\s+number\b/i,
+        unit: "",
+        probeKind: "damkohler_reaction_residence_number_conservation",
+        label: "First-order Damkohler number k*tau",
+      },
+      {
+        prefix: "CapillaryNumberSpec:",
+        subjRe: /\bcapillary\s+number\b/i,
+        unit: "",
+        probeKind: "capillary_viscous_interfacial_number_conservation",
+        label: "Capillary number mu*V/sigma",
+      },
+      {
+        prefix: "OhnesorgeSpec:",
+        subjRe: /\bohnesorge\s+number\b/i,
+        unit: "",
+        probeKind: "ohnesorge_viscous_capillary_number_conservation",
+        label: "Ohnesorge number mu/sqrt(rho*sigma*d)",
+      },
+      {
+        prefix: "DeborahSpec:",
+        subjRe: /\bdeborah\s+number\b/i,
+        unit: "",
+        probeKind: "deborah_viscoelastic_relaxation_number_conservation",
+        label: "Viscoelastic Deborah number t_c/t_p",
+      },
+      {
+        prefix: "RossbySpec:",
+        subjRe: /\brossby\s+number\b/i,
+        unit: "",
+        probeKind: "rossby_coriolis_geophysical_number_conservation",
+        label: "Geophysical Rossby number U/(L*f)",
+      },
+      {
+        prefix: "EkmanSpec:",
+        subjRe: /\bekman\s+number\b/i,
+        unit: "",
+        probeKind: "ekman_rotating_viscous_number_conservation",
+        label: "Rotating viscous Ekman number nu/(f*H^2)",
+      },
+      {
+        prefix: "HartmannSpec:",
+        subjRe: /\bhartmann\s+number\b/i,
+        unit: "",
+        probeKind: "hartmann_mhd_lorentz_number_conservation",
+        label: "MHD Hartmann number B*L*sqrt(sigma/mu)",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -23413,6 +23931,139 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_nusselt_conduction_baseline_query",
         answer: `**${hCond} W/(m^2*K)** — baseline pure-conduction conductance $k_f / L = \\mathbf{${hCond}\\text{ W/(m}^2\\cdot\\text{K)}}$.`,
+      };
+    }
+
+    // Waves 161–166 Admitted Follow-Up QA (#269–#280)
+    const shAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SherwoodSpec:"));
+    if (shAdm && /\b(?:diffusive\s+mass[-\s]+transfer\s+baseline|pure[-\s]+diffusion\s+conductance)\b/i.test(lo)) {
+      const [, lSh, dSh] = shAdm.relation.slice("SherwoodSpec:".length).split(",").map(Number);
+      const baseKc = Number((dSh / lSh).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_sherwood_diffusion_baseline_query",
+        answer: `**${baseKc} mm/s** — pure-diffusion mass conductance $D / L = \\mathbf{${baseKc}\\text{ mm/s}}$.`,
+      };
+    }
+
+    const ptAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PERTDistSpec:"));
+    if (ptAdm && /\b(?:pert\s+standard\s+deviation|pert\s+std)\b/i.test(lo)) {
+      const [aPt, , bPt] = ptAdm.relation.slice("PERTDistSpec:".length).split(",").map(Number);
+      const sdPt = Number(((bPt - aPt) / 6).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_pert_std_query",
+        answer: `**${sdPt}** — PERT standard deviation $\\sigma = (b - a) / 6 = \\mathbf{${sdPt}}$.`,
+      };
+    }
+
+    const scAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SchmidtSpec:"));
+    if (scAdm && /\b(?:dominant\s+transport|schmidt\s+regime)\b/i.test(lo)) {
+      const scV = scAdm.numericValue ?? 1;
+      const dom = scV > 1 ? "momentum diffusion faster than mass diffusion (thinner concentration boundary layer)" : "mass diffusion faster";
+      return {
+        handled: true,
+        route: "comprehension:admitted_schmidt_regime_query",
+        answer: `**${dom}** ($\\text{Sc} = \\mathbf{${Number(scV.toFixed(4))}}$).`,
+      };
+    }
+
+    const luAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LogUniformSpec:"));
+    if (luAdm && /\b(?:log[-\s]+uniform\s+median|geometric\s+median)\b/i.test(lo)) {
+      const [aLu, bLu] = luAdm.relation.slice("LogUniformSpec:".length).split(",").map(Number);
+      const medLu = Number(Math.sqrt(aLu * bLu).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_log_uniform_median_query",
+        answer: `**${medLu}** — log-uniform median equals the geometric mean $\\sqrt{a b} = \\mathbf{${medLu}}$.`,
+      };
+    }
+
+    const leAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LewisNumberSpec:"));
+    if (leAdm && /\b(?:lewis\s+front|thermal\s+vs\s+mass\s+diffusion)\b/i.test(lo)) {
+      const leV = leAdm.numericValue ?? 1;
+      const cmp = leV > 1 ? "thermal diffusion outpaces mass diffusion" : "mass diffusion outpaces thermal diffusion";
+      return {
+        handled: true,
+        route: "comprehension:admitted_lewis_comparison_query",
+        answer: `**${cmp}** ($\\text{Le} = \\alpha / D = \\mathbf{${Number(leV.toFixed(4))}}$).`,
+      };
+    }
+
+    const daAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DamkohlerSpec:"));
+    if (daAdm && /\b(?:cstr\s+conversion|ideal\s+cstr\s+yield)\b/i.test(lo)) {
+      const daV = daAdm.numericValue ?? 0;
+      const convPct = Number(((100 * daV) / (1 + daV)).toFixed(2));
+      return {
+        handled: true,
+        route: "comprehension:admitted_damkohler_cstr_conversion_query",
+        answer: `**${convPct}%** — steady first-order CSTR conversion $X = \\text{Da} / (1 + \\text{Da}) = \\mathbf{${convPct}\\%}$.`,
+      };
+    }
+
+    const caAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CapillaryNumberSpec:"));
+    if (caAdm && /\b(?:viscous\s+velocity\s+product|dominant\s+capillary\s+force)\b/i.test(lo)) {
+      const caV = caAdm.numericValue ?? 0;
+      const dom = caV < 1 ? "surface tension dominates over viscous drag" : "viscous drag dominates over surface tension";
+      return {
+        handled: true,
+        route: "comprehension:admitted_capillary_regime_query",
+        answer: `**${dom}** ($\\text{Ca} = \\mathbf{${Number(caV.toFixed(4))}}$).`,
+      };
+    }
+
+    const ohAdm = latest.admittedClaims.find((c) => c.relation.startsWith("OhnesorgeSpec:"));
+    if (ohAdm && /\b(?:fromm\s+printability|inkjet\s+z\s+number)\b/i.test(lo)) {
+      const ohV = ohAdm.numericValue ?? 1;
+      const zVal = Number((1 / ohV).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_ohnesorge_z_printability_query",
+        answer: `**Z = ${zVal}** — inverse Ohnesorge inkjet printability index $Z = 1 / \\text{Oh} = \\mathbf{${zVal}}$.`,
+      };
+    }
+
+    const deAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DeborahSpec:"));
+    if (deAdm && /\b(?:rheological\s+response|elastic\s+vs\s+viscous\s+regime)\b/i.test(lo)) {
+      const deV = deAdm.numericValue ?? 1;
+      const reg = deV > 1 ? "elastic solid-like response (De > 1)" : "viscous liquid-like flow (De < 1)";
+      return {
+        handled: true,
+        route: "comprehension:admitted_deborah_rheology_query",
+        answer: `**${reg}** ($\\text{De} = \\mathbf{${Number(deV.toFixed(4))}}$).`,
+      };
+    }
+
+    const roAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RossbySpec:"));
+    if (roAdm && /\b(?:geostrophic\s+balance|coriolis\s+dominance)\b/i.test(lo)) {
+      const roV = roAdm.numericValue ?? 1;
+      const geo = roV <= 0.2 ? "Yes — Coriolis rotation dominates (quasi-geostrophic balance)" : "No — inertial Rossby number too large";
+      return {
+        handled: true,
+        route: "comprehension:admitted_rossby_geostrophic_query",
+        answer: `**${geo}** ($\\text{Ro} = \\mathbf{${Number(roV.toFixed(4))}}$).`,
+      };
+    }
+
+    const ekAdm = latest.admittedClaims.find((c) => c.relation.startsWith("EkmanSpec:"));
+    if (ekAdm && /\bekman\s+(?:layer\s+)?depth\b/i.test(lo)) {
+      const [nuEk, fEk] = ekAdm.relation.slice("EkmanSpec:".length).split(",").map(Number);
+      const dEk = Number(Math.sqrt((2 * nuEk) / fEk).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_ekman_depth_query",
+        answer: `**${dEk} m** — Ekman spiral depth $\\delta_E = \\sqrt{2\\nu / f} = \\mathbf{${dEk}\\text{ m}}$.`,
+      };
+    }
+
+    const haAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HartmannSpec:"));
+    if (haAdm && /\b(?:lorentz[-\s]+to[-\s]+viscous\s+ratio|hartmann\s+square)\b/i.test(lo)) {
+      const haV = haAdm.numericValue ?? 0;
+      const haSq = Number((haV * haV).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_hartmann_lorentz_ratio_query",
+        answer: `**${haSq}** — electromagnetic Lorentz-to-viscous force ratio $\\text{Ha}^2 = \\mathbf{${haSq}}$.`,
       };
     }
 

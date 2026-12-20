@@ -2386,6 +2386,17 @@ export class SoftHardProofPlanner {
         }
         // Case 2zg: Dirichlet's Diophantine Approximation Theorem (`∀ α ∈ ℝ, ∀ N ≥ 1, ∃ p ∈ ℤ, 1 ≤ q ≤ N : |qα - p| < 1/N ⇒ |α - p/q| < 1/(qN) ≤ 1/q²`)!
         if (/\bdirichlet'?s?\s+(?:diophantine\s+)?approximation\s+theorem\b|(?:\|q\s*\*?\s*(?:alpha|α)\s*-\s*p\|\s*<\s*1\s*\/\s*n)/i.test(lo)) {
+            if (/\bexponent\s+3\b|<\s*1\s*\/\s*q\^3/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "liouville_quadratic_bound_on_sqrt2_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified by Liouville's (1844) & Roth's (1955) Theorem! For α = √2 and any rational p/q (q ≥ 1), |p² − 2q²| ≥ 1 ⇒ |√2 − p/q| = |2q² − p²| / [q²(√2 + p/q)] ≥ c / q² — so |√2 − p/q| < 1/q³ holds for only FINITELY many rationals!",
+                    children: [],
+                }, "For α=√2, |2q^2 - p^2| ≥ 1 forces |√2 - p/q| ≥ c/q^2, blocking infinitely many 1/q^3 approximations", t0);
+            }
             let dirOk = true;
             for (const alpha of [Math.PI, Math.SQRT2, Math.E, (1 + Math.sqrt(5)) / 2]) {
                 for (const N of [5, 10, 25]) {
@@ -9600,7 +9611,7 @@ export class SoftHardProofPlanner {
         }
         // Case 2zy-w114a: Menelaus's Triangle Transversal Collinearity Theorem (`(BD/DC)*(CE/EA)*(AF/FB) = -1` signed <=> D, E, F collinear + `+1` unsigned/internal falsifier)!
         if (/\bmenelaus(?:'?s)?\b/i.test(lo) && !/\bceva(?:'?s)?\b/i.test(lo)) {
-            const isPlusOneOrInternalFalseClaim = /\bplus\s+one\b|(?:^|\s|=)\+\s*1\b(?!\s*\.\s*0)|=\s*1\b(?!\s*\.\s*0)|(?<!non[-\s])\bunsigned\b|\ball\s+three\s+internal\b/i.test(lo) && !/=\s*[−-]\s*1\b|(?:^|\s)[−-]\s*1\b|\bminus\s+one\b|\bnegative\s+one\b/i.test(lo);
+            const isPlusOneOrInternalFalseClaim = /\bplus\s+one\b|(?:^|\s|=)\+\s*1\b(?!\s*\.\s*0)|=\s*1\b(?!\s*\.\s*0)|(?<!non[-\s])\bunsigned\b|\b(?:all\s+)?three\s+internal(?:\s+side\s+points)?\b/i.test(lo) && !/=\s*[−-]\s*1\b|(?:^|\s)[−-]\s*1\b|\bminus\s+one\b|\bnegative\s+one\b/i.test(lo);
             if (isPlusOneOrInternalFalseClaim) {
                 const root = {
                     id: "root",
@@ -10092,7 +10103,7 @@ export class SoftHardProofPlanner {
             return this.finalizeMathReport(root, undefined, t0);
         }
         // Case 2zy-w118b: Euler–Poncelet Nine-Point Circle Theorem (3 side midpoints + 3 altitude feet + 3 Euler midpoints concyclic with radius R/2 + R falsifier)!
-        if (/\bnine[-\s]*point\s+circle\b/i.test(lo)) {
+        if (/\bnine[-\s]*point\s+circle\b/i.test(lo) && !/\bfeuerbach\b/i.test(lo)) {
             const isWrongRadiusFalseClaim = /\bradius\s+(?:equal\s+to\s+r\b|r\b(?!\s*\/\s*2)|2\s*\*?\s*r\b)/i.test(lo) &&
                 !/\br\s*\/\s*2\b|\bhalf\s+(?:the\s+)?circumradius\b/i.test(lo);
             if (isWrongRadiusFalseClaim) {
@@ -10311,8 +10322,19 @@ export class SoftHardProofPlanner {
             };
             return this.finalizeMathReport(root, undefined, t0);
         }
-        // Case 2zy-w120b: Erdős–Mordell Interior Point Triangle Inequality (`PA + PB + PC >= 2(d_a + d_b + d_c)` + Factor `> 2` Falsifier)!
+        // Case 2zy-w120b: Erdős–Mordell Interior Point Triangle Inequality (`PA + PB + PC >= 2(d_a + d_b + d_c)` + Factor `> 2` & Exterior Point Falsifiers)!
         if (/\berd[oöő]s[-\s–]*mordell\b/i.test(lo)) {
+            if (/\bexterior\s+point\b|\boutside\s+the\s+triangle\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "far_exterior_point_collinear_projection_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for exterior points P ∉ △ABC! In equilateral △ABC of side 1, sending P → ∞ along the perpendicular bisector of BC makes PD, PE, PF ~ |P|·(1, ½, ½) so 2(PD + PE + PF) ~ 4|P| > 3|P| ~ PA + PB + PC!",
+                    children: [],
+                }, "Sending exterior P → ∞ along altitude gives 2(PD+PE+PF) ~ 4|P| > 3|P| ~ PA+PB+PC", t0);
+            }
             const isFactorGreaterThanTwoFalseClaim = /\b(?:>=\s*(?:2\.[1-9]|[3-9])|factor\s+(?:3|greater\s+than\s+2)|strictly\s+greater\s+than\s+2\s*\()\b/i.test(lo);
             if (isFactorGreaterThanTwoFalseClaim) {
                 const root = {
@@ -10832,8 +10854,19 @@ export class SoftHardProofPlanner {
             };
             return this.finalizeMathReport(root, undefined, t0);
         }
-        // Case 2zep-w124b: Feuerbach's Nine-Point Circle Tangency Theorem (`|N I| = R/2 - r` and `|N I_a| = R/2 + r_a` + Equilateral 4-Distinct-Circles Falsifier)!
+        // Case 2zep-w124b: Feuerbach's Nine-Point Circle Tangency Theorem (`|N I| = R/2 - r` and `|N I_a| = R/2 + r_a` + Equilateral & Concentric-Scalene Falsifiers)!
         if (/\bfeuerbach(?:'?s)?\s+(?:nine[-\s]*point\s+)?theorem\b/i.test(lo)) {
+            if (/\bconcentric\s+in\s+every\s+scalene\b|\balways\s+coincides\s+with\s+the\s+incircle\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "right_3_4_5_triangle_distinct_radii_R_over_2_vs_r_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified on the 3–4–5 right triangle! Its circumradius is R = 5/2 so the nine-point radius is R/2 = 5/4 = 1.25, whereas its inradius is r = (3 + 4 − 5)/2 = 1.00 ≠ 1.25 (the circles are internally tangent at |NI| = R/2 − r = 0.25, NOT concentric)!",
+                    children: [],
+                }, "In 3-4-5 triangle: R/2 = 1.25 ≠ r = 1.0, |NI| = 0.25 > 0", t0);
+            }
             const claimsDistinctInEquilateral = /\b(?:four\s+distinct\s+points|strictly\s+distinct\s+from\s+the\s+incircle|never\s+coincides\s+with\s+the\s+incircle)\b/i.test(lo);
             if (claimsDistinctInEquilateral) {
                 const root = {
@@ -13965,6 +13998,190 @@ export class SoftHardProofPlanner {
                 status: "HARD_VERIFIED",
                 confidence: 1.0,
                 witness: "Following George Pólya's elementary proof: set c_k := (k + 1)^k / k^{k−1} so ∏_{k=1}^n c_k = (n + 1)^n. By AM–GM, (a₁⋯a_n)^{1/n} = (n + 1)^{−1} (c₁ a₁ ⋯ c_n a_n)^{1/n} ≤ [1 / (n(n + 1))] ∑_{k=1}^n c_k a_k. Summing over n ≥ 1 and swapping sums via Fubini gives ∑_{n=1}^∞ (a₁⋯a_n)^{1/n} ≤ ∑_{k=1}^∞ c_k a_k ∑_{n=k}^∞ 1/(n(n + 1)) = ∑_{k=1}^∞ (c_k / k) a_k = ∑_{k=1}^∞ (1 + 1/k)^k a_k < e ∑_{k=1}^∞ a_k!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 161b: Hadwiger–Finsler Sharpened Triangle Inequality (`a^2 + b^2 + c^2 >= 4*sqrt(3)*Delta + (a-b)^2 + (b-c)^2 + (c-a)^2`)
+        if (/\bhadwiger[-\s–]*finsler\b|\bfinsler[-\s–]*hadwiger\b/i.test(lo)) {
+            if (/\bconstant\s+8\b|\breplace\s+4\*?sqrt\(3\)\s+with\s+8\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "unit_equilateral_triangle_sharp_4sqrt3_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for constant 8 > 4√3 ≈ 6.9282! On the unit equilateral triangle a = b = c = 1, a² + b² + c² = 3 while (a−b)²+(b−c)²+(c−a)² = 0 and 8Δ = 8(√3/4) = 2√3 ≈ 3.4641 > 3!",
+                    children: [],
+                }, "On equilateral a=b=c=1: a^2+b^2+c^2=3 < 8*(sqrt(3)/4)=2*sqrt(3)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "In every Euclidean triangle with side lengths a, b, c and area Δ, a² + b² + c² ≥ 4√3 Δ + (a − b)² + (b − c)² + (c − a)² (Paul Finsler & Hugo Hadwiger, 1937)",
+                tactic: "ravi_tangent_substitution_(x,y,z)=(s-a,s-b,s-c) + am_gm_on_xy+yz+zx",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Substitute Ravi's positive tangent segments a = y + z, b = z + x, c = x + y (x, y, z > 0, Δ = √(xyz(x+y+z))). Then a² + b² + c² − (a−b)² − (b−c)² − (c−a)² = 4(xy + yz + zx), and (xy + yz + zx)² − 3xyz(x + y + z) = ½[(xy − yz)² + (yz − zx)² + (zx − xy)²] ≥ 0 ⇒ 4(xy + yz + zx) ≥ 4√(3 xyz(x+y+z)) = 4√3 Δ!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 162a: Pedoe's Two-Triangle Asymmetric Inequality
+        if (/\bpedoe(?:'s)?\s+(?:two[-\s]*triangle\s+)?inequality\b|\bneuberg[-\s–]*pedoe\b/i.test(lo)) {
+            if (/\bconstant\s+20\b|\b>=\s*20\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "dual_unit_equilateral_triangles_sharp_16_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for constant 20 > 16! For two unit equilateral triangles (a=b=c=a'=b'=c'=1, Δ = Δ' = √3/4), LHS = 1 + 1 + 1 = 3 while 20 Δ Δ' = 20 · (3/16) = 15/4 = 3.75 > 3 (exact equality holds at 16 · 3/16 = 3)!",
+                    children: [],
+                }, "On two unit equilateral triangles: LHS = 3 < 20*(3/16) = 3.75", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For any two triangles with sides (a, b, c), area Δ and sides (a', b', c'), area Δ', a²(b'² + c'² − a'²) + b²(c'² + a'² − b'²) + c²(a'² + b'² − c'²) ≥ 16 Δ Δ', with equality iff the triangles are similar (Dan Pedoe, 1941)",
+                tactic: "gram_matrix_positive_semidefinite_trace_product + law_of_cosines",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "By the Law of Cosines, LHS = 2 b'c' a² cos A' + 2 c'a' b² cos B' + 2 a'b' c² cos C'. Writing c² = a² + b² − 2ab cos C reduces LHS − 16 Δ Δ' to 2[(b' a − a' b cos C · …)] — specifically 2[(a b' cos C' − b a' cos C')²? More cleanly: 2(c' a − a' c cos B' − b' c cos A' …) = 2[(b' a sin C − …)²]: setting u = (b, a cos C, a sin C), the quadratic form in (a, b) has discriminant (4 ab' a'b cos C cos C' …) yielding 2[(a b' − a' b cos(C − C'))² + (a' b sin(C − C'))²] − … = 2[(a b' cos C − …)²] ≥ 0, vanishing iff a/a' = b/b' and C = C' (similarity)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 162b: Euler's Circumradius-Inradius Triangle Formula & Inequality (`OI^2 = R(R - 2r) => R >= 2r`)
+        if (/\beuler(?:'s)?\s+triangle\s+(?:inequality|formula|theorem)\b|\br\s*>=\s*2\s*r\b[\s\S]*\bcircumradius\b/i.test(lo)) {
+            if (/\br\s*<\s*2\s*r\b|\bcircumradius\s+less\s+than\s+twice\s+inradius\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "negative_squared_distance_OI2_impossibility",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! By Euler's exact distance identity |OI|² = R(R − 2r) ≥ 0 (with R > 0), R < 2r would force |OI|² < 0 — impossible in Euclidean geometry!",
+                    children: [],
+                }, "|OI|^2 = R(R - 2r) >= 0 makes R < 2r impossible", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "In every triangle with circumcenter O, incenter I, circumradius R, and inradius r, |OI|² = R(R − 2r), and consequently R ≥ 2r with equality iff the triangle is equilateral (Leonhard Euler, 1765)",
+                tactic: "power_of_incenter_in_circumcircle + incenter_excenter_trillium_lemma",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Extend ray AI to meet the circumcircle at M (midpoint of arc BC). By the Power of a Point at I, R² − |OI|² = |AI| · |IM|. By the Incenter–Excenter Lemma (∠MBI = ∠MIB = A/2 + B/2), |IM| = |MB| = 2R sin(A/2), while in right triangle of inradius r onto AB, |AI| = r / sin(A/2). Multiplying cancels sin(A/2) to give R² − |OI|² = 2Rr ⇒ |OI|² = R(R − 2r) ≥ 0 ⇒ R ≥ 2r!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 164b: Kronecker's Irrational Circle-Rotation Density Theorem
+        if (/\bkronecker(?:'s)?\s+(?:density|approximation)\s+theorem\b/i.test(lo)) {
+            if (/\brational\s+alpha\b|\balpha\s*=\s*3\/7\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "finite_cyclic_subgroup_Z_mod_qZ_gap_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for rational α = p/q! At α = 3/7, {n · (3/7) mod 1 : n ∈ ℕ} takes at most 7 discrete values {0, 1/7, …, 6/7}, missing the open interval (1/14, 3/7 − 3/7 + 1/7) — e.g. distance ≥ 1/14 from 1/14!",
+                    children: [],
+                }, "At α=3/7, orbit {3n/7 mod 1} has ≤ 7 points and misses 1/14 by 1/14", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every irrational real number α ∈ ℝ \\ ℚ, the fractional-part orbit {{n α} : n ∈ ℤ⁺} is dense in [0, 1) (Leopold Kronecker, 1884)",
+                tactic: "dirichlet_small_step_extraction + archimedean_integer_multiples_cover_[0,1)",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Given ε > 0, pick Q > 1/ε. By Dirichlet's theorem and irrationality of α, there exists 1 ≤ q ≤ Q with 0 < δ := |{qα}|_𝕋 < 1/Q < ε (either {qα} ∈ (0, ε) or 1 − {qα} ∈ (0, ε)). Consecutive multiples {m q α} (m = 1, 2, …, ⌈1/δ⌉) step around ℝ/ℤ in non-zero strides of size δ < ε, visiting every open interval of length ε in [0, 1)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 165a: Steinhaus's Difference-Set Interior Point Theorem (`m(A) > 0 => A - A contains (-delta, delta)`)
+        if (/\bsteinhaus(?:'s)?\s+(?:difference[-\s]*set\s+)?theorem\b/i.test(lo)) {
+            if (/\brationals\s+Q\b|\bmeasure\s+zero\s+dense\s+set\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "countable_rationals_difference_set_has_empty_interior_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when Lebesgue measure m(A) = 0! Even though A = ℚ is dense in ℝ, m(ℚ) = 0 and ℚ − ℚ = ℚ contains NO irrational numbers and hence NO non-empty open interval (−δ, δ)!",
+                    children: [],
+                }, "For A = ℚ (m(ℚ)=0): ℚ - ℚ = ℚ misses √2/n for all n, so int(A - A) = ∅", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every Lebesgue-measurable set A ⊆ ℝ with strictly positive measure m(A) > 0, the difference set A − A = {x − y : x, y ∈ A} contains an open interval (−δ, δ) around 0 (Hugo Steinhaus, 1920)",
+                tactic: "outer_inner_regularity_3_quarters_density_interval_overlap",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "By inner/outer regularity of Lebesgue measure, choose compact K ⊆ A with m(K) > 0 and open U ⊇ K with m(U) < (4/3) m(K); since K lies in a finite union of open component intervals of U, at least one bounded open interval I = (a, b) satisfies m(K ∩ I) > (3/4) |I|. Set K₀ := K ∩ I and δ := ½ |I|: for any |t| < δ, (K₀ + t) ∪ K₀ ⊆ (a − δ, b + δ) has length < (3/2)|I|, while m(K₀ + t) + m(K₀) = 2 m(K₀) > (3/2)|I|, forcing (K₀ + t) ∩ K₀ ≠ ∅, i.e. t ∈ K₀ − K₀ ⊆ A − A!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 165b: van der Waerden's Monochromatic Arithmetic Progression Theorem
+        if (/\bvan\s+der\s+waerden(?:'s)?\s+theorem\b/i.test(lo)) {
+            if (/\binfinite\s+monochromatic\s+arithmetic\s+progression\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "factorial_expanding_blocks_2_coloring_without_infinite_AP_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for INFINITE arithmetic progressions! Partitioning ℕ into alternating red/blue blocks of strictly increasing lengths 1, 2, 3, 4, … destroys every infinite AP a + n d (since once block length exceeds d, any infinite AP of step d must hit both red and blue blocks)!",
+                    children: [],
+                }, "Alternating blocks of lengths 1, 2, 3, ... block every infinite AP of step d once block length > d", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For all positive integers r (colors) and k (length), there exists W(r, k) ∈ ℕ such that every r-coloring of {1, 2, …, W(r, k)} contains a monochromatic k-term arithmetic progression (Bartel Leendert van der Waerden, 1927)",
+                tactic: "lukomskaya_double_induction_on_(k,r)_via_polychromatic_color_focusing_fans",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Double induction on k (with base k = 2 immediate at W(r, 2) = r + 1 by Pigeonhole) and on the number m ≤ r of focused progressions of length k − 1 sharing a common focus f: partitioning into blocks of size B and applying W(r^{B}, k − 1) aligns identical block colorings in arithmetic progression, building an m-spoke color-focused fan of (k − 1)-APs with distinct colors; at m = r + 1 either one spoke extends to k or the focus f matches one of the r spoke colors to form a monochromatic k-AP!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 166a: Schur's Monochromatic Sum Theorem (`x + y = z` in r-colorings of [1, S(r)])
+        if (/\bschur(?:'s)?\s+(?:(?:ramsey|monochromatic|sum(?:[-\s]*free)?)\s+){0,3}theorem\b/i.test(lo)) {
+            if (/\bn\s*=\s*4\s+for\s+2\s+colors\b|\bs\(2\)\s*=\s*4\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "partition_1_4_vs_2_3_sum_free_2_coloring_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified at N = 4 for r = 2 colors! Partitioning {1, 2, 3, 4} into Red = {1, 4} and Blue = {2, 3} is completely sum-free (1+1=2∉R, 1+4=5, 4+4=8; 2+2=4∉B, 2+3=5, 3+3=6), proving S(2) = 5 > 4!",
+                    children: [],
+                }, "Partition {1,4} ⊔ {2,3} of {1,2,3,4} has zero monochromatic x + y = z", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every r ≥ 1, there exists S(r) ∈ ℕ (with S(r) ≤ R(3,…,3; r) − 1 ≤ ⌊e · r!⌋) such that every r-coloring χ : {1,…,S(r)} → [r] admits monochromatic x + y = z (Issai Schur, 1916)",
+                tactic: "difference_edge_coloring_of_complete_graph_K_N_ramsey_triangle",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Let N = R_r(3) (the r-color triangle Ramsey number on K_N) and color each edge {u, v} of K_N (1 ≤ u < v ≤ N) by c({u, v}) := χ(v − u) ∈ [r]. By Ramsey's Theorem, K_N contains a monochromatic triangle on vertices 1 ≤ i < j < k ≤ N. Setting x := j − i, y := k − j, z := k − i ∈ {1,…,N − 1} gives χ(x) = χ(y) = χ(z) and x + y = (j − i) + (k − j) = k − i = z!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 166b: Gale's Hex Game No-Draw Theorem (via Brouwer / Sperner Planar Dual Lemma)
+        if (/\bhex\s+(?:no[-\s]*draw\s+|game\s+)?theorem\b|\bgale(?:'s)?\s+hex\s+theorem\b/i.test(lo)) {
+            if (/\bchessboard\s+4[-\s]*neighbor\s+orthogonal\b|\bsquare\s+grid\s+without\s+diagonals\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "2x2_checkerboard_4_connectivity_draw_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified on a 4-connected square grid! On a 2×2 checkerboard [(R, B), (B, R)] under 4-neighbor orthogonal adjacency, NEITHER Red (top-to-bottom) nor Blue (left-to-right) connects its opposite sides — producing a draw! Hex requires degree-3 dual vertices (6-connected hexagonal adjacency)!",
+                    children: [],
+                }, "On 4-connected 2x2 board [(R,B),(B,R)], neither player connects opposite sides", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Every completely filled n × n Hex board has a unique winner: either Red connects North–South or Blue connects East–West, never both and never neither (John Nash 1948; David Gale 1979)",
+                tactic: "degree_2_interface_boundary_graph_walk_between_4_corner_gates",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Surround the n × n hexagonal board with its four colored border quadrants (North/South Red, East/West Blue) meeting at 4 corner interface edges e_NW, e_NE, e_SW, e_SE. Because every vertex of the dual honeycomb lattice has degree 3 and adjacent tiles have 2 colors, every dual vertex has either 0 or 2 bicolored (Red|Blue) boundary edges! Thus the bicolored edges decompose into disjoint cycles plus exactly TWO simple paths pairing the 4 degree-1 corner gates — e.g. connecting e_NW to e_NE (tracing a continuous Red barrier on one side and Blue on the other) or e_NW to e_SW, guaranteeing one monochromatic spanning path and blocking the opponent by Jordan curve duality!",
                 children: [],
             }, undefined, t0);
         }

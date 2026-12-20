@@ -235,14 +235,16 @@ export function extractSketchRequest(text: string): {
     /\b(?:write|implement|code|refactor|debug)\b[\s\S]*\b(?:in\s+(?:python|typescript|javascript|rust|c\+\+|go)|class|function|def)\b/i.test(lo) ||
     /\b(?:count[-\s]*min|countsketch|count\s+sketch|hyperloglog|minhash|ams|t[-\s]*digest|theta|kll|frequent[-\s]*directions)\s+sketch\b/i.test(lo) ||
     /\bsketch\s+(?:class|algorithm|data\s+structure|estimator)\b/i.test(lo) ||
-    /\bdraw(?:n|s|ing)?\s+(?:random|uniform|iid|samples?|balls?|cards?|wafers?|without\s+replacement|with\s+replacement)\b/i.test(lo)
+    /\bdraw(?:n|s|ing)?\s+(?:random|uniform|iid|samples?|balls?|cards?|wafers?|without\s+replacement|with\s+replacement)\b/i.test(lo) ||
+    /^\s*(?:prove|disprove|refute|falsify|verify)\b/i.test(lo) ||
+    /\bno[-\s]*draw\b|\b(?:game|hex|chess|tic[-\s]*tac[-\s]*toe)[\s\S]*\bdraw\b/i.test(lo)
   ) {
     return { matched: false, explicitSubject: null };
   }
   const explicitFilenameM = /\b([a-zA-Z0-9_.-]+\.svg)\b/i.exec(t);
   const isSketch =
     Boolean(explicitFilenameM) ||
-    /\b(?:can\s+you|could\s+you|please|ok\s+but\s+can\s+you|now)?\s*(?:draw|sketch|illustrate|diagram|blueprint)\b/i.test(lo) ||
+    /(?<!-)\b(?:can\s+you|could\s+you|please|ok\s+but\s+can\s+you|now)?\s*(?:draw|sketch|illustrate|diagram|blueprint)\b(?!-)/i.test(lo) ||
     /\b(?:like\s+sketch\s+it|make\s+a\s+(?:2d\s+)?(?:sketch|drawing|blueprint|diagram|schematic\s+diagram|svg))\b/i.test(lo);
   if (!isSketch) return { matched: false, explicitSubject: null };
 

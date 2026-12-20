@@ -14363,6 +14363,256 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "wave161_sherwood_pert_erdosmordell_hadwigerfinsler_mtf_audit26",
+    category: "Epistemic + Proofs + Audit26 (Py/Calculus/Premise/Tollens) + Systems (Wave 161)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A mass-transfer boundary layer has mass-transfer coefficient 2 mm/s, length 10 mm, and diffusivity 0.5 mm^2/s. Sherwood number is 25.",
+        mustMatch: /40/,
+      },
+      { prompt: "Sherwood number is 40", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the pure-diffusion conductance?", mustMatch: /0\.05 mm\/s/ },
+      {
+        prompt:
+          "Ingest and audit: A PERT three-point distribution has optimistic bound 2, most-likely mode 5, and pessimistic bound 14. PERT mean is 9.",
+        mustMatch: /pert mean = 6\b/i,
+      },
+      { prompt: "PERT mean is 6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the PERT standard deviation?", mustMatch: /\b2\b/ },
+      {
+        prompt:
+          "Ingest and audit: Either primary inverter or backup battery powers flight bus. If primary inverter powers flight bus, bus voltage exceeds 24 V. Bus voltage does not exceed 24 V. Backup battery does not power flight bus.",
+        mustMatch: /NOT_UNDERSTOOD/,
+      },
+      { prompt: "prove the Erdos-Mordell inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Erdos-Mordell inequality for an exterior point outside the triangle", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Hadwiger-Finsler inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Hadwiger-Finsler inequality with constant 8", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `MoveToFrontTransform` in Python",
+        mustMatch: /class MoveToFrontTransform/,
+        pyAssert: "assert MoveToFrontTransform('abc').encode('caaab') == [2, 1, 0, 0, 2]",
+      },
+      {
+        prompt: "add `mtf_decode_and_zero_fraction(mtf, codes)` to MoveToFrontTransform",
+        mustMatch: /def mtf_decode_and_zero_fraction/,
+        pyAssert: "m = MoveToFrontTransform('abc'); assert mtf_decode_and_zero_fraction(m, m.encode('aaab'))[0] == 'aaab'",
+      },
+      { prompt: "create a python script check_ver.py that prints 42 * 17 and run it", mustMatch: /714/ },
+      { prompt: "differentiate x^4 * sin(x) with respect to x", mustMatch: /4\*x\^3\*sin\(x\) \+ x\^4\*cos\(x\)/ },
+      { prompt: "Why did Python remove list comprehensions in Python 3.12?", mustMatch: /False premise[\s\S]*PEP 709/ },
+      { prompt: "explain Linux `SO_COOKIE` and `bpf_get_socket_cookie`", mustMatch: /SO_COOKIE/ },
+      { prompt: "how does `Microsoft Garnet` leverage `Tsavorite`?", mustMatch: /Garnet/ },
+      { prompt: "explain Google `Gemma 3` 5:1 local-global KV cache and Pan & Scan", mustMatch: /Gemma 3/ },
+      {
+        prompt: "Compute the Sherwood number for coefficient 2 mm/s, length 10 mm, and diffusivity 0.5 mm^2/s",
+        mustMatch: /40/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave162_schmidt_loguniform_pedoe_euler_golombrice_smolvlm",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 162)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A solute-laden fluid has kinematic viscosity 1.5 mm^2/s and mass diffusivity 0.003 mm^2/s. Schmidt number is 200.",
+        mustMatch: /500/,
+      },
+      { prompt: "Schmidt number is 500", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Schmidt regime?", mustMatch: /thinner concentration boundary layer/ },
+      {
+        prompt: "Ingest and audit: A log-uniform distribution spans minimum 2 to maximum 8. Log-uniform mean is 5.",
+        mustMatch: /4\.3281/,
+      },
+      { prompt: "Log-uniform mean is 4.3281", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the log-uniform median?", mustMatch: /\b4\b/ },
+      { prompt: "prove Pedoe's two-triangle inequality", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Pedoe's inequality with constant 20", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Euler's triangle formula", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Euler's triangle formula allows R < 2r", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `GolombRiceCoder` in Python",
+        mustMatch: /class GolombRiceCoder/,
+        pyAssert: "assert GolombRiceCoder(2).encode_nonneg(9) == '11001'",
+      },
+      {
+        prompt: "add `golomb_rice_decode_stream(coder, bits)` to GolombRiceCoder",
+        mustMatch: /def golomb_rice_decode_stream/,
+        pyAssert: "g = GolombRiceCoder(3); assert golomb_rice_decode_stream(g, g.encode_nonneg(19)) == [19]",
+      },
+      { prompt: "explain Linux `SO_TIMESTAMPING` and `SCM_TIMESTAMPING` PTP hardware clocks", mustMatch: /SCM_TIMESTAMPING/ },
+      { prompt: "how does `Dolt` use Prolly Trees for Git-style SQL diff and merge?", mustMatch: /Prolly Tree/ },
+      { prompt: "explain HuggingFace `SmolVLM` pixel shuffle visual compression", mustMatch: /SmolVLM/ },
+      { prompt: "Compute the Schmidt number for viscosity 1.5 mm^2/s and diffusivity 0.003 mm^2/s", mustMatch: /500/ },
+    ],
+  },
+  {
+    sessionId: "wave163_lewis_damkohler_menelaus_feuerbach_eliasdelta_moondream",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 163)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A reacting gas mixture has thermal diffusivity 21 mm^2/s and mass diffusivity 15 mm^2/s. Lewis number is 2.5.",
+        mustMatch: /1\.4/,
+      },
+      { prompt: "Lewis number is 1.4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "How does thermal vs mass diffusion compare?", mustMatch: /thermal diffusion outpaces/ },
+      {
+        prompt:
+          "Ingest and audit: A continuous flow reactor has first-order rate constant 0.4 1/s and residence time 5 s. Damkohler number is 4.5.",
+        mustMatch: /damkohler number = 2\b/i,
+      },
+      { prompt: "Damkohler number is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the CSTR conversion?", mustMatch: /66\.67%/ },
+      { prompt: "prove Menelaus's collinearity theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Menelaus's theorem for three internal side points", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Feuerbach's nine-point theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Feuerbach's theorem implies nine-point circle is concentric in every scalene triangle", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `EliasGammaDeltaCoder` in Python",
+        mustMatch: /class EliasGammaDeltaCoder/,
+        pyAssert: "assert EliasGammaDeltaCoder.encode_gamma(10) == '0001010'",
+      },
+      {
+        prompt: "add `elias_delta_decode_stream(bits)` to EliasGammaDeltaCoder",
+        mustMatch: /def elias_delta_decode_stream/,
+        pyAssert: "assert elias_delta_decode_stream(EliasGammaDeltaCoder.encode_delta(25)) == [25]",
+      },
+      { prompt: "explain Linux `IP_FREEBIND` nonlocal VIP binding", mustMatch: /IP_FREEBIND/ },
+      { prompt: "how does `BadgerDB` implement `WiscKey` key-value separation?", mustMatch: /WiscKey/ },
+      { prompt: "explain `Moondream` tiled-crop edge VLM 2D pointing", mustMatch: /Moondream/ },
+      { prompt: "Compute the Damkohler number for rate constant 0.4 1/s and residence time 5 s", mustMatch: /\b2\b/ },
+    ],
+  },
+  {
+    sessionId: "wave164_capillary_ohnesorge_dirichlet_kronecker_lzw_internvl25",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 164)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A pore-scale two-phase flow has viscosity 36 mPa*s, front speed 100 mm/s, and interfacial tension 0.072 N/m. Capillary number is 0.2.",
+        mustMatch: /0\.05/,
+      },
+      { prompt: "Capillary number is 0.05", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the dominant capillary force?", mustMatch: /surface tension dominates/ },
+      {
+        prompt:
+          "Ingest and audit: A jetted ink droplet has viscosity 15 mPa*s, density 1000 kg/m3, surface tension 0.09 N/m, and diameter 1 mm. Ohnesorge number is 0.25.",
+        mustMatch: /0\.05/,
+      },
+      { prompt: "Ohnesorge number is 0.05", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the inkjet Z number?", mustMatch: /Z = 20/ },
+      { prompt: "prove Dirichlet's Diophantine approximation theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Dirichlet's approximation theorem with exponent 3 for sqrt(2)", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Kronecker's density theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Kronecker's density theorem for rational alpha = 3/7", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement Welch's `LZWStringCompressor` in Python",
+        mustMatch: /class LZWStringCompressor/,
+        pyAssert: "assert len(LZWStringCompressor.compress('ABABABAB')) < 8",
+      },
+      {
+        prompt: "add `lzw_decompress_codes(codes)` to LZWStringCompressor",
+        mustMatch: /def lzw_decompress_codes/,
+        pyAssert: "assert lzw_decompress_codes(LZWStringCompressor.compress('ABABABA')) == 'ABABABA'",
+      },
+      { prompt: "explain Linux `TCP_NOTSENT_LOWAT` socket bufferbloat reduction", mustMatch: /TCP_NOTSENT_LOWAT/ },
+      { prompt: "how does `KeyDB` implement multithreaded spinlock MVCC and FLASH?", mustMatch: /KeyDB/ },
+      { prompt: "explain `InternVL 2.5` pixel unshuffle high-res tiling", mustMatch: /InternVL 2\.5/ },
+      {
+        prompt:
+          "Compute the Ohnesorge number for viscosity 15 mPa*s, density 1000 kg/m3, surface tension 0.09 N/m, and diameter 1 mm",
+        mustMatch: /0\.05/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave165_deborah_rossby_steinhaus_vdwaerden_maglev_aria",
+    category: "Epistemic + Formal Proofs + Verified Code + Systems (Wave 165)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A viscoelastic polymer melt has relaxation time 120 ms and observation time 40 ms. Deborah number is 1.5.",
+        mustMatch: /deborah number = 3\b/i,
+      },
+      { prompt: "Deborah number is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the rheological response?", mustMatch: /elastic solid-like/ },
+      {
+        prompt:
+          "Ingest and audit: A geophysical planetary current has speed 10 m/s, length scale 1000 km, and Coriolis parameter 0.0001 1/s. Rossby number is 0.4.",
+        mustMatch: /0\.1/,
+      },
+      { prompt: "Rossby number is 0.1", mustMatch: /UNDERSTOOD/ },
+      { prompt: "Does geostrophic balance hold?", mustMatch: /Yes — Coriolis rotation dominates/ },
+      { prompt: "prove Steinhaus's difference-set theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Steinhaus's theorem on the rationals Q", mustMatch: /FALSIFIED/ },
+      { prompt: "prove van der Waerden's theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove van der Waerden's theorem guarantees an infinite monochromatic arithmetic progression", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement Google's `MaglevConsistentBalancer` in Python",
+        mustMatch: /class MaglevConsistentBalancer/,
+        pyAssert: "mb = MaglevConsistentBalancer(['a', 'b'], 7); assert mb.route('k1') in {'a', 'b'}",
+      },
+      {
+        prompt: "add `maglev_disruption_fraction(before, after)` to MaglevConsistentBalancer",
+        mustMatch: /def maglev_disruption_fraction/,
+        pyAssert:
+          "b1 = MaglevConsistentBalancer(['a', 'b'], 17); b2 = MaglevConsistentBalancer(['a', 'b', 'c'], 17); assert 0.0 < maglev_disruption_fraction(b1, b2) < 0.7",
+      },
+      { prompt: "explain Linux `TCP_USER_TIMEOUT` RFC 5482 failover", mustMatch: /TCP_USER_TIMEOUT/ },
+      { prompt: "how does `Dragonboat` scale multi-group pipelined Raft?", mustMatch: /Dragonboat/ },
+      { prompt: "explain `Rhymes Aria` fine-grained multimodal native MoE", mustMatch: /Aria/ },
+      {
+        prompt: "Compute the Rossby number for speed 10 m/s, length scale 1000 km, and Coriolis parameter 0.0001 1/s",
+        mustMatch: /0\.1/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave166_ekman_hartmann_schursum_hexgame_countsketch_qwen3",
+    category: "Epistemic (280th Family!) + Proofs + Code + Systems (Wave 166)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A rotating ocean layer has eddy viscosity 0.02 m^2/s, Coriolis parameter 0.0001 1/s, and depth 100 m. Ekman number is 0.1.",
+        mustMatch: /0\.02/,
+      },
+      { prompt: "Ekman number is 0.02", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ekman layer depth?", mustMatch: /20 m/ },
+      {
+        prompt:
+          "Ingest and audit: A liquid-metal MHD duct has magnetic field 2 T, half-width 0.05 m, electrical conductivity 10000 S/m, and dynamic viscosity 0.0025 Pa*s. Hartmann number is 80.",
+        mustMatch: /200/,
+      },
+      { prompt: "Hartmann number is 200", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Lorentz-to-viscous ratio?", mustMatch: /40000/ },
+      { prompt: "prove Schur's monochromatic sum theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Schur's theorem holds at N = 4 for 2 colors", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Gale's Hex no-draw theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Hex no-draw theorem on a chessboard 4-neighbor orthogonal grid", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement Charikar's `CharikarCountSketch` in Python",
+        mustMatch: /class CharikarCountSketch/,
+        pyAssert: "cs = CharikarCountSketch(5, 32); cs.add('x', 20); assert abs(cs.estimate('x') - 20) <= 2",
+      },
+      {
+        prompt: "add `count_sketch_l2_second_moment(cs)` to CharikarCountSketch",
+        mustMatch: /def count_sketch_l2_second_moment/,
+        pyAssert: "cs = CharikarCountSketch(5, 32); cs.add('x', 10); assert count_sketch_l2_second_moment(cs) >= 80",
+      },
+      { prompt: "explain Linux `SO_MARK` fwmark policy routing with `ip rule`", mustMatch: /SO_MARK/ },
+      { prompt: "how does `Polars` execute morsel-driven streaming `LazyFrame` queries?", mustMatch: /Polars/ },
+      { prompt: "explain `Qwen3` unified thinking budget hybrid MoE", mustMatch: /Qwen3/ },
+      {
+        prompt:
+          "Compute the Hartmann number for field 2 T, half-width 0.05 m, conductivity 10000 S/m, and viscosity 0.0025 Pa*s",
+        mustMatch: /200/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

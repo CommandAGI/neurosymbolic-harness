@@ -313,13 +313,20 @@ function synthesizeGeneralWorkspacePythonModule(prompt, explicitFilename) {
             };
         }
     }
-    // Cross-module importing / expression-evaluating workspace Python script (`mission_budget.py` importing `aero_calc`)
-    const printExprM = /\b(?:that\s+|and\s+)?prints?\s+`([^`\r\n]+)`/i.exec(prompt);
-    if (printExprM &&
-        !/\bprints?\s+the\s+json\b/i.test(prompt) &&
-        !/^\s*[\[{]/.test(printExprM[1]) &&
-        (Boolean(impM) || (/[+\-*/()]/.test(printExprM[1]) && isSafePythonInlineExpr(printExprM[1].trim())))) {
-        const expr = printExprM[1].trim();
+    // Cross-module importing / expression-evaluating workspace Python script (`mission_budget.py` importing `aero_calc`, or `check_ver.py` printing `42 * 17` and running it)
+    const strippedRunTail = prompt
+        .replace(/\s*,?\s+and\s+(?:then\s+)?(?:runs?|executes?)\s+(?:it|that|the\s+script|[a-zA-Z0-9_.-]+\.py)\b(?:\s+in\s+(?:this\s+|the\s+)?workspace)?[.!]*$/i, "")
+        .trim();
+    const printExprM = /\b(?:that\s+|and\s+|which\s+)?prints?\s+`([^`\r\n]+)`/i.exec(strippedRunTail) ||
+        /\b(?:that\s+|and\s+|which\s+)?prints?\s+((?:["'][^"'\r\n]{1,100}["'])|(?:[a-zA-Z0-9_.\s+\-*/%()[\],]+?))[.!]*$/i.exec(strippedRunTail);
+    const rawPrintExpr = (printExprM?.[1] ?? printExprM?.[2] ?? "").trim();
+    if (rawPrintExpr &&
+        !/\bprints?\s+the\s+(?:json|count|average|mean|sum|total|number|lines?)\b/i.test(strippedRunTail) &&
+        !/^\s*[\[{]/.test(rawPrintExpr) &&
+        (Boolean(impM) ||
+            /^["'][^"'\r\n]*["']$/.test(rawPrintExpr) ||
+            (/[+\-*/%()]/.test(rawPrintExpr) && isSafePythonInlineExpr(rawPrintExpr)))) {
+        const expr = rawPrintExpr;
         if (isSafePythonInlineExpr(expr)) {
             let importHeader = "";
             if (impM) {

@@ -1759,6 +1759,85 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    // Waves 161–166 Dimensionless Transport & MHD Solvers (Sherwood, Schmidt, Damköhler, Ohnesorge, Rossby, Hartmann)
+    if (/\bsherwood\s+number\b/i.test(lo)) {
+        const kM = /\bcoefficient\s+(\d+(?:\.\d+)?)\s*mm\/s\b/i.exec(prompt);
+        const lM = /\blength\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const dM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s\b/i.exec(prompt);
+        if (kM && lM && dM) {
+            const sh = Number(((Number(kM[1]) * Number(lM[1])) / Number(dM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:sherwood_mass_transfer_number",
+                answer: `Analyzing **Convective Mass-Transfer Sherwood Number**:\n\n• **Sherwood Number ($\\text{Sh} = k_c L / D$):** **${sh}**`,
+            };
+        }
+    }
+    if (/\bschmidt\s+number\b/i.test(lo)) {
+        const nuM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s\b/i.exec(prompt);
+        const dM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\s*mm\^?2\/s\b/i.exec(prompt);
+        if (nuM && dM) {
+            const sc = Number((Number(nuM[1]) / Number(dM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:schmidt_mass_diffusivity_number",
+                answer: `Analyzing **Momentum-to-Mass Fluid Schmidt Number**:\n\n• **Schmidt Number ($\\text{Sc} = \\nu / D$):** **${sc}**`,
+            };
+        }
+    }
+    if (/\bdamk[oö]hler\s+number\b/i.test(lo)) {
+        const kM = /\brate\s+constant\s+(\d+(?:\.\d+)?)\s*(?:1\/s|s\^-1)\b/i.exec(prompt);
+        const tM = /\bresidence\s+time\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+        if (kM && tM) {
+            const da = Number((Number(kM[1]) * Number(tM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:damkohler_reactor_number",
+                answer: `Analyzing **First-Order Reactor Damköhler Number**:\n\n• **Damköhler Number ($\\text{Da} = k \\tau$):** **${da}**`,
+            };
+        }
+    }
+    if (/\bohnesorge\s+number\b/i.test(lo)) {
+        const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*mpa\*s\b/i.exec(prompt);
+        const rM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m\^?3\b/i.exec(prompt);
+        const sM = /\bsurface\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m\b/i.exec(prompt);
+        const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        if (muM && rM && sM && dM) {
+            const oh = Number(((Number(muM[1]) * 1e-3) / Math.sqrt(Number(rM[1]) * Number(sM[1]) * (Number(dM[1]) * 1e-3))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:ohnesorge_droplet_number",
+                answer: `Analyzing **Droplet Viscous-Capillary Ohnesorge Number**:\n\n• **Ohnesorge Number ($\\text{Oh} = \\mu / \\sqrt{\\rho\\sigma d}$):** **${oh}**`,
+            };
+        }
+    }
+    if (/\brossby\s+number\b/i.test(lo)) {
+        const uM = /\bspeed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const lM = /\blength\s+scale\s+(\d+(?:\.\d+)?)\s*km\b/i.exec(prompt);
+        const fM = /\bcoriolis\s+parameter\s+(\d+(?:\.\d+)?)\s*(?:1\/s|s\^-1)\b/i.exec(prompt);
+        if (uM && lM && fM) {
+            const ro = Number((Number(uM[1]) / (Number(lM[1]) * 1000 * Number(fM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:rossby_geophysical_number",
+                answer: `Analyzing **Geophysical Coriolis Rossby Number**:\n\n• **Rossby Number ($\\text{Ro} = U / (L f)$):** **${ro}**`,
+            };
+        }
+    }
+    if (/\bhartmann\s+number\b/i.test(lo)) {
+        const bM = /\bfield\s+(\d+(?:\.\d+)?)\s*t\b/i.exec(prompt);
+        const lM = /\bhalf[-\s]+width\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const sM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*s\/m\b/i.exec(prompt);
+        const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        if (bM && lM && sM && muM) {
+            const ha = Number((Number(bM[1]) * Number(lM[1]) * Math.sqrt(Number(sM[1]) / Number(muM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:hartmann_mhd_number",
+                answer: `Analyzing **Magnetohydrodynamic Hartmann Number**:\n\n• **Hartmann Number ($\\text{Ha} = B L \\sqrt{\\sigma / \\mu}$):** **${ha}**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&
@@ -3910,8 +3989,67 @@ export function tryPragmaticAndTradeoffReasoning(rawPrompt) {
     }
     return null;
 }
+function tryFalsePremiseRefutation(prompt) {
+    const lo = prompt.toLowerCase().trim();
+    // 1. Loaded "Why/When did <language/system> remove/drop/ban/deprecate <thriving core feature>?" traps
+    if (/\b(?:why|when)\s+did\s+/i.test(lo) && /\b(?:remove|drop|ban|abolish|delete|eliminate|kill)\b/i.test(lo)) {
+        if (/\bpython\b/.test(lo) && /\blist\s+comprehensions?\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "general:false_premise_refutation",
+                answer: `**False premise — Python did NOT remove list comprehensions** (neither in Python 3.12 nor in any subsequent release).\n\n` +
+                    `• **What actually changed in Python 3.12 (\`PEP 709 — Inlined Comprehensions\`):** Before 3.12, compiling \`[f(x) for x in seq]\` created and called a synthetic single-use nested function object on every evaluation. **PEP 709** eliminated that synthetic function frame by **inlining list/dict/set comprehensions directly into the enclosing bytecode frame** (isolating the iteration variable via \`LOAD_FAST_AND_CLEAR\` / \`SWAP\`), making list comprehensions **up to ~2× faster** while preserving full lexical scoping!`,
+            };
+        }
+        if (/\bpython\b/.test(lo) && /\b(?:dictionaries|dicts?|for\s+loops?|decorators?|generators?)\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "general:false_premise_refutation",
+                answer: `**False premise — Python has never removed that core language construct**; dictionaries, \`for\` loops, generators, and decorators remain foundational built-in features of Python.`,
+            };
+        }
+        if (/\brust\b/.test(lo) && /\b(?:borrow\s+checker|ownership|lifetimes?|traits?)\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "general:false_premise_refutation",
+                answer: `**False premise — Rust has NOT removed the borrow checker, ownership, or traits.** Compile-time affine ownership and borrow checking remain Rust's core memory-safety guarantee (enhanced by Non-Lexical Lifetimes \`NLL\` and Polonius alias analysis, never removed).`,
+            };
+        }
+        if (/\b(?:javascript|ecmascript|typescript|node\.?js)\b/.test(lo) && /\b(?:async\s*\/?\s*await|promises?|closures?)\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "general:false_premise_refutation",
+                answer: `**False premise — JavaScript/TypeScript has NOT removed Promises, \`async\`/\`await\`, or closures**; they remain standard ECMAScript concurrency and lexical-scoping primitives.`,
+            };
+        }
+        if (/\blinux\b/.test(lo) && /\b(?:tcp\/?ip|epoll|cgroups?|namespaces?|ebpf)\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "general:false_premise_refutation",
+                answer: `**False premise — the Linux kernel has NOT removed TCP/IP, \`epoll\`, cgroups, namespaces, or eBPF**; all five remain actively maintained core subsystems of mainline Linux.`,
+            };
+        }
+        if (/\bgit\b/.test(lo) && /\b(?:branches|branching|commits?|merges?|rebasing)\b/.test(lo)) {
+            return {
+                handled: true,
+                route: "general:false_premise_refutation",
+                answer: `**False premise — Git has NOT removed branches, commits, merges, or rebasing**; content-addressed commit DAGs and lightweight ref pointers remain Git's core data model.`,
+            };
+        }
+    }
+    // 2. Classic scientific myths posed as "Why do humans only use 10% of their brain?"
+    if (/\bwhy\s+do\s+(?:humans?|people|we)\s+(?:only\s+)?use\s+10\s*%\s+of\s+(?:their|our|the)\s+brains?\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "general:false_premise_refutation",
+            answer: `**False premise — humans do NOT use only 10% of their brains.** Functional neuroimaging (\`fMRI\` and \`PET\`) and clinical lesion studies show virtually **100% of brain regions are metabolically active** over the course of normal daily cognition, perception, autonomic regulation, and sleep (the brain consumes ~20% of resting body energy despite being ~2% of body mass).`,
+        };
+    }
+    return null;
+}
 export function tryGeneralCognition(prompt, options) {
-    return (trySummarizeText(prompt) ||
+    return (tryFalsePremiseRefutation(prompt) ||
+        trySummarizeText(prompt) ||
         trySymbolicMathAndPuzzles(prompt) ||
         trySolveWordProblem(prompt) ||
         tryConversationalAndMissionGateway(prompt, options) ||

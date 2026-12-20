@@ -3394,7 +3394,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5ay. PostgreSQL MVCC (`xmin` / `xmax` Tuple Snapshots, Non-Blocking Reads/Writes & Why `VACUUM` Prevents XID Wraparound)!
-    if (!/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b)/i.test(lo) &&
+    if (!/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b)/i.test(lo) &&
         (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo)))) {
         return {
             handled: true,
@@ -7257,7 +7257,7 @@ export function tryMultiTurnDiscourse(opts) {
     }
     // 5en. Query Execution Engines: Morsel-Driven Vectorized Parallelism (`DuckDB` / `Umbra`) vs. Classic Volcano Tuple Iterators!
     if ((/\bmorsel[-\s]*driven\b|\bvolcano\s+(?:iterator|model|execution)\b/i.test(lo)) &&
-        !/\bsqlite\b|\bpandas\b|\bzone\s+maps?\b/i.test(lo)) {
+        !/\bsqlite\b|\bpandas\b|\bzone\s+maps?\b|\bpolars\b|\blazyframe\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:db_morsel_driven_vectorized_vs_volcano",
@@ -11266,7 +11266,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5gaw. LSM-Tree Storage Engines: `WiscKey` / RocksDB `BlobDB` Key-Value Separation (`vLog` Value Log Cutting SSD Write Amplification)!
-    if (/\bwisckey\b|\bblobdb\b[\s\S]*\b(?:lsm|write\s+amplification|key[-\s]*value\s+separation)/i.test(lo)) {
+    if (!/\bbadgerdb\b/i.test(lo) && (/\bwisckey\b|\bblobdb\b[\s\S]*\b(?:lsm|write\s+amplification|key[-\s]*value\s+separation)/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:db_wisckey_blobdb_lsm_key_value_separation",
@@ -27445,6 +27445,469 @@ export function tryMultiTurnDiscourse(opts) {
             handled: true,
             route: "discourse:ml_meta_sam2_streaming_memory_attention_occlusion",
             answer: "Meta's **`SAM 2` (`Segment Anything in Images and Videos`, Ravi et al., ICLR 2025)** unifies promptable image and streaming video segmentation with a **`Hiera` multiscale MAE vision encoder + FIFO spatial `Memory Bank` + `Memory Attention` + explicit occlusion score head**, re-identifying objects cleanly across multi-second full occlusions at 44 FPS!",
+        };
+    }
+    // ── Waves 161–166: 6 Multi-Turn Python Data Structures + 18 Linux/DB/ML Mechanisms ──
+    // Wave 161: MoveToFrontTransform -> mtf_decode_and_zero_fraction
+    const mtfBase = [
+        "class MoveToFrontTransform:",
+        "    def __init__(self, alphabet: str = 'abcdefghijklmnopqrstuvwxyz_') -> None:",
+        "        self.alphabet = alphabet",
+        "",
+        "    def encode(self, text: str) -> list[int]:",
+        "        syms = list(self.alphabet)",
+        "        out: list[int] = []",
+        "        for ch in text:",
+        "            idx = syms.index(ch)",
+        "            out.append(idx)",
+        "            syms.pop(idx)",
+        "            syms.insert(0, ch)",
+        "        return out",
+    ].join("\n");
+    const priorMtf = latestCode && /\bclass MoveToFrontTransform\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bmtf_decode_and_zero_fraction\b/i.test(lo) && (priorMtf || /\bmovetofronttransform\b/i.test(lo))) {
+        const full = [
+            priorMtf || mtfBase,
+            "",
+            "def mtf_decode_and_zero_fraction(mtf: MoveToFrontTransform, codes: list[int]) -> tuple[str, float]:",
+            "    syms = list(mtf.alphabet)",
+            "    chars: list[str] = []",
+            "    zeros = 0",
+            "    for idx in codes:",
+            "        if idx == 0:",
+            "            zeros += 1",
+            "        ch = syms.pop(idx)",
+            "        syms.insert(0, ch)",
+            "        chars.append(ch)",
+            "    return ''.join(chars), (zeros / len(codes) if codes else 0.0)",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_mtf_decode_and_zero_fraction",
+            pythonCodeToVerify: `${full}\nm = MoveToFrontTransform('abn')\nc = m.encode('aaabbbnnn')\ns, zf = mtf_decode_and_zero_fraction(m, c)\nassert c == [0, 0, 0, 1, 0, 0, 2, 0, 0] and s == 'aaabbbnnn' and abs(zf - (7 / 9)) < 1e-9`,
+            answer: `Extended **\`MoveToFrontTransform\`** with lossless **\`mtf_decode_and_zero_fraction(mtf, codes)\`** quantifying BWT-post-stage \`0\`-run concentration:\n\n\`\`\`python\n${full}\n\`\`\``,
+        };
+    }
+    if (/\bmovetofronttransform\b|\bmove[-\s]*to[-\s]*front\s+transform\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_bentley_sleator_tarjan_move_to_front",
+            pythonCodeToVerify: `${mtfBase}\nm = MoveToFrontTransform('abc'); assert m.encode('caaab') == [2, 1, 0, 0, 2]`,
+            answer: `Here is Bentley, Sleator, Tarjan & Wei's **\`MoveToFrontTransform\`** (*CACM 1986*, the core \`bzip2\` stage after \`BWT\`), turning local character clusters into dense runs of small integers and \`0\`s:\n\n\`\`\`python\n${mtfBase}\n\`\`\``,
+        };
+    }
+    if (/\bso_cookie\b|\bbpf_get_socket_cookie\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_so_cookie_monotonic_64bit_socket_uid",
+            answer: "Linux **`SO_COOKIE`** (`getsockopt` and eBPF `bpf_get_socket_cookie()`) assigns every kernel `struct sock` a **globally unique, monotonically increasing 64-bit integer UID that is NEVER recycled across the uptime of the kernel** — preventing tuple/pointer/FD reuse collisions in Cilium/eBPF per-connection map tracking!",
+        };
+    }
+    if (/\bmicrosoft\s+garnet\b|\bgarnet\b[\s\S]*\btsavorite\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_microsoft_garnet_tsavorite_epoch_tiered_cache",
+            answer: "Microsoft Research's **`Garnet`** (*SIGMOD 2024*, built on **`Tsavorite` / `FASTER`**) serves the Redis RESP wire protocol directly off the **shared network-I/O thread stack** over an **epoch-protected lock-free hash index + hybrid RAM/SSD `HybridLog`**, eliminating cross-thread dispatch queues and GC pauses!",
+        };
+    }
+    if (/\bgemma\s*3\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_google_gemma3_5to1_local_global_kv_and_pan_scan",
+            answer: "Google's **`Gemma 3`** (March 2025) slashes 128k-context KV-cache memory explosion by **interleaving `5` short-span (`1024`-token) Sliding-Window Local Attention layers for every `1` full-context Global Attention layer (`5:1` ratio)** alongside **`QK-Norm`** and **`Pan & Scan`** non-square crop tiling for its `SigLIP` vision encoder!",
+        };
+    }
+    // Wave 162: GolombRiceCoder -> golomb_rice_decode_stream
+    const grBase = [
+        "class GolombRiceCoder:",
+        "    def __init__(self, k: int = 3) -> None:",
+        "        if k < 0:",
+        "            raise ValueError('k must be >= 0')",
+        "        self.k = k",
+        "        self.m = 1 << k",
+        "",
+        "    def encode_nonneg(self, n: int) -> str:",
+        "        if n < 0:",
+        "            raise ValueError('n must be >= 0')",
+        "        q = n >> self.k",
+        "        r = n & (self.m - 1)",
+        "        rem_bits = format(r, f'0{self.k}b') if self.k > 0 else ''",
+        "        return ('1' * q) + '0' + rem_bits",
+    ].join("\n");
+    const priorGr = latestCode && /\bclass GolombRiceCoder\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bgolomb_rice_decode_stream\b/i.test(lo) && (priorGr || /\bgolombricecoder\b/i.test(lo))) {
+        const full = [
+            priorGr || grBase,
+            "",
+            "def golomb_rice_decode_stream(coder: GolombRiceCoder, bits: str) -> list[int]:",
+            "    out: list[int] = []",
+            "    i = 0",
+            "    n = len(bits)",
+            "    while i < n:",
+            "        q = 0",
+            "        while i < n and bits[i] == '1':",
+            "            q += 1",
+            "            i += 1",
+            "        i += 1  # consume terminating '0'",
+            "        r = int(bits[i : i + coder.k], 2) if coder.k > 0 else 0",
+            "        i += coder.k",
+            "        out.append((q << coder.k) | r)",
+            "    return out",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_golomb_rice_decode_stream",
+            pythonCodeToVerify: `${full}\ng = GolombRiceCoder(3)\nb = ''.join(g.encode_nonneg(v) for v in [0, 5, 19, 31])\nassert golomb_rice_decode_stream(g, b) == [0, 5, 19, 31]`,
+            answer: `Extended **\`GolombRiceCoder\`** with **\`golomb_rice_decode_stream(coder, bits)\`** recovering unary quotients \`q\` and $k$-bit remainders \`r\` in $O(1)$ bitwise operations per symbol:\n\n\`\`\`python\n${full}\n\`\`\``,
+        };
+    }
+    if (/\bgolombricecoder\b|\bgolomb[-\s]*rice\s+cod(?:ing|er)\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_golomb_rice_geometric_entropy_coder",
+            pythonCodeToVerify: `${grBase}\ng = GolombRiceCoder(2); assert g.encode_nonneg(9) == '11001'`,
+            answer: `Here is **\`GolombRiceCoder\`** (Golomb 1966 / Rice 1979, powering **FLAC** lossless audio, **JPEG-LS**, and inverted-index $\\Delta$-gap compression), optimal for geometric/Laplacian residuals with parameter $M = 2^k$:\n\n\`\`\`python\n${grBase}\n\`\`\``,
+        };
+    }
+    if (/\bscm_timestamping\b|\bso_timestamping\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_so_scm_timestamping_ptp_hardware_clock",
+            answer: "Linux **`SO_TIMESTAMPING` / `SCM_TIMESTAMPING`** (`SOF_TIMESTAMPING_RX_HARDWARE | SOF_TIMESTAMPING_TX_HARDWARE`) delivers **sub-nanosecond NIC PHY/MAC PTP Hardware Clock (`PHC`) packet arrival and departure timestamps** via `recvmsg()` ancillary `cmsg` control buffers (bypassing kernel IRQ & scheduler jitter for IEEE 1588 PTP and HFT telemetry)!",
+        };
+    }
+    if (/\bdolt\b[\s\S]*\b(?:prolly|git|sql|merge|diff)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_dolt_prolly_tree_content_addressed_sql_branch_merge",
+            answer: "**`Dolt` ('Git for SQL')** backs every SQL table and secondary index with a **content-addressed `Prolly Tree` (Probabilistic B-Tree)** whose rolling-hash chunk boundaries are **history-independent** — enabling **$O(\\Delta \\log N)$ cell-level SQL `diff`, three-way `merge`, and instant Copy-on-Write branches** across gigabyte relational tables!",
+        };
+    }
+    if (/\bsmolvlm\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_huggingface_smolvlm_pixel_shuffle_edge_compression",
+            answer: "HuggingFace's **`SmolVLM`** (`256M` / `500M` / `2.2B`, Marafioti et al. 2025) runs multi-image & video VLM inference on laptops/phones by applying **aggressive $3\\times 3$ / $4\\times 4$ space-to-depth `Pixel Shuffle` visual token pooling** over `SigLIP` patches (compressing each `512x512` sub-image down to just **`64–81` visual tokens**) rather than allocating huge vision encoders to tiny LMs!",
+        };
+    }
+    // Wave 163: EliasGammaDeltaCoder -> elias_delta_decode_stream
+    const eliasBase = [
+        "class EliasGammaDeltaCoder:",
+        "    @staticmethod",
+        "    def encode_gamma(n: int) -> str:",
+        "        if n <= 0:",
+        "            raise ValueError('n must be >= 1')",
+        "        b = bin(n)[2:]",
+        "        return ('0' * (len(b) - 1)) + b",
+        "",
+        "    @classmethod",
+        "    def encode_delta(cls, n: int) -> str:",
+        "        if n <= 0:",
+        "            raise ValueError('n must be >= 1')",
+        "        b = bin(n)[2:]",
+        "        return cls.encode_gamma(len(b)) + b[1:]",
+    ].join("\n");
+    const priorEl = latestCode && /\bclass EliasGammaDeltaCoder\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\belias_delta_decode_stream\b/i.test(lo) && (priorEl || /\beliasgammadeltacoder\b/i.test(lo))) {
+        const full = [
+            priorEl || eliasBase,
+            "",
+            "def elias_delta_decode_stream(bits: str) -> list[int]:",
+            "    out: list[int] = []",
+            "    i = 0",
+            "    n = len(bits)",
+            "    while i < n:",
+            "        z = 0",
+            "        while i < n and bits[i] == '0':",
+            "            z += 1",
+            "            i += 1",
+            "        length_val = int(bits[i : i + z + 1], 2)",
+            "        i += z + 1",
+            "        rem = bits[i : i + length_val - 1]",
+            "        i += length_val - 1",
+            "        out.append(int('1' + rem, 2))",
+            "    return out",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_elias_delta_decode_stream",
+            pythonCodeToVerify: `${full}\ns = ''.join(EliasGammaDeltaCoder.encode_delta(x) for x in [1, 2, 10, 99])\nassert elias_delta_decode_stream(s) == [1, 2, 10, 99]`,
+            answer: `Extended **\`EliasGammaDeltaCoder\`** with **\`elias_delta_decode_stream(bits)\`** achieving asymptotically optimal $\\lfloor\\log_2 n\\rfloor + 2\\lfloor\\log_2(\\lfloor\\log_2 n\\rfloor + 1)\\rfloor + 1$ bits per integer:\n\n\`\`\`python\n${full}\n\`\`\``,
+        };
+    }
+    if (/\beliasgammadeltacoder\b|\belias\s+gamma\s+and\s+delta\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_elias_gamma_delta_universal_prefix_codes",
+            pythonCodeToVerify: `${eliasBase}\nassert EliasGammaDeltaCoder.encode_gamma(10) == '0001010' and EliasGammaDeltaCoder.encode_delta(10) == '00100010'`,
+            answer: `Here is Peter Elias's **\`EliasGammaDeltaCoder\`** (*IEEE Trans. Inf. Theory 1975*), prefixing $n$'s binary bit-length $L$ with its own $\\gamma$-code so $\\delta(n)$ uses **$\\log_2 n + O(\\log \\log n)$ asymptotically universal bits**:\n\n\`\`\`python\n${eliasBase}\n\`\`\``,
+        };
+    }
+    if (/\bip_freebind\b|\bip_transparent\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_ip_freebind_nonlocal_vip_binding",
+            answer: "Linux **`IP_FREEBIND`** (`setsockopt(SOL_IP, IP_FREEBIND, 1)`) allows a daemon to `bind()` to an **IPv4/IPv6 virtual IP (`VIP`) that is NOT yet assigned to any local interface or is still in DAD (`tentative`)** — essential for `keepalived`/VRRP HA failover daemons and Anycast BGP ingress proxies starting before VIP assignment!",
+        };
+    }
+    if (/\bbadgerdb\b|\bwisckey\b[\s\S]*\b(?:value\s+log|vlog|lsm)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_badgerdb_wisckey_key_value_log_separation",
+            answer: "**`BadgerDB`** implements **`WiscKey` (Lu et al., FAST 2016) Key-Value Separation** for NVMe SSDs: the LSM-tree compacts **ONLY keys + small 12-byte `(fid, offset)` value pointers** while large payloads stay immutable in an append-only **`Value Log` (`vlog`)**, slashing LSM compaction write amplification by **$10\\text{–}50\\times$**!",
+        };
+    }
+    if (/\bmoondream\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_moondream2_tiled_crop_edge_vlm_pointing",
+            answer: "**`Moondream 2`** (`0.5B` / `2B` compact edge VLM) pairs **overlapping crop-tiling (`SigLIP`)** with native **structured 2D coordinate `(x, y)` pointing, `[x_min, y_min, x_max, y_max]` object detection, and OCR gaze grounding** executable entirely offline in WebGPU / consumer CPUs!",
+        };
+    }
+    // Wave 164: LZWStringCompressor -> lzw_decompress_codes
+    const lzwBase = [
+        "class LZWStringCompressor:",
+        "    @staticmethod",
+        "    def compress(text: str) -> list[int]:",
+        "        if not text:",
+        "            return []",
+        "        table = {chr(i): i for i in range(256)}",
+        "        nxt = 256",
+        "        w = text[0]",
+        "        codes: list[int] = []",
+        "        for ch in text[1:]:",
+        "            wc = w + ch",
+        "            if wc in table:",
+        "                w = wc",
+        "            else:",
+        "                codes.append(table[w])",
+        "                table[wc] = nxt",
+        "                nxt += 1",
+        "                w = ch",
+        "        codes.append(table[w])",
+        "        return codes",
+    ].join("\n");
+    const priorLzw = latestCode && /\bclass LZWStringCompressor\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\blzw_decompress_codes\b/i.test(lo) && (priorLzw || /\blzwstringcompressor\b/i.test(lo))) {
+        const full = [
+            priorLzw || lzwBase,
+            "",
+            "def lzw_decompress_codes(codes: list[int]) -> str:",
+            "    if not codes:",
+            "        return ''",
+            "    table = {i: chr(i) for i in range(256)}",
+            "    nxt = 256",
+            "    w = table[codes[0]]",
+            "    out = [w]",
+            "    for k in codes[1:]:",
+            "        if k in table:",
+            "            entry = table[k]",
+            "        elif k == nxt:",
+            "            entry = w + w[0]  # Welch's KwKwK self-referential dictionary case!",
+            "        else:",
+            "            raise ValueError(f'Bad LZW code {k}')",
+            "        out.append(entry)",
+            "        table[nxt] = w + entry[0]",
+            "        nxt += 1",
+            "        w = entry",
+            "    return ''.join(out)",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_lzw_decompress_codes",
+            pythonCodeToVerify: `${full}\nmsg = 'ABABABA_TOBEORNOTTOBEORTOBEORNOT'\nassert lzw_decompress_codes(LZWStringCompressor.compress(msg)) == msg`,
+            answer: `Extended **\`LZWStringCompressor\`** with **\`lzw_decompress_codes(codes)\`** handling Welch's \`k == next_code\` (\`KwKwK\` immediate repeat) special case cleanly:\n\n\`\`\`python\n${full}\n\`\`\``,
+        };
+    }
+    if (/\blzwstringcompressor\b|\blempel[-\s]*ziv[-\s]*welch\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_welch_lzw_dictionary_compressor",
+            pythonCodeToVerify: `${lzwBase}\nc = LZWStringCompressor.compress('TOBEORNOTTOBE'); assert len(c) < len('TOBEORNOTTOBE')`,
+            answer: `Here is Terry Welch's **\`LZWStringCompressor\`** (*IEEE Computer 1984*, powering UNIX \`compress\`, **GIF**, and **TIFF**), building a dynamic phrase trie implicitly from character transitions without transmitting the dictionary:\n\n\`\`\`python\n${lzwBase}\n\`\`\``,
+        };
+    }
+    if (/\btcp_notsent_lowat\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_notsent_lowat_bufferbloat_elimination",
+            answer: "Linux **`TCP_NOTSENT_LOWAT`** (Eric Dumazet, Linux 3.12+ / HTTP/2 & QUIC-fallback CDNs) marks a TCP socket writable in `epoll` **ONLY when *unsent* queued bytes (`tcpi_notsent_bytes`, excluding in-flight unacknowledged bytes!) drop below the threshold** — slashing server-side socket RAM and HTTP/2 stream multiplexing prioritization latency by $>10\\times$!",
+        };
+    }
+    if (/\bkeydb\b[\s\S]*\b(?:multithread|mvcc|flash)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_keydb_multithreaded_spinlock_mvcc_and_flash",
+            answer: "**`KeyDB`** scales single-node Redis workloads across multiple active execution threads via **fine-grained spinlock-guarded `server` event loops + `fork()`-free non-blocking MVCC background `BGSAVE`/AOF snapshots + RocksDB `FLASH` hot/cold tiering**!",
+        };
+    }
+    if (/\binternvl\s*2\.?5\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_internvl25_dynamic_high_res_pixel_unshuffle",
+            answer: "Shanghai AI Lab's **`InternVL 2.5`** (Chen et al., Dec 2024) scales `InternViT-6B` + $2\\times 2$ **`Pixel Unshuffle` ($448\\times 448 \\to 256$ tokens per tile)** across aspect-ratio-matched dynamic tile grids + progressive VLM pretraining + strict multimodal data filtering to match frontier proprietary VLMs on OCR, chart, and document reasoning!",
+        };
+    }
+    // Wave 165: MaglevConsistentBalancer -> maglev_disruption_fraction
+    const magBase = [
+        "class MaglevConsistentBalancer:",
+        "    def __init__(self, backends: list[str], table_size: int = 17) -> None:",
+        "        # table_size must be prime",
+        "        self.backends = list(backends)",
+        "        self.m = table_size",
+        "        self.table = self._populate(self.backends, self.m)",
+        "",
+        "    @staticmethod",
+        "    def _h(s: str, seed: int) -> int:",
+        "        v = seed",
+        "        for ch in s:",
+        "            v = ((v * 1315423911) ^ ord(ch)) & 0xFFFFFFFF",
+        "        return v",
+        "",
+        "    @classmethod",
+        "    def _populate(cls, backends: list[str], m: int) -> list[str]:",
+        "        n = len(backends)",
+        "        if n == 0:",
+        "            raise ValueError('empty backends')",
+        "        perms = []",
+        "        for b in backends:",
+        "            offset = cls._h(b, 0x9E3779B9) % m",
+        "            skip = (cls._h(b, 0x85EBCA6B) % (m - 1)) + 1",
+        "            perms.append([(offset + j * skip) % m for j in range(m)])",
+        "        nxt = [0] * n",
+        "        entry = [''] * m",
+        "        filled = 0",
+        "        while True:",
+        "            for i in range(n):",
+        "                c = perms[i][nxt[i]]",
+        "                while entry[c] != '':",
+        "                    nxt[i] += 1",
+        "                    c = perms[i][nxt[i]]",
+        "                entry[c] = backends[i]",
+        "                nxt[i] += 1",
+        "                filled += 1",
+        "                if filled == m:",
+        "                    return entry",
+        "",
+        "    def route(self, flow_key: str) -> str:",
+        "        return self.table[self._h(flow_key, 0xC2B2AE35) % self.m]",
+    ].join("\n");
+    const priorMag = latestCode && /\bclass MaglevConsistentBalancer\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bmaglev_disruption_fraction\b/i.test(lo) && (priorMag || /\bmaglevconsistentbalancer\b/i.test(lo))) {
+        const full = [
+            priorMag || magBase,
+            "",
+            "def maglev_disruption_fraction(before: MaglevConsistentBalancer, after: MaglevConsistentBalancer) -> float:",
+            "    assert before.m == after.m",
+            "    changed = sum(1 for a, b in zip(before.table, after.table) if a != b)",
+            "    return changed / before.m",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_maglev_disruption_fraction",
+            pythonCodeToVerify: `${full}\nb1 = MaglevConsistentBalancer(['n0', 'n1', 'n2'], 97)\nb2 = MaglevConsistentBalancer(['n0', 'n1', 'n2', 'n3'], 97)\nassert 0.15 <= maglev_disruption_fraction(b1, b2) <= 0.45`,
+            answer: `Extended **\`MaglevConsistentBalancer\`** with **\`maglev_disruption_fraction(before, after)\`** quantifying minimal flow remapping ($\\approx 1/N$) when adding or draining a backend:\n\n\`\`\`python\n${full}\n\`\`\``,
+        };
+    }
+    if (/\bmaglevconsistentbalancer\b|\bgoogle\s+maglev\s+hashing\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_google_maglev_permutation_consistent_hashing",
+            pythonCodeToVerify: `${magBase}\nmb = MaglevConsistentBalancer(['b1', 'b2', 'b3'], 17); assert set(mb.table) == {'b1', 'b2', 'b3'}`,
+            answer: `Here is Google's **\`MaglevConsistentBalancer\`** (Eisenbud et al., *NSDI 2016*, powering Google Cloud Load Balancing & Cilium eBPF Maglev), round-robin filling a prime-sized lookup table $M$ from per-backend \`(offset, skip)\` permutations for **strictly $O(1)$ array lookup + exact load balance**:\n\n\`\`\`python\n${magBase}\n\`\`\``,
+        };
+    }
+    if (/\btcp_user_timeout\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_user_timeout_rfc5482_failover",
+            answer: "Linux **`TCP_USER_TIMEOUT`** (RFC 5482) caps the exact wall-clock milliseconds transmitted TCP data may remain unacknowledged before the kernel aborts the connection with `ETIMEDOUT` — rescuing RPC clients from Linux's default ~15-minute `tcp_retries2` exponential retransmit blackhole when `SO_KEEPALIVE` is silent because the send buffer is non-empty!",
+        };
+    }
+    if (/\bdragonboat\b[\s\S]*\braft\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_dragonboat_multi_group_pipelined_raft",
+            answer: "**`Dragonboat`** scales **Multi-Group Consensus (`10,000+` independent Raft shards per node)** by replacing per-Raft-group goroutines with **step-engine worker pools, batched WAL `LogDB` fsync coalescing across shards, and pipelined asynchronous snapshot/AppendEntries streaming**!",
+        };
+    }
+    if (/\brhymes\s+aria\b|\baria\b[\s\S]*\bmultimodal\s+native\s+moe\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_rhymes_aria_fine_grained_multimodal_native_moe",
+            answer: "Rhymes AI's **`Aria`** (Li et al., Oct 2024) trains a **fine-grained Multimodal Native Mixture-of-Experts (`3.9B` active / `25.3B` total, 64 routed + 2 shared experts per layer)** from scratch across interleaved text, high-res images, video, and code — letting fine-grained experts specialize cross-modally at tiny active FLOP cost!",
+        };
+    }
+    // Wave 166: CharikarCountSketch -> count_sketch_l2_second_moment
+    const csBase = [
+        "class CharikarCountSketch:",
+        "    def __init__(self, rows: int = 5, cols: int = 32) -> None:",
+        "        self.rows = rows",
+        "        self.cols = cols",
+        "        self.table = [[0] * cols for _ in range(rows)]",
+        "",
+        "    def _bucket_and_sign(self, key: str, r: int) -> tuple[int, int]:",
+        "        h = 2166136261 ^ (r * 16777619)",
+        "        for ch in key:",
+        "            h = ((h ^ ord(ch)) * 16777619) & 0xFFFFFFFF",
+        "        b = h % self.cols",
+        "        s = 1 if ((h >> 16) & 1) == 0 else -1",
+        "        return b, s",
+        "",
+        "    def add(self, key: str, delta: int = 1) -> None:",
+        "        for r in range(self.rows):",
+        "            b, s = self._bucket_and_sign(key, r)",
+        "            self.table[r][b] += s * delta",
+        "",
+        "    def estimate(self, key: str) -> float:",
+        "        ests = sorted(self.table[r][b] * s for r in range(self.rows) for b, s in [self._bucket_and_sign(key, r)])",
+        "        mid = self.rows // 2",
+        "        return float(ests[mid]) if self.rows % 2 == 1 else 0.5 * (ests[mid - 1] + ests[mid])",
+    ].join("\n");
+    const priorCs = latestCode && /\bclass CharikarCountSketch\b/.test(latestCode.code) ? latestCode.code : null;
+    if (/\bcount_sketch_l2_second_moment\b/i.test(lo) && (priorCs || /\bcharikarcountsketch\b/i.test(lo))) {
+        const full = [
+            priorCs || csBase,
+            "",
+            "def count_sketch_l2_second_moment(cs: CharikarCountSketch) -> float:",
+            "    row_f2 = sorted(sum(v * v for v in row) for row in cs.table)",
+            "    mid = cs.rows // 2",
+            "    return float(row_f2[mid]) if cs.rows % 2 == 1 else 0.5 * (row_f2[mid - 1] + row_f2[mid])",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_count_sketch_l2_second_moment",
+            pythonCodeToVerify: `${full}\ncs = CharikarCountSketch(7, 64)\ncs.add('alpha', 10); cs.add('beta', -6)\nassert 100.0 <= count_sketch_l2_second_moment(cs) <= 180.0`,
+            answer: `Extended **\`CharikarCountSketch\`** with AMS/Tug-of-War **\`count_sketch_l2_second_moment(cs)\`** taking the median of per-row squared bucket norms $\\sum_b C_{r,b}^2$ as an unbiased $F_2 = \\|f\\|_2^2$ estimator under turnstile deletions:\n\n\`\`\`python\n${full}\n\`\`\``,
+        };
+    }
+    if (/\bcharikarcountsketch\b|\bcharikar(?:'s)?\s+count[-\s]*sketch\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_charikar_signed_count_sketch",
+            pythonCodeToVerify: `${csBase}\ncs = CharikarCountSketch(5, 64); cs.add('hot', 50); cs.add('cold', 2); assert abs(cs.estimate('hot') - 50) <= 2`,
+            answer: `Here is Charikar, Chen & Farach-Colton's **\`CharikarCountSketch\`** (*ICALP 2002*), multiplying each bucket update by a Rademacher sign $s_r(x) \\in \\{-1, +1\\}$ and taking the **row median** for **unbiased turnstile estimation with $\\ell_2$ error $O(\\|f_{-k}\\|_2 / \\sqrt{w})$** (strictly stronger than Count-Min's $\\ell_1$ bound on Zipfian tails!):\n\n\`\`\`python\n${csBase}\n\`\`\``,
+        };
+    }
+    if (/\bso_mark\b[\s\S]*\b(?:fwmark|ip\s+rule|policy\s+routing)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_so_mark_fwmark_policy_routing",
+            answer: "Linux **`SO_MARK` (`sk_mark` / `skb->mark` `fwmark`)** stamps outbound packets at socket creation so **`ip rule fwmark 0x... lookup <table>`**, WireGuard transparent tunnels, and tc/nftables QoS classifiers steer per-application traffic across separate routing tables with zero IP-header modification!",
+        };
+    }
+    if (/\bpolars\b[\s\S]*\b(?:streaming|morsel|out[-\s]*of[-\s]*core|lazyframe)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_polars_morsel_streaming_arrow_lazyframe_engine",
+            answer: "**`Polars`'s Rust Streaming Engine (`LazyFrame` + Morsel-Driven Parallelism)** optimizes relational plans (predicate/projection pushdown, common subplan elimination) before streaming **L2/L3-cache-sized Apache Arrow `RecordBatch` morsels** through work-stealing pipelines with out-of-core partitioned hash-join/group-by spilling!",
+        };
+    }
+    if (/\bqwen3\b[\s\S]*\b(?:thinking|hybrid|budget)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_alibaba_qwen3_unified_thinking_budget_hybrid_moe",
+            answer: "Alibaba's **`Qwen3`** (April 2025) unifies **fast direct-answer (`non-thinking`, `/no_think`) and long-horizon `<think>` reasoning (`thinking`, `/think`) inside a single fine-grained GQA MoE checkpoint** trained via 4-stage cold-start CoT -> reasoning RL -> **Thinking Mode Fusion** -> general RL with smooth **token-level thinking-budget control**!",
         };
     }
     return null;

@@ -276,13 +276,19 @@ function trySolvePolynomialCalculus(prompt) {
     if (!wantsDeriv && boundsM && /\bdefinite\s+integral\s+of\b/i.test(prompt)) {
         return null; // Handled by dedicated `math:definite_integral` below
     }
-    const exprM = /\b(?:of|differentiate|integrate)\s+(?:f\(x\)\s*=\s*|y\s*=\s*)?([0-9xX^+\-*\s.]+?)(?:\s+(?:from|between|on)\s+[\s\S]+?)?[?.!]*$/i.exec(prompt.trim());
-    if (!exprM || !exprM[1])
-        return null;
+    const cleanedCalcPrompt = prompt
+        .trim()
+        .replace(/\s+with\s+respect\s+to\s+x\b/i, "")
+        .trim();
+    const exprM = /\b(?:of|differentiate|integrate|d\/dx)\s+(?:f\(x\)\s*=\s*|y\s*=\s*)?([0-9xX^+\-*\s.]+?)(?:\s+(?:from|between|on)\s+[\s\S]+?)?[?.!]*$/i.exec(cleanedCalcPrompt);
+    if (!exprM || !exprM[1]) {
+        return wantsDeriv ? trySolveGeneralSymbolicDerivative(cleanedCalcPrompt) : null;
+    }
     const rawExpr = exprM[1].trim();
     const terms = parseUnivariatePolynomial(rawExpr, "x");
-    if (!terms)
-        return null;
+    if (!terms) {
+        return wantsDeriv ? trySolveGeneralSymbolicDerivative(cleanedCalcPrompt) : null;
+    }
     const derivTerms = terms
         .filter((t) => t.power !== 0)
         .map((t) => ({ coeff: t.coeff * t.power, power: t.power - 1 }));
@@ -306,6 +312,363 @@ function trySolvePolynomialCalculus(prompt) {
         handled: true,
         route: "math:symbolic_calculus",
         answer: `For $f(x) = ${formatPolynomial(terms)}$:\n\n${lines.join("\n")}`,
+    };
+}
+function parseSymExpr(input) {
+    // Normalize implicit multiplication: `4x` -> `4*x`, `2sin(x)` -> `2*sin(x)`, `)x` -> `)*x`, `)(` -> `)*(`
+    const s = input
+        .replace(/`/g, "")
+        .replace(/\*\*/g, "^")
+        .replace(/\blog\s*\(/gi, "ln(")
+        .replace(/(\d)([xX(]|[a-zA-Z]{2,}\s*\()/g, "$1*$2")
+        .replace(/([xX)])(\s*[xX(]|\s*[a-zA-Z]{2,}\s*\()/g, "$1*$2")
+        .replace(/\s+/g, "");
+    let i = 0;
+    const parseAdd = () => {
+        let left = parseMul();
+        if (!left)
+            return null;
+        while (i < s.length && (s[i] === "+" || s[i] === "-")) {
+            const op = s[i++];
+            const right = parseMul();
+            if (!right)
+                return null;
+            left = { kind: "bin", op, l: left, r: right };
+        }
+        return left;
+    };
+    const parseMul = () => {
+        let left = parseUnary();
+        if (!left)
+            return null;
+        while (i < s.length && (s[i] === "*" || s[i] === "/")) {
+            const op = s[i++];
+            const right = parseUnary();
+            if (!right)
+                return null;
+            left = { kind: "bin", op, l: left, r: right };
+        }
+        return left;
+    };
+    const parseUnary = () => {
+        if (s[i] === "+") {
+            i++;
+            return parseUnary();
+        }
+        if (s[i] === "-") {
+            i++;
+            const inner = parseUnary();
+            return inner ? { kind: "bin", op: "*", l: { kind: "num", v: -1 }, r: inner } : null;
+        }
+        return parsePow();
+    };
+    const parsePow = () => {
+        const base = parseAtom();
+        if (!base)
+            return null;
+        if (s[i] === "^") {
+            i++;
+            const exp = parseUnary();
+            if (!exp)
+                return null;
+            return { kind: "bin", op: "^", l: base, r: exp };
+        }
+        return base;
+    };
+    const parseAtom = () => {
+        if (s[i] === "(") {
+            i++;
+            const e = parseAdd();
+            if (!e || s[i] !== ")")
+                return null;
+            i++;
+            return e;
+        }
+        const numM = /^\d+(?:\.\d+)?/.exec(s.slice(i));
+        if (numM) {
+            i += numM[0].length;
+            return { kind: "num", v: Number(numM[0]) };
+        }
+        const fnM = /^(sin|cos|tan|sec|exp|ln|sqrt)\(/i.exec(s.slice(i));
+        if (fnM) {
+            const fnName = fnM[1].toLowerCase();
+            i += fnM[1].length + 1;
+            const arg = parseAdd();
+            if (!arg || s[i] !== ")")
+                return null;
+            i++;
+            return { kind: "fn", name: fnName, arg };
+        }
+        if (s[i] === "e" && s[i + 1] === "^") {
+            i += 2;
+            const exp = parseUnary();
+            return exp ? { kind: "fn", name: "exp", arg: exp } : null;
+        }
+        if (s[i] === "x" || s[i] === "X") {
+            i++;
+            return { kind: "var" };
+        }
+        return null;
+    };
+    const ast = parseAdd();
+    return ast && i === s.length ? ast : null;
+}
+function evalSymNode(n, x) {
+    if (n.kind === "num")
+        return n.v;
+    if (n.kind === "var")
+        return x;
+    if (n.kind === "fn") {
+        const a = evalSymNode(n.arg, x);
+        switch (n.name) {
+            case "sin":
+                return Math.sin(a);
+            case "cos":
+                return Math.cos(a);
+            case "tan":
+                return Math.tan(a);
+            case "sec":
+                return 1 / Math.cos(a);
+            case "exp":
+                return Math.exp(a);
+            case "ln":
+                return Math.log(a);
+            case "sqrt":
+                return Math.sqrt(a);
+        }
+    }
+    const l = evalSymNode(n.l, x);
+    const r = evalSymNode(n.r, x);
+    switch (n.op) {
+        case "+":
+            return l + r;
+        case "-":
+            return l - r;
+        case "*":
+            return l * r;
+        case "/":
+            return l / r;
+        case "^":
+            return Math.pow(l, r);
+    }
+}
+function hasSymVar(n) {
+    if (n.kind === "num")
+        return false;
+    if (n.kind === "var")
+        return true;
+    if (n.kind === "fn")
+        return hasSymVar(n.arg);
+    return hasSymVar(n.l) || hasSymVar(n.r);
+}
+function simpSym(n) {
+    if (n.kind === "num" || n.kind === "var")
+        return n;
+    if (n.kind === "fn") {
+        const a = simpSym(n.arg);
+        if (a.kind === "num") {
+            const v = evalSymNode({ kind: "fn", name: n.name, arg: a }, 0);
+            if (Number.isFinite(v) && Math.abs(v - Math.round(v)) < 1e-12)
+                return { kind: "num", v: Math.round(v) };
+        }
+        return { kind: "fn", name: n.name, arg: a };
+    }
+    const l = simpSym(n.l);
+    const r = simpSym(n.r);
+    if (l.kind === "num" && r.kind === "num") {
+        const v = evalSymNode({ kind: "bin", op: n.op, l, r }, 0);
+        if (Number.isFinite(v) && (n.op !== "/" || Math.abs(v - Math.round(v * 1000) / 1000) < 1e-12)) {
+            return { kind: "num", v };
+        }
+    }
+    if (n.op === "+") {
+        if (l.kind === "num" && l.v === 0)
+            return r;
+        if (r.kind === "num" && r.v === 0)
+            return l;
+        if (r.kind === "bin" && r.op === "*" && r.l.kind === "num" && r.l.v < 0) {
+            return simpSym({
+                kind: "bin",
+                op: "-",
+                l,
+                r: r.l.v === -1 ? r.r : { kind: "bin", op: "*", l: { kind: "num", v: -r.l.v }, r: r.r },
+            });
+        }
+    }
+    if (n.op === "-") {
+        if (r.kind === "num" && r.v === 0)
+            return l;
+        if (l.kind === "num" && l.v === 0)
+            return simpSym({ kind: "bin", op: "*", l: { kind: "num", v: -1 }, r });
+    }
+    if (n.op === "*") {
+        if ((l.kind === "num" && l.v === 0) || (r.kind === "num" && r.v === 0))
+            return { kind: "num", v: 0 };
+        if (l.kind === "num" && l.v === 1)
+            return r;
+        if (r.kind === "num" && r.v === 1)
+            return l;
+        if (r.kind === "num" && l.kind !== "num")
+            return simpSym({ kind: "bin", op: "*", l: r, r: l });
+        if (l.kind === "num" && r.kind === "bin" && r.op === "*" && r.l.kind === "num") {
+            return simpSym({ kind: "bin", op: "*", l: { kind: "num", v: l.v * r.l.v }, r: r.r });
+        }
+    }
+    if (n.op === "/") {
+        if (l.kind === "num" && l.v === 0)
+            return { kind: "num", v: 0 };
+        if (r.kind === "num" && r.v === 1)
+            return l;
+    }
+    if (n.op === "^") {
+        if (r.kind === "num" && r.v === 0)
+            return { kind: "num", v: 1 };
+        if (r.kind === "num" && r.v === 1)
+            return l;
+        if (l.kind === "num" && l.v === 1)
+            return { kind: "num", v: 1 };
+    }
+    return { kind: "bin", op: n.op, l, r };
+}
+function diffSym(n) {
+    if (n.kind === "num")
+        return { kind: "num", v: 0 };
+    if (n.kind === "var")
+        return { kind: "num", v: 1 };
+    if (n.kind === "fn") {
+        const u = n.arg;
+        const du = diffSym(u);
+        let outer;
+        switch (n.name) {
+            case "sin":
+                outer = { kind: "fn", name: "cos", arg: u };
+                break;
+            case "cos":
+                outer = { kind: "bin", op: "*", l: { kind: "num", v: -1 }, r: { kind: "fn", name: "sin", arg: u } };
+                break;
+            case "tan":
+                outer = { kind: "bin", op: "^", l: { kind: "fn", name: "sec", arg: u }, r: { kind: "num", v: 2 } };
+                break;
+            case "sec":
+                outer = {
+                    kind: "bin",
+                    op: "*",
+                    l: { kind: "fn", name: "sec", arg: u },
+                    r: { kind: "fn", name: "tan", arg: u },
+                };
+                break;
+            case "exp":
+                outer = { kind: "fn", name: "exp", arg: u };
+                break;
+            case "ln":
+                return simpSym({ kind: "bin", op: "/", l: du, r: u });
+            case "sqrt":
+                return simpSym({
+                    kind: "bin",
+                    op: "/",
+                    l: du,
+                    r: { kind: "bin", op: "*", l: { kind: "num", v: 2 }, r: { kind: "fn", name: "sqrt", arg: u } },
+                });
+        }
+        return simpSym({ kind: "bin", op: "*", l: outer, r: du });
+    }
+    const { op, l, r } = n;
+    const dl = diffSym(l);
+    const dr = diffSym(r);
+    if (op === "+" || op === "-")
+        return simpSym({ kind: "bin", op, l: dl, r: dr });
+    if (op === "*") {
+        return simpSym({
+            kind: "bin",
+            op: "+",
+            l: { kind: "bin", op: "*", l: dl, r },
+            r: { kind: "bin", op: "*", l, r: dr },
+        });
+    }
+    if (op === "/") {
+        return simpSym({
+            kind: "bin",
+            op: "/",
+            l: {
+                kind: "bin",
+                op: "-",
+                l: { kind: "bin", op: "*", l: dl, r },
+                r: { kind: "bin", op: "*", l, r: dr },
+            },
+            r: { kind: "bin", op: "^", l: r, r: { kind: "num", v: 2 } },
+        });
+    }
+    // op === "^"
+    if (!hasSymVar(r)) {
+        const expMinus1 = simpSym({ kind: "bin", op: "-", l: r, r: { kind: "num", v: 1 } });
+        return simpSym({
+            kind: "bin",
+            op: "*",
+            l: { kind: "bin", op: "*", l: r, r: { kind: "bin", op: "^", l, r: expMinus1 } },
+            r: dl,
+        });
+    }
+    // General logarithmic derivative d/dx (l^r) = l^r * (r' * ln(l) + r * l' / l)
+    return simpSym({
+        kind: "bin",
+        op: "*",
+        l: n,
+        r: {
+            kind: "bin",
+            op: "+",
+            l: { kind: "bin", op: "*", l: dr, r: { kind: "fn", name: "ln", arg: l } },
+            r: { kind: "bin", op: "/", l: { kind: "bin", op: "*", l: r, r: dl }, r: l },
+        },
+    });
+}
+function formatSymNode(n, parentPrec = 0) {
+    if (n.kind === "num")
+        return fmtNum(n.v);
+    if (n.kind === "var")
+        return "x";
+    if (n.kind === "fn")
+        return `${n.name}(${formatSymNode(n.arg, 0)})`;
+    if (n.op === "*" && n.l.kind === "num" && n.l.v === -1) {
+        const inner = formatSymNode(n.r, 3);
+        return parentPrec > 2 ? `(-${inner})` : `-${inner}`;
+    }
+    const prec = n.op === "+" || n.op === "-" ? 1 : n.op === "*" || n.op === "/" ? 2 : 4;
+    const ls = formatSymNode(n.l, prec);
+    const rs = formatSymNode(n.r, n.op === "-" || n.op === "/" ? prec + 1 : prec);
+    const raw = n.op === "+" || n.op === "-" ? `${ls} ${n.op} ${rs}` : `${ls}${n.op}${rs}`;
+    return prec < parentPrec ? `(${raw})` : raw;
+}
+function trySolveGeneralSymbolicDerivative(cleanedPrompt) {
+    const m = /\b(?:derivative\s+of|differentiate|d\/dx(?:\s+of)?)\s+(?:f\(x\)\s*=\s*|y\s*=\s*)?([^\r\n?.!]+?)[?.!]*$/i.exec(cleanedPrompt);
+    if (!m || !m[1])
+        return null;
+    const rawExpr = m[1].trim();
+    const ast = parseSymExpr(rawExpr);
+    if (!ast)
+        return null;
+    const deriv = simpSym(diffSym(ast));
+    // Independent central finite-difference numerical verification at a regular probe point
+    let verifiedNote = "";
+    for (const x0 of [1.2, 0.7, 2.1]) {
+        const h = 1e-6;
+        const fp = evalSymNode(ast, x0 + h);
+        const fm = evalSymNode(ast, x0 - h);
+        const symVal = evalSymNode(deriv, x0);
+        if (Number.isFinite(fp) && Number.isFinite(fm) && Number.isFinite(symVal)) {
+            const fd = (fp - fm) / (2 * h);
+            if (Math.abs(fd - symVal) > Math.max(1e-4, 1e-4 * Math.abs(symVal))) {
+                return null; // Fail-closed if finite-difference disagrees with symbolic derivative!
+            }
+            verifiedNote = `\n• **Finite-Difference Verification ($x_0 = ${x0}$):** $f'(${x0}) = ${fmtNum(symVal, 6)}$ ($|\\Delta_{\\text{FD}}| = ${Math.abs(fd - symVal).toExponential(2)}$)`;
+            break;
+        }
+    }
+    const fStr = formatSymNode(ast);
+    const dStr = formatSymNode(deriv);
+    return {
+        handled: true,
+        route: "math:symbolic_calculus",
+        answer: `For $f(x) = ${fStr}$:\n\n• **Symbolic Derivative:** $\\frac{d}{dx}\\Big(${fStr}\\Big) =$ **\`${dStr}\`**${verifiedNote}`,
     };
 }
 function factorizePositiveInt(n) {

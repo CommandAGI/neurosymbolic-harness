@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 268 structural families (Wave 160!)
-                variant = (i // 2) % 264
+                # Genuinely understood across 280 structural families (Wave 166!)
+                variant = (i // 2) % 276
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1246,6 +1246,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w155_ok[variant - 251]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 263 <= variant <= 274:
+                    w161_ok = [
+                        "A mass-transfer boundary layer has mass-transfer coefficient 2 mm/s, length 10 mm, and diffusivity 0.5 mm^2/s. Sherwood number is 40.",
+                        "A PERT three-point distribution has optimistic bound 2, most-likely mode 5, and pessimistic bound 14. PERT mean is 6.",
+                        "A solute-laden fluid has kinematic viscosity 1.5 mm^2/s and mass diffusivity 0.003 mm^2/s. Schmidt number is 500.",
+                        "A log-uniform distribution spans minimum 2 to maximum 8. Log-uniform mean is 4.3281.",
+                        "A reacting gas mixture has thermal diffusivity 21 mm^2/s and mass diffusivity 15 mm^2/s. Lewis number is 1.4.",
+                        "A continuous flow reactor has first-order rate constant 0.4 1/s and residence time 5 s. Damkohler number is 2.",
+                        "A pore-scale two-phase flow has viscosity 36 mPa*s, front speed 100 mm/s, and interfacial tension 0.072 N/m. Capillary number is 0.05.",
+                        "A jetted ink droplet has viscosity 15 mPa*s, density 1000 kg/m3, surface tension 0.09 N/m, and diameter 1 mm. Ohnesorge number is 0.05.",
+                        "A viscoelastic polymer melt has relaxation time 120 ms and observation time 40 ms. Deborah number is 3.",
+                        "A geophysical planetary current has speed 10 m/s, length scale 1000 km, and Coriolis parameter 0.0001 1/s. Rossby number is 0.1.",
+                        "A rotating ocean layer has eddy viscosity 0.02 m^2/s, Coriolis parameter 0.0001 1/s, and depth 100 m. Ekman number is 0.02.",
+                        "A liquid-metal MHD duct has magnetic field 2 T, half-width 0.05 m, electrical conductivity 10000 S/m, and dynamic viscosity 0.0025 Pa*s. Hartmann number is 200.",
+                    ]
+                    txt = w161_ok[variant - 263]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1341,8 +1358,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 268 physical/conservation/bound laws (Wave 160!)
-                sub = (i // 8) % 260
+                # Quantitative inconsistency across 280 physical/conservation/bound laws (Wave 166!)
+                sub = (i // 8) % 272
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1879,6 +1896,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A convective boundary layer has film coefficient 120 W/(m^2*K), plate length 50 mm, and fluid conductivity 0.6 W/(m*K). Nusselt number is 18.",
                     ]
                     txt = w155_bad[sub - 247]
+                elif 259 <= sub <= 270:
+                    w161_bad = [
+                        "A mass-transfer boundary layer has mass-transfer coefficient 2 mm/s, length 10 mm, and diffusivity 0.5 mm^2/s. Sherwood number is 25.",
+                        "A PERT three-point distribution has optimistic bound 2, most-likely mode 5, and pessimistic bound 14. PERT mean is 9.",
+                        "A solute-laden fluid has kinematic viscosity 1.5 mm^2/s and mass diffusivity 0.003 mm^2/s. Schmidt number is 200.",
+                        "A log-uniform distribution spans minimum 2 to maximum 8. Log-uniform mean is 5.",
+                        "A reacting gas mixture has thermal diffusivity 21 mm^2/s and mass diffusivity 15 mm^2/s. Lewis number is 2.5.",
+                        "A continuous flow reactor has first-order rate constant 0.4 1/s and residence time 5 s. Damkohler number is 4.5.",
+                        "A pore-scale two-phase flow has viscosity 36 mPa*s, front speed 100 mm/s, and interfacial tension 0.072 N/m. Capillary number is 0.2.",
+                        "A jetted ink droplet has viscosity 15 mPa*s, density 1000 kg/m3, surface tension 0.09 N/m, and diameter 1 mm. Ohnesorge number is 0.25.",
+                        "A viscoelastic polymer melt has relaxation time 120 ms and observation time 40 ms. Deborah number is 1.5.",
+                        "A geophysical planetary current has speed 10 m/s, length scale 1000 km, and Coriolis parameter 0.0001 1/s. Rossby number is 0.4.",
+                        "A rotating ocean layer has eddy viscosity 0.02 m^2/s, Coriolis parameter 0.0001 1/s, and depth 100 m. Ekman number is 0.1.",
+                        "A liquid-metal MHD duct has magnetic field 2 T, half-width 0.05 m, electrical conductivity 10000 S/m, and dynamic viscosity 0.0025 Pa*s. Hartmann number is 80.",
+                    ]
+                    txt = w161_bad[sub - 259]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 25192;
+  const totalFamilies = 26320;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 268;
+    const kind = i % 280;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -3940,6 +3940,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W155_160_SFT[kind - 256];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 268 && kind <= 279) {
+      const W161_166_SFT = [
+        [
+          "A mass-transfer boundary layer has mass-transfer coefficient 2 mm/s, length 10 mm, and diffusivity 0.5 mm^2/s. Sherwood number is 25.",
+          "Sherwood number is 40",
+          "sherwood_convective_mass_and_repair",
+        ],
+        [
+          "A PERT three-point distribution has optimistic bound 2, most-likely mode 5, and pessimistic bound 14. PERT mean is 9.",
+          "PERT mean is 6",
+          "pert_beta_mean_and_repair",
+        ],
+        [
+          "A solute-laden fluid has kinematic viscosity 1.5 mm^2/s and mass diffusivity 0.003 mm^2/s. Schmidt number is 200.",
+          "Schmidt number is 500",
+          "schmidt_momentum_mass_and_repair",
+        ],
+        [
+          "A log-uniform distribution spans minimum 2 to maximum 8. Log-uniform mean is 5.",
+          "Log-uniform mean is 4.3281",
+          "log_uniform_reciprocal_mean_and_repair",
+        ],
+        [
+          "A reacting gas mixture has thermal diffusivity 21 mm^2/s and mass diffusivity 15 mm^2/s. Lewis number is 2.5.",
+          "Lewis number is 1.4",
+          "lewis_thermal_mass_and_repair",
+        ],
+        [
+          "A continuous flow reactor has first-order rate constant 0.4 1/s and residence time 5 s. Damkohler number is 4.5.",
+          "Damkohler number is 2",
+          "damkohler_reaction_residence_and_repair",
+        ],
+        [
+          "A pore-scale two-phase flow has viscosity 36 mPa*s, front speed 100 mm/s, and interfacial tension 0.072 N/m. Capillary number is 0.2.",
+          "Capillary number is 0.05",
+          "capillary_viscous_interfacial_and_repair",
+        ],
+        [
+          "A jetted ink droplet has viscosity 15 mPa*s, density 1000 kg/m3, surface tension 0.09 N/m, and diameter 1 mm. Ohnesorge number is 0.25.",
+          "Ohnesorge number is 0.05",
+          "ohnesorge_viscous_capillary_and_repair",
+        ],
+        [
+          "A viscoelastic polymer melt has relaxation time 120 ms and observation time 40 ms. Deborah number is 1.5.",
+          "Deborah number is 3",
+          "deborah_viscoelastic_relaxation_and_repair",
+        ],
+        [
+          "A geophysical planetary current has speed 10 m/s, length scale 1000 km, and Coriolis parameter 0.0001 1/s. Rossby number is 0.4.",
+          "Rossby number is 0.1",
+          "rossby_coriolis_geophysical_and_repair",
+        ],
+        [
+          "A rotating ocean layer has eddy viscosity 0.02 m^2/s, Coriolis parameter 0.0001 1/s, and depth 100 m. Ekman number is 0.1.",
+          "Ekman number is 0.02",
+          "ekman_rotating_viscous_and_repair",
+        ],
+        [
+          "A liquid-metal MHD duct has magnetic field 2 T, half-width 0.05 m, electrical conductivity 10000 S/m, and dynamic viscosity 0.0025 Pa*s. Hartmann number is 80.",
+          "Hartmann number is 200",
+          "hartmann_mhd_lorentz_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W161_166_SFT[kind - 268];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);
