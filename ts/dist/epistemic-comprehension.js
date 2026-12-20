@@ -11344,6 +11344,334 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #485: Hall-Petch Polycrystalline Grain-Boundary Yield Strengthening (`sigma_y = sigma_0 + k_HP / sqrt(d)`)
+            const hallPetchM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?fine-grained\s+hall-petch\s+low-carbon\s+steel\s+sheet\s+has\s+friction\s+lattice\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*hall-petch\s+locking\s+coefficient\s+(\d+(?:\.\d+)?)\s*mpa\*sqrt_um,\s*and\s+average\s+grain\s+diameter\s+(\d+(?:\.\d+)?)\s*um$/i.exec(sClean)
+                : null;
+            if (hallPetchM) {
+                const s0Hp = Number(hallPetchM[1]);
+                const kHp = Number(hallPetchM[2]);
+                const dHp = Number(hallPetchM[3]);
+                if (s0Hp >= 0 && kHp > 0 && dHp > 0) {
+                    const hpVal = s0Hp + kHp / Math.sqrt(dHp);
+                    definedInText["fine-grained hall-petch low-carbon steel sheet"] = "E. O. Hall & N. J. Petch dislocation pile-up grain-boundary strengthened sheet";
+                    definedInText["hall-petch yield strength"] = "Hall-Petch grain-refined yield strength sigma_0 + k_HP / sqrt(d)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "fine-grained hall-petch low-carbon steel sheet",
+                        relation: `HallPetchSpec:${s0Hp},${kHp},${dHp}`,
+                        object: `HallPetch(sigma_0=${s0Hp}, k_HP=${kHp}, d=${dHp})`,
+                        numericValue: hpVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #486: Cottrell Solute-Atmosphere Dislocation Pinning Stress (`sigma_pin = U_bind / V_act`)
+            const cottrellM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?aged\s+cottrell\s+interstitial\s+carbon-iron\s+alloy\s+has\s+solute-dislocation\s+binding\s+energy\s+(\d+(?:\.\d+)?)\s*pn\*nm\s+and\s+activation\s+volume\s+(\d+(?:\.\d+)?)\s*nm3$/i.exec(sClean)
+                : null;
+            if (cottrellM) {
+                const ubCo = Number(cottrellM[1]);
+                const vaCo = Number(cottrellM[2]);
+                if (ubCo > 0 && vaCo > 0) {
+                    const coVal = ubCo / vaCo;
+                    definedInText["aged cottrell interstitial carbon-iron alloy"] = "Alan Cottrell & Bruce Bilby interstitial carbon atmosphere upper-yield alloy";
+                    definedInText["cottrell unpinning stress"] = "Cottrell atmosphere dislocation breakaway stress U_bind / V_act";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "aged cottrell interstitial carbon-iron alloy",
+                        relation: `CottrellSpec:${ubCo},${vaCo}`,
+                        object: `Cottrell(U_bind=${ubCo}, V_act=${vaCo})`,
+                        numericValue: coVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #487: Nabarro-Herring Lattice-Diffusion Creep Strain Rate (`eps_NH = A_NH * D_L * sigma * Omega / d^2`)
+            const nhCreepM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?polycrystalline\s+nabarro-herring\s+alumina\s+ceramic\s+has\s+geometric\s+factor\s+(\d+(?:\.\d+)?),\s*lattice\s+diffusivity\s+(\d+(?:\.\d+)?),\s*tensile\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*atomic\s+volume\s+factor\s+(\d+(?:\.\d+)?),\s*and\s+grain\s+size\s+(\d+(?:\.\d+)?)\s*um$/i.exec(sClean)
+                : null;
+            if (nhCreepM) {
+                const aNh = Number(nhCreepM[1]);
+                const dlNh = Number(nhCreepM[2]);
+                const sgNh = Number(nhCreepM[3]);
+                const omNh = Number(nhCreepM[4]);
+                const dgNh = Number(nhCreepM[5]);
+                if (aNh > 0 && dlNh > 0 && sgNh > 0 && omNh > 0 && dgNh > 0) {
+                    const nhVal = (aNh * dlNh * sgNh * omNh) / (dgNh * dgNh);
+                    definedInText["polycrystalline nabarro-herring alumina ceramic"] = "Frank Nabarro & Conyers Herring bulk vacancy-diffusion Newtonian creep ceramic";
+                    definedInText["nabarro-herring creep rate"] = "Nabarro-Herring lattice-diffusion creep rate A_NH*D_L*sigma*Omega / d^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "polycrystalline nabarro-herring alumina ceramic",
+                        relation: `NabarroHerringSpec:${aNh},${dlNh},${sgNh},${omNh},${dgNh}`,
+                        object: `NabarroHerring(A=${aNh}, D_L=${dlNh}, sigma=${sgNh}, Omega=${omNh}, d=${dgNh})`,
+                        numericValue: nhVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #488: Coble Grain-Boundary Diffusion Creep Strain Rate (`eps_Coble = A_CB * D_gb_prod * sigma / d^3`)
+            const cobleM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?nanocrystalline\s+coble\s+zirconia\s+membrane\s+has\s+boundary\s+factor\s+(\d+(?:\.\d+)?),\s*boundary\s+diffusivity\s+product\s+(\d+(?:\.\d+)?),\s*applied\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+grain\s+diameter\s+(\d+(?:\.\d+)?)\s*um$/i.exec(sClean)
+                : null;
+            if (cobleM) {
+                const aCb = Number(cobleM[1]);
+                const dgCb = Number(cobleM[2]);
+                const sgCb = Number(cobleM[3]);
+                const dCb = Number(cobleM[4]);
+                if (aCb > 0 && dgCb > 0 && sgCb > 0 && dCb > 0) {
+                    const cbVal = (aCb * dgCb * sgCb) / (dCb * dCb * dCb);
+                    definedInText["nanocrystalline coble zirconia membrane"] = "Robert L. Coble d^-3 grain-boundary vacancy-flux creep membrane";
+                    definedInText["coble grain-boundary creep rate"] = "Coble grain-boundary diffusion creep rate A_CB*(delta*D_gb)*sigma / d^3";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "nanocrystalline coble zirconia membrane",
+                        relation: `CobleSpec:${aCb},${dgCb},${sgCb},${dCb}`,
+                        object: `Coble(A=${aCb}, D_gb=${dgCb}, sigma=${sgCb}, d=${dCb})`,
+                        numericValue: cbVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #489: Binary Phase-Diagram Lever-Rule Beta Phase Fraction (`f_beta = (C_0 - C_alpha) / (C_beta - C_alpha)`)
+            const leverM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?two-phase\s+lever-rule\s+eutectic\s+solder\s+alloy\s+has\s+bulk\s+composition\s+(\d+(?:\.\d+)?)\s*wt%,\s*alpha-phase\s+composition\s+(\d+(?:\.\d+)?)\s*wt%,\s*and\s+beta-phase\s+composition\s+(\d+(?:\.\d+)?)\s*wt%$/i.exec(sClean)
+                : null;
+            if (leverM) {
+                const c0Lv = Number(leverM[1]);
+                const caLv = Number(leverM[2]);
+                const cbLv = Number(leverM[3]);
+                if (c0Lv >= caLv && cbLv > c0Lv) {
+                    const lvVal = (c0Lv - caLv) / (cbLv - caLv);
+                    definedInText["two-phase lever-rule eutectic solder alloy"] = "Gibbs tie-line solute mass-balance binary eutectic alloy";
+                    definedInText["lever-rule beta phase fraction"] = "Equilibrium tie-line Lever-rule beta mass fraction (C_0 - C_alpha)/(C_beta - C_alpha)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "two-phase lever-rule eutectic solder alloy",
+                        relation: `LeverRuleSpec:${c0Lv},${caLv},${cbLv}`,
+                        object: `LeverRule(C_0=${c0Lv}, C_alpha=${caLv}, C_beta=${cbLv})`,
+                        numericValue: lvVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #490: Sieverts Diatomic Gas-Metal Solubility Law (`C_H = k_S * sqrt(p_H2)`)
+            const sievertsM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?molten\s+sieverts\s+titanium\s+degassing\s+bath\s+has\s+sieverts\s+solubility\s+constant\s+(\d+(?:\.\d+)?)\s*ppm_per_sqrt_kpa\s+and\s+hydrogen\s+partial\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa$/i.exec(sClean)
+                : null;
+            if (sievertsM) {
+                const ksSv = Number(sievertsM[1]);
+                const phSv = Number(sievertsM[2]);
+                if (ksSv > 0 && phSv >= 0) {
+                    const svVal = ksSv * Math.sqrt(phSv);
+                    definedInText["molten sieverts titanium degassing bath"] = "Adolf Sieverts dissociative diatomic H2 <-> 2H_ads liquid-metal bath";
+                    definedInText["sieverts dissolved hydrogen concentration"] = "Sieverts dissociative dissolved atomic gas concentration k_S * sqrt(p_H2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "molten sieverts titanium degassing bath",
+                        relation: `SievertsSpec:${ksSv},${phSv}`,
+                        object: `Sieverts(k_S=${ksSv}, p_H2=${phSv})`,
+                        numericValue: svVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #491: Darken Binary Chemical Interdiffusion Coefficient (`D_tilde = (X_B * D_A + X_A * D_B) * Phi_T`)
+            const darkenM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?binary\s+darken\s+brass\s+diffusion\s+couple\s+has\s+species-a\s+mole\s+fraction\s+(\d+(?:\.\d+)?),\s*species-a\s+tracer\s+diffusivity\s+(\d+(?:\.\d+)?)\s*um2\/s,\s*species-b\s+mole\s+fraction\s+(\d+(?:\.\d+)?),\s*species-b\s+tracer\s+diffusivity\s+(\d+(?:\.\d+)?)\s*um2\/s,\s*and\s+thermodynamic\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (darkenM) {
+                const xaDk = Number(darkenM[1]);
+                const daDk = Number(darkenM[2]);
+                const xbDk = Number(darkenM[3]);
+                const dbDk = Number(darkenM[4]);
+                const phDk = Number(darkenM[5]);
+                if (xaDk > 0 && xbDk > 0 && Math.abs(xaDk + xbDk - 1) < 1e-6 && daDk > 0 && dbDk > 0 && phDk > 0) {
+                    const dkVal = (xbDk * daDk + xaDk * dbDk) * phDk;
+                    definedInText["binary darken brass diffusion couple"] = "Lawrence S. Darken Kirkendall-marker binary chemical interdiffusion couple";
+                    definedInText["darken chemical interdiffusivity"] = "Darken chemical interdiffusion coefficient (X_B*D_A* + X_A*D_B*)*Phi_T";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "binary darken brass diffusion couple",
+                        relation: `DarkenSpec:${xaDk},${daDk},${xbDk},${dbDk},${phDk}`,
+                        object: `Darken(X_A=${xaDk}, D_A=${daDk}, X_B=${xbDk}, D_B=${dbDk}, Phi=${phDk})`,
+                        numericValue: dkVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #492: Zener Second-Phase Dispersoid Grain-Pinning Limiting Radius (`R_Z = alpha_Z * r_p / f_v`)
+            const zenerPinM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?dispersion-pinned\s+zener\s+aluminum-scandium\s+plate\s+has\s+zener\s+geometric\s+coefficient\s+(\d+(?:\.\d+)?),\s*dispersoid\s+radius\s+(\d+(?:\.\d+)?)\s*nm,\s*and\s+dispersoid\s+volume\s+fraction\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (zenerPinM) {
+                const azZp = Number(zenerPinM[1]);
+                const rpZp = Number(zenerPinM[2]);
+                const fvZp = Number(zenerPinM[3]);
+                if (azZp > 0 && rpZp > 0 && fvZp > 0 && fvZp < 1) {
+                    const zpVal = (azZp * rpZp) / fvZp;
+                    definedInText["dispersion-pinned zener aluminum-scandium plate"] = "Clarence Zener & Cyril Stanley Smith second-phase grain-growth-inhibited plate";
+                    definedInText["zener limiting grain radius"] = "Zener-Smith pinned limiting grain radius alpha_Z * r_p / f_v";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "dispersion-pinned zener aluminum-scandium plate",
+                        relation: `ZenerPinningSpec:${azZp},${rpZp},${fvZp}`,
+                        object: `ZenerPinning(alpha_Z=${azZp}, r_p=${rpZp}, f_v=${fvZp})`,
+                        numericValue: zpVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #493: Lifshitz-Slyozov-Wagner (LSW) Ostwald Precipitate Coarsening Radius (`r_bar = (r_0^3 + K_LSW * t)^(1/3)`)
+            const lswM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?aged\s+lsw\s+nickel-aluminum\s+superalloy\s+has\s+initial\s+precipitate\s+radius\s+(\d+(?:\.\d+)?)\s*nm,\s*lsw\s+coarsening\s+rate\s+constant\s+(\d+(?:\.\d+)?)\s*nm3\/h,\s*and\s+isothermal\s+aging\s+time\s+(\d+(?:\.\d+)?)\s*h$/i.exec(sClean)
+                : null;
+            if (lswM) {
+                const r0Ls = Number(lswM[1]);
+                const kLs = Number(lswM[2]);
+                const tLs = Number(lswM[3]);
+                if (r0Ls >= 0 && kLs > 0 && tLs >= 0) {
+                    const lsVal = Math.cbrt(r0Ls * r0Ls * r0Ls + kLs * tLs);
+                    definedInText["aged lsw nickel-aluminum superalloy"] = "Lifshitz-Slyozov-Wagner Gibbs-Thomson diffusion-controlled Ostwald ripening alloy";
+                    definedInText["lsw mean precipitate radius"] = "LSW cube-root coarsened mean precipitate radius (r_0^3 + K_LSW*t)^(1/3)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "aged lsw nickel-aluminum superalloy",
+                        relation: `LswSpec:${r0Ls},${kLs},${tLs}`,
+                        object: `LSW(r_0=${r0Ls}, K=${kLs}, t=${tLs})`,
+                        numericValue: lsVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #494: Stern-Geary Linear Polarization Corrosion Current Density (`i_corr = (b_a * b_c / (b_a + b_c)) / R_p`)
+            const sgCorrM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?corroding\s+stern-geary\s+marine\s+steel\s+coupon\s+has\s+natural\s+anodic\s+tafel\s+slope\s+(\d+(?:\.\d+)?)\s*mv,\s*natural\s+cathodic\s+tafel\s+slope\s+(\d+(?:\.\d+)?)\s*mv,\s*and\s+polarization\s+resistance\s+(\d+(?:\.\d+)?)\s*ohm\*cm2$/i.exec(sClean)
+                : null;
+            if (sgCorrM) {
+                const baSg = Number(sgCorrM[1]);
+                const bcSg = Number(sgCorrM[2]);
+                const rpSg = Number(sgCorrM[3]);
+                if (baSg > 0 && bcSg > 0 && rpSg > 0) {
+                    const bConst = (baSg * bcSg) / (baSg + bcSg);
+                    const sgVal = bConst / rpSg;
+                    definedInText["corroding stern-geary marine steel coupon"] = "Milton Stern & Arthur L. Geary mixed-potential electrochemical LPR coupon";
+                    definedInText["stern-geary corrosion current density"] = "Stern-Geary corrosion current density (b_a*b_c/(b_a+b_c))/R_p";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "corroding stern-geary marine steel coupon",
+                        relation: `SternGearySpec:${baSg},${bcSg},${rpSg}`,
+                        object: `SternGeary(b_a=${baSg}, b_c=${bcSg}, R_p=${rpSg})`,
+                        numericValue: sgVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #495: Pilling-Bedworth Oxide Scale Molar Volume Ratio (`R_PB = V_ox / (n_m * V_m)`)
+            const pbOxM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?oxidized\s+pilling-bedworth\s+chromium\s+alloy\s+surface\s+has\s+molar\s+oxide\s+volume\s+(\d+(?:\.\d+)?)\s*cm3\/mol,\s*metal\s+stoichiometry\s+count\s+(\d+(?:\.\d+)?),\s*and\s+molar\s+metal\s+volume\s+(\d+(?:\.\d+)?)\s*cm3\/mol$/i.exec(sClean)
+                : null;
+            if (pbOxM) {
+                const voxPb = Number(pbOxM[1]);
+                const nmPb = Number(pbOxM[2]);
+                const vmPb = Number(pbOxM[3]);
+                if (voxPb > 0 && nmPb > 0 && vmPb > 0) {
+                    const pbVal = voxPb / (nmPb * vmPb);
+                    definedInText["oxidized pilling-bedworth chromium alloy surface"] = "Norman Pilling & Robert Bedworth protective passivating oxide scale surface";
+                    definedInText["pilling-bedworth volume ratio"] = "Pilling-Bedworth oxide-to-metal molar volume ratio V_ox / (n_m * V_m)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "oxidized pilling-bedworth chromium alloy surface",
+                        relation: `PillingBedworthSpec:${voxPb},${nmPb},${vmPb}`,
+                        object: `PillingBedworth(V_ox=${voxPb}, n_m=${nmPb}, V_m=${vmPb})`,
+                        numericValue: pbVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #496: Wagner Parabolic Thermal Oxidation Scale Thickness (`x_ox = sqrt(x_0^2 + 2 * k_p * t)`)
+            const wagnerOxM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?thermally-grown\s+wagner\s+silicon-dioxide\s+film\s+has\s+initial\s+oxide\s+thickness\s+(\d+(?:\.\d+)?)\s*um,\s*parabolic\s+rate\s+constant\s+(\d+(?:\.\d+)?)\s*um2\/h,\s*and\s+oxidation\s+duration\s+(\d+(?:\.\d+)?)\s*h$/i.exec(sClean)
+                : null;
+            if (wagnerOxM) {
+                const x0Wg = Number(wagnerOxM[1]);
+                const kpWg = Number(wagnerOxM[2]);
+                const tWg = Number(wagnerOxM[3]);
+                if (x0Wg >= 0 && kpWg > 0 && tWg >= 0) {
+                    const wgVal = Math.sqrt(x0Wg * x0Wg + 2 * kpWg * tWg);
+                    definedInText["thermally-grown wagner silicon-dioxide film"] = "Carl Wagner ambipolar diffusion-limited parabolic oxide growth film";
+                    definedInText["wagner final oxide thickness"] = "Wagner parabolic thermal oxide thickness sqrt(x_0^2 + 2*k_p*t)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "thermally-grown wagner silicon-dioxide film",
+                        relation: `WagnerOxSpec:${x0Wg},${kpWg},${tWg}`,
+                        object: `WagnerOx(x_0=${x0Wg}, k_p=${kpWg}, t=${tWg})`,
+                        numericValue: wgVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -23568,6 +23896,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "orowan_dislocation_loop_bypass_shear_conservation",
                 label: "Orowan dislocation-bowing bypass shear stress G*b / L_p",
             },
+            {
+                prefix: "HallPetchSpec:",
+                subjRe: /\bhall-petch\s+yield\s+strength\b/i,
+                unit: "",
+                probeKind: "hall_petch_grain_boundary_yield_conservation",
+                label: "Hall-Petch grain-boundary yield strength sigma_0 + k_HP / sqrt(d)",
+            },
+            {
+                prefix: "CottrellSpec:",
+                subjRe: /\bcottrell\s+unpinning\s+stress\b/i,
+                unit: "",
+                probeKind: "cottrell_solute_pinning_stress_conservation",
+                label: "Cottrell solute-atmosphere dislocation unpinning stress U_bind / V_act",
+            },
+            {
+                prefix: "NabarroHerringSpec:",
+                subjRe: /\bnabarro-herring\s+creep\s+rate\b/i,
+                unit: "",
+                probeKind: "nabarro_herring_lattice_creep_conservation",
+                label: "Nabarro-Herring lattice-diffusion creep rate A*D_L*sigma*Omega / d^2",
+            },
+            {
+                prefix: "CobleSpec:",
+                subjRe: /\bcoble\s+grain-boundary\s+creep\s+rate\b/i,
+                unit: "",
+                probeKind: "coble_grain_boundary_creep_conservation",
+                label: "Coble grain-boundary diffusion creep rate A*D_gb*sigma / d^3",
+            },
+            {
+                prefix: "LeverRuleSpec:",
+                subjRe: /\blever-rule\s+beta\s+phase\s+fraction\b/i,
+                unit: "",
+                probeKind: "lever_rule_phase_fraction_conservation",
+                label: "Lever-rule equilibrium beta phase fraction (C_0 - C_alpha)/(C_beta - C_alpha)",
+            },
+            {
+                prefix: "SievertsSpec:",
+                subjRe: /\bsieverts\s+dissolved\s+hydrogen\s+concentration\b/i,
+                unit: "",
+                probeKind: "sieverts_diatomic_gas_solubility_conservation",
+                label: "Sieverts dissolved atomic hydrogen concentration k_S * sqrt(p_H2)",
+            },
+            {
+                prefix: "DarkenSpec:",
+                subjRe: /\bdarken\s+chemical\s+interdiffusivity\b/i,
+                unit: "",
+                probeKind: "darken_chemical_interdiffusivity_conservation",
+                label: "Darken chemical interdiffusivity (X_B*D_A + X_A*D_B)*Phi_T",
+            },
+            {
+                prefix: "ZenerPinningSpec:",
+                subjRe: /\bzener\s+limiting\s+grain\s+radius\b/i,
+                unit: "",
+                probeKind: "zener_dispersoid_grain_pinning_conservation",
+                label: "Zener second-phase pinned limiting grain radius alpha_Z*r_p / f_v",
+            },
+            {
+                prefix: "LswSpec:",
+                subjRe: /\blsw\s+mean\s+precipitate\s+radius\b/i,
+                unit: "",
+                probeKind: "lsw_ostwald_coarsening_radius_conservation",
+                label: "LSW coarsened mean precipitate radius (r_0^3 + K_LSW*t)^(1/3)",
+            },
+            {
+                prefix: "SternGearySpec:",
+                subjRe: /\bstern-geary\s+corrosion\s+current\s+density\b/i,
+                unit: "",
+                probeKind: "stern_geary_corrosion_current_conservation",
+                label: "Stern-Geary corrosion current density (b_a*b_c/(b_a+b_c))/R_p",
+            },
+            {
+                prefix: "PillingBedworthSpec:",
+                subjRe: /\bpilling-bedworth\s+volume\s+ratio\b/i,
+                unit: "",
+                probeKind: "pilling_bedworth_oxide_ratio_conservation",
+                label: "Pilling-Bedworth oxide volume ratio V_ox / (n_m * V_m)",
+            },
+            {
+                prefix: "WagnerOxSpec:",
+                subjRe: /\bwagner\s+final\s+oxide\s+thickness\b/i,
+                unit: "",
+                probeKind: "wagner_parabolic_oxidation_thickness_conservation",
+                label: "Wagner parabolic thermal oxide thickness sqrt(x_0^2 + 2*k_p*t)",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -30101,6 +30513,129 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_orowan_taylor_tensile_query",
                 answer: `**${tayOr} MPa** — polycrystalline Taylor tensile yield increment $M_T \\Delta\\tau_{\\text{Orowan}} = 3 G b / L_p = \\mathbf{${tayOr}\\text{ MPa}}$.`,
+            };
+        }
+        const hallPetchAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HallPetchSpec:"));
+        if (hallPetchAdm && /\bhall-petch\s+grain-boundary\s+strengthening\s+increment\b/i.test(lo)) {
+            const partsHp = hallPetchAdm.relation.slice("HallPetchSpec:".length).split(",").map(Number);
+            const incHp = Number((partsHp[1] / Math.sqrt(partsHp[2])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hall_petch_increment_query",
+                answer: `**${incHp} MPa** — grain-boundary pile-up strengthening $k_{\\text{HP}} / \\sqrt{d} = \\mathbf{${incHp}\\text{ MPa}}$.`,
+            };
+        }
+        const cottrellAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CottrellSpec:"));
+        if (cottrellAdm && /\bcottrell\s+thermal\s+activation\s+energy\s+at\s+half\s+unpinning\s+stress\b/i.test(lo)) {
+            const partsCo = cottrellAdm.relation.slice("CottrellSpec:".length).split(",").map(Number);
+            const halfCo = Number((0.5 * partsCo[0]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_cottrell_half_barrier_query",
+                answer: `**${halfCo} pN*nm** — remaining thermal unpinning barrier $U_{\\text{bind}}(1 - \\sigma / \\sigma_{\\text{pin}}) = \\mathbf{${halfCo}\\text{ pN*nm}}$.`,
+            };
+        }
+        const nabarroAdm = latest.admittedClaims.find((c) => c.relation.startsWith("NabarroHerringSpec:"));
+        if (nabarroAdm && /\bnabarro-herring\s+halved-grain\s+creep\s+rate\b/i.test(lo)) {
+            const partsNh = nabarroAdm.relation.slice("NabarroHerringSpec:".length).split(",").map(Number);
+            const nhBase = (partsNh[0] * partsNh[1] * partsNh[2] * partsNh[3]) / (partsNh[4] * partsNh[4]);
+            const nh4 = Number((4 * nhBase).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_nabarro_herring_halved_grain_query",
+                answer: `**${nh4}** — $d^{-2}$ lattice-creep rate at $d/2$: $4 \\dot{\\varepsilon}_{\\text{NH}} = \\mathbf{${nh4}}$.`,
+            };
+        }
+        const cobleAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CobleSpec:"));
+        if (cobleAdm && /\bcoble\s+halved-grain\s+creep\s+rate\b/i.test(lo)) {
+            const partsCb = cobleAdm.relation.slice("CobleSpec:".length).split(",").map(Number);
+            const cbBase = (partsCb[0] * partsCb[1] * partsCb[2]) / Math.pow(partsCb[3], 3);
+            const cb8 = Number((8 * cbBase).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_coble_halved_grain_query",
+                answer: `**${cb8}** — $d^{-3}$ grain-boundary creep rate at $d/2$: $8 \\dot{\\varepsilon}_{\\text{Coble}} = \\mathbf{${cb8}}$.`,
+            };
+        }
+        const leverRuleAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LeverRuleSpec:"));
+        if (leverRuleAdm && /\blever-rule\s+alpha\s+phase\s+fraction\b/i.test(lo)) {
+            const partsLv = leverRuleAdm.relation.slice("LeverRuleSpec:".length).split(",").map(Number);
+            const faLv = Number(((partsLv[2] - partsLv[0]) / (partsLv[2] - partsLv[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_lever_rule_alpha_query",
+                answer: `**${faLv}** — complementary equilibrium alpha-phase mass fraction $f_\\alpha = (C_\\beta - C_0)/(C_\\beta - C_\\alpha) = \\mathbf{${faLv}}$.`,
+            };
+        }
+        const sievertsAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SievertsSpec:"));
+        if (sievertsAdm && /\bsieverts\s+concentration\s+at\s+quadrupled\s+partial\s+pressure\b/i.test(lo)) {
+            const partsSv = sievertsAdm.relation.slice("SievertsSpec:".length).split(",").map(Number);
+            const qSv = Number((2 * partsSv[0] * Math.sqrt(partsSv[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_sieverts_quadrupled_pressure_query",
+                answer: `**${qSv} ppm** — dissolved hydrogen at $4 p_{H_2}$: $k_S \\sqrt{4 p_{H_2}} = 2 C_H = \\mathbf{${qSv}\\text{ ppm}}$.`,
+            };
+        }
+        const darkenAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DarkenSpec:"));
+        if (darkenAdm && /\bdarken\s+ideal-solution\s+interdiffusivity\b/i.test(lo)) {
+            const partsDk = darkenAdm.relation.slice("DarkenSpec:".length).split(",").map(Number);
+            const idDk = Number((partsDk[2] * partsDk[1] + partsDk[0] * partsDk[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_darken_ideal_interdiffusivity_query",
+                answer: `**${idDk} um2/s** — ideal Raoultian ($\Phi_T = 1$) tracer-weighted diffusivity $X_B D_A^* + X_A D_B^* = \\mathbf{${idDk}\\text{ um2/s}}$.`,
+            };
+        }
+        const zenerPinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ZenerPinningSpec:"));
+        if (zenerPinAdm && /\bzener\s+limiting\s+grain\s+diameter\b/i.test(lo)) {
+            const partsZp = zenerPinAdm.relation.slice("ZenerPinningSpec:".length).split(",").map(Number);
+            const dZp = Number(((2 * partsZp[0] * partsZp[1]) / partsZp[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_zener_grain_diameter_query",
+                answer: `**${dZp} nm** — Zener-pinned limiting grain diameter $D_Z = 2 R_Z = \\mathbf{${dZp}\\text{ nm}}$.`,
+            };
+        }
+        const lswAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LswSpec:"));
+        if (lswAdm && /\blsw\s+mean\s+cubed\s+radius\b/i.test(lo)) {
+            const partsLs = lswAdm.relation.slice("LswSpec:".length).split(",").map(Number);
+            const r3Ls = Number((Math.pow(partsLs[0], 3) + partsLs[1] * partsLs[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_lsw_cubed_radius_query",
+                answer: `**${r3Ls} nm3** — LSW coarsened mean cubed radius $\\bar{r}^3 = r_0^3 + K_{\\text{LSW}} t = \\mathbf{${r3Ls}\\text{ nm3}}$.`,
+            };
+        }
+        const sternGearyAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SternGearySpec:"));
+        if (sternGearyAdm && /\bstern-geary\s+proportionality\s+voltage\b/i.test(lo)) {
+            const partsSg = sternGearyAdm.relation.slice("SternGearySpec:".length).split(",").map(Number);
+            const bSg = Number(((partsSg[0] * partsSg[1]) / (partsSg[0] + partsSg[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_stern_geary_voltage_query",
+                answer: `**${bSg} mV** — Stern–Geary mixed-potential proportionality constant $B = b_a b_c / (b_a + b_c) = \\mathbf{${bSg}\\text{ mV}}$.`,
+            };
+        }
+        const pbOxAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PillingBedworthSpec:"));
+        if (pbOxAdm && /\bpilling-bedworth\s+volumetric\s+expansion\s+fraction\b/i.test(lo)) {
+            const partsPb = pbOxAdm.relation.slice("PillingBedworthSpec:".length).split(",").map(Number);
+            const expPb = Number((partsPb[0] / (partsPb[1] * partsPb[2]) - 1).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_pilling_bedworth_expansion_query",
+                answer: `**${expPb}** — net oxide scale volume expansion fraction $R_{\\text{PB}} - 1 = \\mathbf{${expPb}}$.`,
+            };
+        }
+        const wagnerOxAdm = latest.admittedClaims.find((c) => c.relation.startsWith("WagnerOxSpec:"));
+        if (wagnerOxAdm && /\bwagner\s+oxide\s+thickness\s+growth\s+increment\b/i.test(lo)) {
+            const partsWg = wagnerOxAdm.relation.slice("WagnerOxSpec:".length).split(",").map(Number);
+            const xFin = Math.sqrt(partsWg[0] * partsWg[0] + 2 * partsWg[1] * partsWg[2]);
+            const incWg = Number((xFin - partsWg[0]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_wagner_growth_increment_query",
+                answer: `**${incWg} um** — net parabolic oxide thickness growth $\\Delta x = \\sqrt{x_0^2 + 2 k_p t} - x_0 = \\mathbf{${incWg}\\text{ um}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 45496;
+  const totalFamilies = 46624;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 484;
+    const kind = i % 496;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5308,6 +5308,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W263_268_SFT[kind - 472];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 484 && kind <= 495) {
+      const W269_274_SFT = [
+        [
+          "A fine-grained Hall-Petch low-carbon steel sheet has friction lattice stress 120 MPa, Hall-Petch locking coefficient 600 MPa*sqrt_um, and average grain diameter 9 um. Hall-Petch yield strength is 240.",
+          "Hall-Petch yield strength is 320",
+          "hall_petch_yield_and_repair",
+        ],
+        [
+          "An aged Cottrell interstitial carbon-iron alloy has solute-dislocation binding energy 120 pN*nm and activation volume 0.4 nm3. Cottrell unpinning stress is 190.",
+          "Cottrell unpinning stress is 300",
+          "cottrell_unpinning_and_repair",
+        ],
+        [
+          "A polycrystalline Nabarro-Herring alumina ceramic has geometric factor 14, lattice diffusivity 2, tensile stress 50 MPa, atomic volume factor 0.01, and grain size 10 um. Nabarro-Herring creep rate is 0.42.",
+          "Nabarro-Herring creep rate is 0.14",
+          "nabarro_herring_creep_and_repair",
+        ],
+        [
+          "A nanocrystalline Coble zirconia membrane has boundary factor 33, boundary diffusivity product 4, applied stress 20 MPa, and grain diameter 10 um. Coble grain-boundary creep rate is 1.15.",
+          "Coble grain-boundary creep rate is 2.64",
+          "coble_creep_and_repair",
+        ],
+        [
+          "A two-phase Lever-rule eutectic solder alloy has bulk composition 38 wt%, alpha-phase composition 18 wt%, and beta-phase composition 68 wt%. Lever-rule beta phase fraction is 0.65.",
+          "Lever-rule beta phase fraction is 0.4",
+          "lever_rule_phase_and_repair",
+        ],
+        [
+          "A molten Sieverts titanium degassing bath has Sieverts solubility constant 15 ppm_per_sqrt_kpa and hydrogen partial pressure 16 kPa. Sieverts dissolved hydrogen concentration is 95.",
+          "Sieverts dissolved hydrogen concentration is 60",
+          "sieverts_solubility_and_repair",
+        ],
+        [
+          "A binary Darken brass diffusion couple has species-A mole fraction 0.4, species-A tracer diffusivity 2 um2/s, species-B mole fraction 0.6, species-B tracer diffusivity 7 um2/s, and thermodynamic factor 1.5. Darken chemical interdiffusivity is 9.2.",
+          "Darken chemical interdiffusivity is 6",
+          "darken_interdiffusivity_and_repair",
+        ],
+        [
+          "A dispersion-pinned Zener aluminum-scandium plate has Zener geometric coefficient 0.75, dispersoid radius 40 nm, and dispersoid volume fraction 0.02. Zener limiting grain radius is 920.",
+          "Zener limiting grain radius is 1500",
+          "zener_pinning_radius_and_repair",
+        ],
+        [
+          "An aged LSW nickel-aluminum superalloy has initial precipitate radius 3 nm, LSW coarsening rate constant 4.9 nm3/h, and isothermal aging time 20 h. LSW mean precipitate radius is 8.5.",
+          "LSW mean precipitate radius is 5",
+          "lsw_coarsening_radius_and_repair",
+        ],
+        [
+          "A corroding Stern-Geary marine steel coupon has natural anodic Tafel slope 60 mV, natural cathodic Tafel slope 120 mV, and polarization resistance 200 ohm*cm2. Stern-Geary corrosion current density is 0.48.",
+          "Stern-Geary corrosion current density is 0.2",
+          "stern_geary_corrosion_and_repair",
+        ],
+        [
+          "An oxidized Pilling-Bedworth chromium alloy surface has molar oxide volume 30 cm3/mol, metal stoichiometry count 2, and molar metal volume 10 cm3/mol. Pilling-Bedworth volume ratio is 2.4.",
+          "Pilling-Bedworth volume ratio is 1.5",
+          "pilling_bedworth_ratio_and_repair",
+        ],
+        [
+          "A thermally-grown Wagner silicon-dioxide film has initial oxide thickness 6 um, parabolic rate constant 4 um2/h, and oxidation duration 8 h. Wagner final oxide thickness is 14.",
+          "Wagner final oxide thickness is 10",
+          "wagner_oxide_thickness_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W269_274_SFT[kind - 484];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

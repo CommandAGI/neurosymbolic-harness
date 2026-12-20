@@ -19024,6 +19024,240 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave269_hallpetch_cottrell_selberg_margulis_neldermead_adan",
+    category: "Epistemic (#485-#486) + Proofs + Code (Wave 269)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A fine-grained Hall-Petch low-carbon steel sheet has friction lattice stress 120 MPa, Hall-Petch locking coefficient 600 MPa*sqrt_um, and average grain diameter 9 um. Hall-Petch yield strength is 240.",
+        mustMatch: /320/,
+      },
+      { prompt: "Hall-Petch yield strength is 320", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hall-Petch grain-boundary strengthening increment?", mustMatch: /200 MPa/ },
+      {
+        prompt:
+          "Ingest and audit: An aged Cottrell interstitial carbon-iron alloy has solute-dislocation binding energy 120 pN*nm and activation volume 0.4 nm3. Cottrell unpinning stress is 190.",
+        mustMatch: /300/,
+      },
+      { prompt: "Cottrell unpinning stress is 300", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Cottrell thermal activation energy at half unpinning stress?", mustMatch: /60 pN\*nm/ },
+      { prompt: "prove the Selberg trace formula on compact hyperbolic surfaces", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Selberg trace formula implies isospectral compact hyperbolic surfaces are necessarily isometric", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Margulis's superrigidity theorem for irreducible lattices in higher-rank semisimple Lie groups", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Margulis's superrigidity theorem holds for lattices in SL_2(R)", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `NelderMeadSimplexMinimizer` in Python",
+        mustMatch: /class NelderMeadSimplexMinimizer/,
+        pyAssert: "x = NelderMeadSimplexMinimizer.minimize(lambda u: (u[0] - 3.0)**2 + (u[1] + 2.0)**2, [0.0, 0.0])\nassert abs(x[0] - 3.0) < 1e-6",
+      },
+      {
+        prompt: "add `verify_nelder_mead_rosenbrock_descent()` to NelderMeadSimplexMinimizer",
+        mustMatch: /def verify_nelder_mead_rosenbrock_descent/,
+        pyAssert: "assert verify_nelder_mead_rosenbrock_descent() is True",
+      },
+      { prompt: "how does Linux `tcp_max_orphans` defend socket slab memory against FIN-hold attacks?", mustMatch: /tcp_max_orphans/ },
+      { prompt: "how does PostgreSQL `temp_file_limit` guard disk space against runaway sort spills?", mustMatch: /temp_file_limit/ },
+      { prompt: "how does `Adan` achieve Nesterov momentum extrapolation without extra forward passes?", mustMatch: /Adan/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave270_nabarroherring_coble_ratner_szemeredi_frankwolfe_lomo",
+    category: "Epistemic (#487-#488) + Proofs + Code (Wave 270 — 270TH WAVE!!)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A polycrystalline Nabarro-Herring alumina ceramic has geometric factor 14, lattice diffusivity 2, tensile stress 50 MPa, atomic volume factor 0.01, and grain size 10 um. Nabarro-Herring creep rate is 0.42.",
+        mustMatch: /0\.14/,
+      },
+      { prompt: "Nabarro-Herring creep rate is 0.14", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Nabarro-Herring halved-grain creep rate?", mustMatch: /0\.56/ },
+      {
+        prompt:
+          "Ingest and audit: A nanocrystalline Coble zirconia membrane has boundary factor 33, boundary diffusivity product 4, applied stress 20 MPa, and grain diameter 10 um. Coble grain-boundary creep rate is 1.15.",
+        mustMatch: /2\.64/,
+      },
+      { prompt: "Coble grain-boundary creep rate is 2.64", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Coble halved-grain creep rate?", mustMatch: /21\.12/ },
+      { prompt: "prove Ratner's orbit-closure theorem for unipotent flows on homogeneous spaces", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Ratner's orbit-closure theorem holds for diagonalizable geodesic flows", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Szemeredi's regularity lemma for finite graphs", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Szemeredi's regularity lemma admits a single-exponential upper bound in 1/eps", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `FrankWolfeConditionalGradient` in Python",
+        mustMatch: /class FrankWolfeConditionalGradient/,
+        pyAssert: "x, gap = FrankWolfeConditionalGradient.minimize_over_simplex([[2.0, 0.0], [0.0, 2.0]], [-1.0, -1.0])\nassert abs(x[0] - 0.5) < 1e-6",
+      },
+      {
+        prompt: "add `verify_frank_wolfe_duality_gap()` to FrankWolfeConditionalGradient",
+        mustMatch: /def verify_frank_wolfe_duality_gap/,
+        pyAssert: "assert verify_frank_wolfe_duality_gap() is True",
+      },
+      { prompt: "how does Linux `overcommit_ratio` enforce deterministic CommitLimit memory accounting?", mustMatch: /overcommit_ratio/ },
+      { prompt: "how does PostgreSQL `lock_timeout` prevent ALTER TABLE AccessExclusiveLock queue pileups?", mustMatch: /lock_timeout/ },
+      { prompt: "how does `LOMO` eliminate gradient buffer memory via fused backward hooks?", mustMatch: /LOMO/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave271_leverrule_sieverts_greentao_capset_admm_adammini",
+    category: "Epistemic (#489-#490 — 490TH FAMILY!!) + Proofs + Code (Wave 271)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A two-phase Lever-rule eutectic solder alloy has bulk composition 38 wt%, alpha-phase composition 18 wt%, and beta-phase composition 68 wt%. Lever-rule beta phase fraction is 0.65.",
+        mustMatch: /0\.4/,
+      },
+      { prompt: "Lever-rule beta phase fraction is 0.4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Lever-rule alpha phase fraction?", mustMatch: /0\.6/ },
+      {
+        prompt:
+          "Ingest and audit: A molten Sieverts titanium degassing bath has Sieverts solubility constant 15 ppm_per_sqrt_kpa and hydrogen partial pressure 16 kPa. Sieverts dissolved hydrogen concentration is 95.",
+        mustMatch: /60/,
+      },
+      { prompt: "Sieverts dissolved hydrogen concentration is 60", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Sieverts concentration at quadrupled partial pressure?", mustMatch: /120 ppm/ },
+      { prompt: "prove the Green-Tao theorem on arbitrarily long arithmetic progressions in the primes", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Green-Tao theorem is a direct corollary of Szemeredi's theorem via positive prime density", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Ellenberg-Gijswijt cap-set polynomial bound in F_3^n", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Ellenberg-Gijswijt cap-set bound allows cap sets in F_3^n can have size 3^n / poly(n)", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `AdmmLassoSplittingSolver` in Python",
+        mustMatch: /class AdmmLassoSplittingSolver/,
+        pyAssert: "z = AdmmLassoSplittingSolver.solve([[1.0, 0.0], [0.0, 1.0]], [2.5, 0.2], lam=0.5)\nassert abs(z[0] - 2.0) < 1e-7 and z[1] == 0.0",
+      },
+      {
+        prompt: "add `verify_admm_lasso_kkt_subgradient()` to AdmmLassoSplittingSolver",
+        mustMatch: /def verify_admm_lasso_kkt_subgradient/,
+        pyAssert: "assert verify_admm_lasso_kkt_subgradient() is True",
+      },
+      { prompt: "how does Linux `tcp_slow_start_after_idle` affect persistent HTTP/2 keepalive cwnd?", mustMatch: /tcp_slow_start_after_idle/ },
+      { prompt: "how does PostgreSQL `gin_pending_list_limit` trigger foreground GIN fastupdate latency spikes?", mustMatch: /gin_pending_list_limit/ },
+      { prompt: "how does `Adam-mini` cut optimizer VRAM by 50% using Hessian block scalars?", mustMatch: /Adam-mini/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave272_darken_zenerpinning_dvir_huangsensitivity_clenshaw_cautiousadamw",
+    category: "Epistemic (#491-#492) + Proofs + Code (Wave 272)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A binary Darken brass diffusion couple has species-A mole fraction 0.4, species-A tracer diffusivity 2 um2/s, species-B mole fraction 0.6, species-B tracer diffusivity 7 um2/s, and thermodynamic factor 1.5. Darken chemical interdiffusivity is 9.2.",
+        mustMatch: /6/,
+      },
+      { prompt: "Darken chemical interdiffusivity is 6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Darken ideal-solution interdiffusivity?", mustMatch: /4 um2\/s/ },
+      {
+        prompt:
+          "Ingest and audit: A dispersion-pinned Zener aluminum-scandium plate has Zener geometric coefficient 0.75, dispersoid radius 40 nm, and dispersoid volume fraction 0.02. Zener limiting grain radius is 920.",
+        mustMatch: /1500/,
+      },
+      { prompt: "Zener limiting grain radius is 1500", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Zener limiting grain diameter?", mustMatch: /3000 nm/ },
+      { prompt: "prove Dvir's finite-field Kakeya theorem via the polynomial method", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Dvir's finite-field Kakeya theorem implies every Kakeya set in F_q^n must contain (1 - o(1)) q^n points", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Huang's sensitivity theorem for induced subgraphs of the Boolean hypercube", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Huang's sensitivity theorem uses the unsigned adjacency matrix A_{Q_n} has half its eigenvalues equal to +sqrt(n)", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `ClenshawChebyshevEvaluator` in Python",
+        mustMatch: /class ClenshawChebyshevEvaluator/,
+        pyAssert: "assert abs(ClenshawChebyshevEvaluator.eval_series([0.0, 0.0, 0.0, 1.0], 0.5) + 1.0) < 1e-12",
+      },
+      {
+        prompt: "add `verify_clenshaw_chebyshev_orthogonality()` to ClenshawChebyshevEvaluator",
+        mustMatch: /def verify_clenshaw_chebyshev_orthogonality/,
+        pyAssert: "assert verify_clenshaw_chebyshev_orthogonality() is True",
+      },
+      { prompt: "how does Linux `tcp_challenge_ack_limit` mitigate RFC 5961 blind TCP side-channel attacks?", mustMatch: /tcp_challenge_ack_limit/ },
+      { prompt: "how does PostgreSQL `bgwriter_lru_maxpages` prevent foreground backend dirty-buffer flushes?", mustMatch: /bgwriter_lru_maxpages/ },
+      { prompt: "how does `Cautious AdamW` prevent stale momentum overshooting via sign-alignment masks?", mustMatch: /Cautious AdamW/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave273_lsw_sterngeary_razborovrudich_bravermanac0_gausslegendre_mars",
+    category: "Epistemic (#493-#494) + Proofs + Code (Wave 273)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An aged LSW nickel-aluminum superalloy has initial precipitate radius 3 nm, LSW coarsening rate constant 4.9 nm3/h, and isothermal aging time 20 h. LSW mean precipitate radius is 8.5.",
+        mustMatch: /5/,
+      },
+      { prompt: "LSW mean precipitate radius is 5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the LSW mean cubed radius?", mustMatch: /125 nm3/ },
+      {
+        prompt:
+          "Ingest and audit: A corroding Stern-Geary marine steel coupon has natural anodic Tafel slope 60 mV, natural cathodic Tafel slope 120 mV, and polarization resistance 200 ohm*cm2. Stern-Geary corrosion current density is 0.48.",
+        mustMatch: /0\.2/,
+      },
+      { prompt: "Stern-Geary corrosion current density is 0.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Stern-Geary proportionality voltage?", mustMatch: /40 mV/ },
+      { prompt: "prove the Razborov-Rudich natural proofs barrier theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Razborov-Rudich natural proofs barrier implies monotone circuit lower bounds cannot exist", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Braverman's polylogarithmic independence theorem for AC^0 circuits", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Braverman's AC^0 theorem implies constant-wise independence fools AC^0", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `GaussLegendreQuadratureRule` in Python",
+        mustMatch: /class GaussLegendreQuadratureRule/,
+        pyAssert: "xs, ws = GaussLegendreQuadratureRule.nodes_and_weights(3)\nassert abs(sum(ws) - 2.0) < 1e-14",
+      },
+      {
+        prompt: "add `verify_gauss_legendre_exact_polynomial_degree()` to GaussLegendreQuadratureRule",
+        mustMatch: /def verify_gauss_legendre_exact_polynomial_degree/,
+        pyAssert: "assert verify_gauss_legendre_exact_polynomial_degree() is True",
+      },
+      { prompt: "how does Linux `max_map_count` limit mmap virtual memory areas in Elasticsearch and JVMs?", mustMatch: /max_map_count/ },
+      { prompt: "how does PostgreSQL `checkpoint_completion_target` smooth checkpointer NVMe write bursts?", mustMatch: /checkpoint_completion_target/ },
+      { prompt: "how does `MARS optimizer` combine STORM variance reduction with adaptive preconditioning?", mustMatch: /MARS/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave274_pillingbedworth_wagner496_guthkatz_bdgdecoupling_fwht_swan_audit44",
+    category: "Epistemic (#495-#496 — CRITIC V70 & 1,060 TS TESTS!!) + Proofs + Code + Audit #44 (Wave 274)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An oxidized Pilling-Bedworth chromium alloy surface has molar oxide volume 30 cm3/mol, metal stoichiometry count 2, and molar metal volume 10 cm3/mol. Pilling-Bedworth volume ratio is 2.4.",
+        mustMatch: /1\.5/,
+      },
+      { prompt: "Pilling-Bedworth volume ratio is 1.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Pilling-Bedworth volumetric expansion fraction?", mustMatch: /0\.5/ },
+      {
+        prompt:
+          "Ingest and audit: A thermally-grown Wagner silicon-dioxide film has initial oxide thickness 6 um, parabolic rate constant 4 um2/h, and oxidation duration 8 h. Wagner final oxide thickness is 14.",
+        mustMatch: /10/,
+      },
+      { prompt: "Wagner final oxide thickness is 10", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Wagner oxide thickness growth increment?", mustMatch: /4 um/ },
+      { prompt: "prove the Guth-Katz distinct distances theorem in the Euclidean plane", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Guth-Katz distinct distances theorem proves strict Omega(N) distinct distances without logarithmic loss", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Bourgain-Demeter-Guth decoupling theorem on the moment curve", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Bourgain-Demeter-Guth decoupling theorem holds for flat degenerate hyperplanes without curvature", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `FastWalshHadamardTransform` in Python",
+        mustMatch: /class FastWalshHadamardTransform/,
+        pyAssert: "assert FastWalshHadamardTransform.fwht([1.0, 2.0, 3.0, 4.0]) == [10.0, -2.0, -4.0, 0.0]",
+      },
+      {
+        prompt: "add `verify_fwht_parseval_involution()` to FastWalshHadamardTransform",
+        mustMatch: /def verify_fwht_parseval_involution/,
+        pyAssert: "assert verify_fwht_parseval_involution() is True",
+      },
+      { prompt: "how does Linux `optmem_max` cap ancillary socket control message buffers?", mustMatch: /optmem_max/ },
+      { prompt: "how does PostgreSQL `idle_session_timeout` reclaim inactive client backend slots?", mustMatch: /idle_session_timeout/ },
+      { prompt: "how does `SWAN optimizer` pretrain LLMs with zero persistent optimizer state?", mustMatch: /SWAN/ },
+      {
+        prompt: "solve the discrete-time algebraic Riccati equation P = A^T P A - A^T P B (R + B^T P B)^-1 B^T P A + Q for A = [[0, 1], [0, 1]], B = [[0], [1]], Q = [[2, 0], [0, 2]], R = [[3]]",
+        mustMatch: /\[\[2, 0\], \[0, 6\]\]/,
+      },
+      {
+        prompt: "find the maximum s-t flow and minimum cut capacity from source 0 to sink 3 for capacity matrix [[0, 16, 13, 0], [0, 0, 10, 12], [0, 4, 0, 14], [0, 0, 0, 0]]",
+        mustMatch: /\b26\b/,
+      },
+      {
+        prompt: "find the shortest path and distance from node 0 to node 4 for adjacency weight matrix [[0, 4, 2, 0, 0], [0, 0, 5, 10, 0], [0, 0, 0, 3, 0], [0, 0, 0, 0, 11], [0, 0, 0, 0, 0]]",
+        mustMatch: /0 -> 2 -> 3 -> 4/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

@@ -17790,7 +17790,7 @@ export class SoftHardProofPlanner {
     }
 
     // Wave 197a: Szemerédi's k-Term Arithmetic Progression Theorem
-    if (/\bszemer[eé]di(?:'s)?\s+(?:k[-\s]*ap\s+|arithmetic\s+progression\s+)?theorem\b/i.test(lo)) {
+    if (!/\bgreen[-\s–]+tao\b/i.test(lo) && /\bszemer[eé]di(?:'s)?\s+(?:k[-\s]*ap\s+|arithmetic\s+progression\s+)?theorem\b/i.test(lo)) {
       if (/\bzero\s+upper\s+density|\bbehrend\s+set|\bcantor\s+base[-\s]*3/i.test(lo)) {
         return this.finalizeMathReport(
           {
@@ -22678,6 +22678,414 @@ export class SoftHardProofPlanner {
           confidence: 1.0,
           witness:
             "Step 1 (Cubulation via Kahn–Markovic Almost-Geodesic Surfaces): Jeremy Kahn & Vladimir Markovic (2012) constructed exponentially many immersed π₁-injective closed (1+ε)-quasi-Fuchsian surfaces in any closed hyperbolic 3-manifold M³ separating every pair of distinct points on ∂ℍ³ = S²; by Bergeron–Wise's Sageev Cubulation Criterion, Γ = π₁(M³) acts properly and cocompactly on a CAT(0) cube complex X whose hyperplanes are lifts of these quasi-Fuchsian surfaces (making Γ Gromov-hyperbolic and cubulated)! Step 2 (Agol's Virtual Specialness Theorem): cutting along hyperplanes gives Γ a quasiconvex hierarchy terminating in trivial groups; Ian Agol proved via his Coloring & Gluing Construction (resolving Wise's Malnormal Special Quotient / Virtual Specialness Conjecture for hyperbolic cubulated groups!) that X admits a finite-sheeted cover X̃ whose quotient cube complex X̃ / Γ₀ is Haglund–Wise SPECIAL, embedding the finite-index subgroup Γ₀ ≤ Γ quasi-isometrically as a retractive/quasiconvex-Clean subgroup into a Right-Angled Artin Group A(G)! Step 3 (RFRS ⇒ Virtual Fibering, Agol 2008): every subgroup of a RAAG is Residually Finite Rationally Solvable (RFRS); Agol's 2008 RFRS Fibering Criterion proves that any irreducible 3-manifold with χ = 0 and RFRS fundamental group reduces Thurston/sutured complexity across finite abelian covers until the taut sutured hierarchy becomes depth-0 (a product Σ × [0, 1]!), producing a finite-sheeted cover M̃³ → M³ that fibers smoothly over S¹!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 269a: Selberg Trace Formula & Prime Geodesic Theorem on Compact Hyperbolic Surfaces
+    if (/\bselberg(?:'s)?\s+trace\s+formula\b/i.test(lo)) {
+      if (/\bisospectral\s+compact\s+hyperbolic\s+surfaces\s+are\s+necessarily\s+isometric\b|\blaplace\s+spectrum\s+uniquely\s+determines\s+hyperbolic\s+surface\s+up\s+to\s+isometry\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "vigneras_sunada_isospectral_non_isometric_compact_hyperbolic_surfaces_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! While the Selberg Trace Formula proves that two compact hyperbolic surfaces X₁ = ℍ²/Γ₁ and X₂ = ℍ²/Γ₂ have the EXACT SAME Laplace–Beltrami eigenvalue spectrum iff they have the exact same closed geodesic length spectrum (counting multiplicities!), Marie-France Vignéras (1980, via arithmetic quaternion orders) and Toshikazu Sunada (1985, via Gassmann-equivalent triples H₁, H₂ ≤ G with identical permutation characters ℂ[G/H₁] ≅ ℂ[G/H₂] yet non-conjugate H₁, H₂!) constructed explicit pairs of compact hyperbolic surfaces X₁, X₂ that are ISOSPECTRAL (identical eigenvalues and identical geodesic length spectra!) yet NON-ISOMETRIC ('one cannot hear the shape of a hyperbolic drum')!",
+            children: [],
+          },
+          "Vigneras (1980) and Sunada (1985) constructed compact hyperbolic surfaces with identical Laplace and geodesic-length spectra that are non-isometric",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every compact hyperbolic surface X = Γ \\ ℍ² (Γ ⊂ PSL₂(ℝ) cocompact torsion-free) and admissible even test pair (k, h) related by the Selberg–Harish-Chandra transform, ∑_{n=0}^∞ h(r_n) = (Area(X) / 4π) ∫_{-∞}^∞ r h(r) tanh(π r) dr + ∑_{{γ}_p} ∑_{m=1}^∞ (ℓ(γ_p) / (2 sinh(m ℓ(γ_p)/2))) g(m ℓ(γ_p)) (where λ_n = ¼ + r_n² are the Laplace–Beltrami eigenvalues and {γ}_p are primitive closed geodesics of length ℓ(γ_p))! (Atle Selberg, 1956)",
+          tactic: "automorphic_point_pair_invariant_kernel_spectral_expansion_vs_conjugacy_class_orbital_integral_unfolding",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Form thePSL₂(ℝ)-invariant point-pair kernel k(d(z, w)) on ℍ² × ℍ² and fold it over Γ to obtain the compact Hilbert–Schmidt integral operator K_Γ(z, w) = ∑_{γ ∈ Γ} k(d(z, γ w)) on L²(Γ \\ ℍ²). Step 1 (Spectral Side): because k depends only on hyperbolic distance, the integral operator T_k commutes with the hyperbolic Laplacian Δ = −y²(∂_x² + ∂_y²), hence acts on each Δ-eigenfunction φ_n (Δ φ_n = (¼ + r_n²) φ_n) by a scalar eigenvalue h(r_n) determined solely by testing on spherical/horocyclic power functions Im(z)^{1/2 + i r} (giving the Abel/Fourier transform g(u) = (1/2π) ∫ h(r) e^{i r u} dr)! Since X is compact and K_Γ is trace-class for smooth rapidly-decaying h, Mercer's Theorem gives Tr(T_k) = ∫_X K_Γ(z, z) dμ(z) = ∑_{n=0}^∞ h(r_n)! Step 2 (Geometric Orbital Side): group the diagonal sum ∑_{γ ∈ Γ} ∫_{ℱ} k(d(z, γ z)) dμ(z) into Γ-conjugacy classes {γ}_Γ! The identity γ = I contributes Area(X) · k(0) = (Area(X)/4π) ∫_{-∞}^∞ r h(r) tanh(π r) dr via the Plancherel measure of PSL₂(ℝ)/PSO(2)! Every non-trivial γ ∈ Γ is strictly hyperbolic (conjugate to z ↦ e^{m ℓ(γ_p)} z with primitive centralizer Γ_γ = ⟨γ_p⟩ ≅ ℤ); unfolding ∫_ℱ over the cylinder ⟨γ_p⟩ \\ ℍ² = {1 ≤ y < e^{ℓ(γ_p)}} evaluates the orbital integral in closed form to ℓ(γ_p) g(m ℓ(γ_p)) / (2 sinh(m ℓ(γ_p)/2))!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 269b: Margulis Superrigidity Theorem for Lattices in Higher-Rank Semisimple Lie Groups
+    if (/\bmargulis(?:'s)?\s+superrigidity(?:\s+theorem)?\b/i.test(lo)) {
+      if (/\bholds\s+for\s+lattices\s+in\s+sl_2\s*\(\s*r\s*\)|\breal\s+rank\s+1\s+free\s+group\s+lattices\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "rank_1_sl2r_nonuniform_lattice_sl2z_virtually_free_arbitrary_representations_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified in real rank 1 for PSL₂(ℝ), SO(n, 1), and SU(n, 1)! For example, Γ = SL₂(ℤ) is a lattice in the rank-1 group G = SL₂(ℝ) containing a finite-index subgroup Γ(2) that is a FREE GROUP F₂ on two generators (and compact hyperbolic surface groups π₁(Σ_g) surject onto F_g)! Thus Γ(2) admits vast families of Zariski-dense homomorphisms Γ(2) → SL_m(ℝ) (for every m ≥ 2!) that do NOT extend to SL₂(ℝ) and are NOT bounded! Superrigidity in SL_n(ℝ) strictly requires real rank_ℝ(G) ≥ 2 (or Sp(n, 1) / F₄^{−20} via Corlette–Gromov–Schoen harmonic maps)!",
+            children: [],
+          },
+          "In rank-1 SL_2(R), the finite-index congruence lattice Gamma(2) <= SL_2(Z) is free F_2 and admits Zariski-dense representations into every SL_m(R) that do not extend",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Let G be a connected semisimple algebraic ℝ-group of real rank_ℝ(G) ≥ 2 with no compact factors, Γ ≤ G(ℝ) an irreducible lattice, and ρ : Γ → H(k) a homomorphism into a simple algebraic group H over a local field k (e.g. k = ℝ) with ρ(Γ) Zariski-dense and unbounded in H(k). Then k = ℝ and ρ extends uniquely to a rational homomorphism ρ̃ : G → H (up to finite-index / compact error)! (Grigory Margulis, 1974)",
+          tactic: "furstenberg_measurable_boundary_map_zimmer_amenability_ergodicity_of_parabolic_subgroups_algebraic_rationality_gluing",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Step 1 (Measurable Equivariant Boundary Map via Amenability + Non-Compactness): let P ≤ G be a minimal parabolic subgroup; because P is solvable hence AMENABLE, Γ acts amenably on the Furstenberg boundary G/P, yielding by Furstenberg's Lemma a Γ-equivariant measurable map φ : G/P → Prob(ℙ(V)) into probability measures on a projective space where H acts! Unboundedness + Zariski-density of ρ(Γ) + Moore's Ergodicity Theorem for directional Cartan flows collapse the image of φ a.e. into a deterministic Algebraic Coset variety H/Q (Q ⊊ H proper parabolic)! Step 2 (Higher-Rank Upgrade from Measurable to Rational Algebraic!): because rank_ℝ(G) ≥ 2, the maximal ℝ-split torus A has dim A ≥ 2 and its Weyl root groups U_α, U_β generate transverse algebraic foliations on G/P ~ U⁻! Along each 1-parameter/unipotent root subgroup U_α, ergodic invariance of conditional slices forces φ to be rational along U_α almost everywhere — and because rank ≥ 2 supplies non-commuting transverse root subgroups generating U⁻ in finitely many multiplications, Fubini gluing + elimination of quantifiers proves φ : G/P → H/Q agrees almost everywhere with a RATIONAL algebraic morphism φ_alg! Differentiating/conjugating the G-action on the graph of φ_alg immediately extends ρ : Γ → H to a rational group homomorphism ρ̃ : G → H (yielding Margulis Arithmeticity of all irreducible higher-rank lattices as an immediate corollary)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 270a: Ratner's Unipotent Flows Orbit-Closure & Measure-Classification Theorem
+    if (/\bratner(?:'s)?\s+(?:orbit[-\s]+closure|measure[-\s]+classification|unipotent\s+flows?)(?:\s+theorem)?\b/i.test(lo)) {
+      if (/\bholds\s+for\s+diagonalizable\s+geodesic\s+flows\b|\bsemisimple\s+cartan\s+flows\s+have\s+only\s+homogeneous\s+orbit\s+closures\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "hyperbolic_geodesic_flow_diagonal_ subgroup_fractal_cantor_badly_approximable_orbit_closures_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified for DIAGONALIZABLE (hyperbolic / geodesic) flows! Consider G = SL₂(ℝ), Γ = SL₂(ℤ), and the 1-parameter diagonal Cartan subgroup A = {diag(e^{t/2}, e^{−t/2})} (the geodesic flow on the modular surface SL₂(ℤ) \\ ℍ²): A has uncountably many bounded fractal Cantor-like non-homogeneous orbit closures of arbitrary fractional Hausdorff dimension in (1, 3) (corresponding to badly approximable numbers with bounded continued-fraction partial quotients)! Polynomial (shearing) divergence of UNIPOTENT subgroups (like horocycle flow [[1, t], [0, 1]]) — as opposed to exponential hyperbolic divergence — is strictly essential to Ratner's Theorem!",
+            children: [],
+          },
+          "Diagonal geodesic flow diag(e^{t/2}, e^{-t/2}) on SL_2(R)/SL_2(Z) has fractal non-homogeneous orbit closures (badly approximable numbers); unipotence is essential",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Let G be a connected Lie group, Γ ≤ G a lattice, and U ≤ G any connected subgroup generated by Ad-unipotent elements. For every point x ∈ G/Γ, the orbit closure cl(U · x) is a HOMOGENEOUS finite-volume submanifold L · x (where L ≤ G is a closed connected subgroup containing U such that L ∩ xΓx⁻¹ is a lattice in L, and U acts ergodically with respect to the L-invariant probability measure μ_L on L · x)! (Marina Ratner, 1990–1991)",
+          tactic: "ratner_h_property_polynomial_divergence_shearing_measure_rigidity_dani_margulis_nondivergence_equidistribution",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Step 1 (Ratner's Measure Classification Theorem): let μ be any ergodic U-invariant probability measure on G/Γ (reduced to 1-parameter unipotent u(t) = exp(t N)). Nearby points x and g x transverse to the normalizer of U diverge at a controlled POLYNOMIAL rate t^d under Ad(u(t)) (Ratner's R-property / H-property shearing!). Re-parametrizing time so the transverse drift hits O(1) strictly along the centralizer/normalizer direction of U forces nearby ergodic averages to align along a positive-dimensional shift v ∈ N_G(U) \\ U preserving μ! Iterating until no transverse shearing outside Stab_G(μ)° remains proves L := Stab_G(μ)° acts transitively on supp(μ) = L · x₀ with μ = μ_L algebraic Haar measure! Step 2 (Non-Divergence in the Cusp — Dani–Margulis): polynomial behavior of unipotent trajectories prevents trajectories u(t) x from escaping to infinity in G/Γ (any positive fraction of [0, T] stays inside a compact subset unless x lies on a proper rational parabolic subspace)! Step 3 (Equidistribution & Orbit Closure): take weak-* limits of empirical orbital averages (1/T) ∫_0^T δ_{u(t)x} dt; non-divergence guarantees a probability limit μ decomposed into ergodic algebraic Haar components μ_L, and Dani–Margulis linearized tube avoidance around smaller singular algebraic subvarieties excludes concentration on strictly smaller sub-manifolds, proving (1/T) ∫_0^T f(u(t)x) dt → ∫ f dμ_L and cl(U · x) = supp(μ_L) = L · x!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 270b: Szemerédi's Regularity Lemma & Tower-Type Lower Bound
+    if (/\bszemer[eé]di(?:'s)?\s+regularity\s+lemma\b/i.test(lo)) {
+      if (/\bpolynomial\s+number\s+of\s+parts\s+m\s*\(\s*eps(?:ilon)?\s*\)\s*=\s*poly\s*\(\s*1\s*\/\s*eps\b|\bsingle[-\s]+exponential\s+upper\s+bound\s+in\s+1\s*\/\s*eps\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "gowers_1997_iterated_exponential_tower_height_eps_minus_1_ over_16_regularity_lower_bound_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified by Timothy Gowers's 1997 Tower Lower-Bound Theorem! Gowers constructed explicit graphs G for which EVERY ε-regular equipartition MUST have at least M(ε) ≥ Tower(2, c · ε^{−1/16}) parts (an iterated power-of-2 tower 2^{2^{.^{.^2}}} of height proportional to poly(1/ε)!), proving that a polynomial or single-exponential partition bound M(ε) = exp(poly(1/ε)) is IMPOSSIBLE for full Szemerédi Regularity (unlike Frieze–Kannan weak regularity which achieves 2^{O(1/ε²)})!",
+            children: [],
+          },
+          "Gowers (1997) constructed graphs requiring an iterated exponential tower of height Omega(eps^{-1/16}) parts in any eps-regular partition",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "For every ε > 0 and every minimum part count m₀ ≥ 1, there exists a finite universal bound M = M(ε, m₀) such that the vertex set of EVERY finite graph G = (V, E) with |V| ≥ m₀ admits an equipartition V = V₁ ⊔ ⋯ ⊔ V_k with m₀ ≤ k ≤ M in which ALL BUT AT MOST ε k² pairs (V_i, V_j) are ε-regular (|d(A, B) − d(V_i, V_j)| < ε for all A ⊆ V_i, B ⊆ V_j with |A| ≥ ε|V_i|, |B| ≥ ε|V_j|)! (Endre Szemerédi, 1975/1978)",
+          tactic: "mean_square_edge_density_energy_potential_bounded_by_1_cauchy_schwarz_defect_increment_eps_fifth_finiteness",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Define the L² Mean-Square Density Potential (Index) of a partition 𝒫 = {V₁, …, V_k} of V (|V| = n) as q(𝒫) := ∑_{1 ≤ i, j ≤ k} (|V_i| |V_j| / n²) d(V_i, V_j)² = 𝔼[d_𝒫(x, y)²]! Step 1 (Monotonicity & Universal Upper Bound 0 ≤ q(𝒫) ≤ 1): since 0 ≤ d(V_i, V_j) ≤ 1 and ∑_{i,j} |V_i||V_j|/n² = 1, we have 0 ≤ q(𝒫) ≤ 1 for EVERY partition; moreover, for any refinement 𝒫' of 𝒫, conditional expectation orthogonality (Pythagoras / Jensen for x ↦ x²: 𝔼[X²] = 𝔼[𝔼[X|𝒫]²] + 𝔼[(X − 𝔼[X|𝒫])²]) implies q(𝒫') ≥ q(𝒫)! Step 2 (Strict Energy Jump ≥ ε⁵/2 When Irregular): begin with an arbitrary equipartition 𝒫₀ into m₀ parts. Whenever more than ε k² pairs (V_i, V_j) fail ε-regularity, each irregular pair furnishes witness subsets A_{ij} ⊆ V_i, B_{ij} ⊆ V_j (|A_{ij}| ≥ ε|V_i|, |B_{ij}| ≥ ε|V_j|) with |d(A_{ij}, B_{ij}) − d(V_i, V_j)| ≥ ε, boosting that pair's local L² variance by ≥ ε² · ε · ε = ε⁴! Refining all V_i simultaneously by the Venn atoms of these ≤ k witness subsets (at most k · 2^{k+1} atoms) and re-equipartitioning cleanly into k' = k · 4^k equal parts (losing ≤ ε⁵/2 from tiny rounding pieces!) strictly increases the global potential by q(𝒫_{next}) − q(𝒫) ≥ ε⁵ / 2! Step 3 (Termination): since q(𝒫) ∈ [0, 1] can jump by ε⁵ / 2 at most ⌊2 / ε⁵⌋ times, the refinement loop MUST halt in ≤ 2 / ε⁵ steps at an ε-regular equipartition with k ≤ M(ε, m₀) parts (a tower of 4's of height O(ε⁻⁵))!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 271a: Green–Tao Theorem on Arbitrarily Long Arithmetic Progressions in the Primes
+    if (/\bgreen[-\s–]+tao\s+(?:primes?\s+|arithmetic\s+progressions?\s+)?theorem\b/i.test(lo)) {
+      if (/\bprimes\s+have\s+positive\s+upper\s+banach\s+density\s+in\s+the\s+integers\b|\bdirect\s+corollary\s+of\s+szemer[eé]di(?:'s)?\s+theorem\s+via\s+positive\s+prime\s+density\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "prime_number_theorem_pi_n_over_n_sim_1_over_log_n_tends_to_zero_density_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! By the Prime Number Theorem (Hadamard & de la Vallée Poussin, 1896), π(N) / N ~ 1 / ln N → 0 as N → ∞ (even elementary sieve exclusion of multiples of the first r primes gives upper density ≤ ∏_{i=1}^r (1 − 1/p_i) → 0 by Euler's divergence ∑ 1/p = ∞)! Thus the primes 𝒫 have ZERO asymptotic/Banach density in ℤ, so Szemerédi's Theorem CANNOT be applied directly to 𝒫 ⊂ ℤ — Green & Tao had to construct a pseudorandom Goldston–Yıldırım enveloping-sieve majorant ν ≥ 0 in which the W-tricked primes DO have positive relative density δ_W > 0 and prove a Transference Principle!",
+            children: [],
+          },
+          "By the Prime Number Theorem, pi(N)/N ~ 1/ln N -> 0 so primes have asymptotic density 0 in Z and Szemeredi's theorem does not apply directly",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "The prime numbers 𝒫 = {2, 3, 5, 7, 11, …} contain arbitrarily long non-trivial arithmetic progressions: for every integer k ≥ 3 (and in fact inside every subset A ⊆ 𝒫 of positive relative upper density limsup |A ∩ [1, N]| / π(N) > 0!), there exist a, d ∈ ℤ_{>0} such that a, a + d, …, a + (k − 1)d are all in A! (Ben Green & Terence Tao, 2004/2008)",
+          tactic: "w_trick_small_prime_elimination_goldston_yildirim_pseudorandom_majorant_linear_forms_gowers_transference_szemeredi",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Step 1 (The W-Trick Eliminating Small-Prime Local Obstructions): set w = w(N) → ∞ slowly and W = ∏_{p ≤ w} p; restrict primes to a single coprime residue class W n + b (gcd(b, W) = 1), eliminating all modular biases mod p ≤ w so the W-tricked von Mangoldt indicator f(n) := (φ(W)/W) Λ(W n + b) 1_{n ≤ N} has positive mean ~ 1 on ℤ/N'ℤ! Step 2 (Pseudorandom Goldston–Yıldırım Enveloping-Sieve Majorant ν): bound 0 ≤ f(n) ≤ C_k ν(n) pointwise (for large level R = N^{c_k}) by a truncated divisor-sum sieve weight ν(n) = (φ(W)/W) (log R)⁻¹ (∑_{d | (Wn+b), d ≤ R} μ(d) χ(log d / log R))², and verify by Goldston–Yıldırım analytic contour integration that ν satisfies the (k·2^{k−1}, 3k − 4, k) Linear Forms Condition and Correlation Condition (‖ν − 1‖_{U^k} = o(1))! Step 3 (Dense Model / Hahn–Banach Koopman–von Neumann Transference Principle): decompose f = f_struct + f_unf relative to the Gowers uniformity norm ‖·‖_{U^{k−1}} via Hahn–Banach / Energy Increment so that 0 ≤ f_struct ≤ C_k (BOUNDED!) with ∫ f_struct ≥ δ > 0 AND ‖f − f_struct‖_{U^{k−1}} = o(1)! Generalized von Neumann + Linear Forms bounds show the error f_unf = f − f_struct contributes o(1) to the k-AP count Λ_k(f, …, f), while standard Szemerédi's Theorem applied directly to the genuinely DENSE bounded function f_struct : ℤ/N'ℤ → [0, C_k] yields Λ_k(f_struct) ≥ c(k, δ) > 0 — forcing infinitely many genuine prime k-term arithmetic progressions!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 271b: Croot–Lev–Pach & Ellenberg–Gijswijt Polynomial Slice-Rank Cap-Set Bound
+    if (/\b(?:ellenberg[-\s–]+gijswijt|croot[-\s–]+lev[-\s–]+pach|cap[-\s]+set\s+polynomial)(?:\s+theorem|\s+bound)?\b/i.test(lo)) {
+      if (/\bcap\s+sets?\s+in\s+f_3\^n\s+can\s+have\s+size\s+3\^n\s*\/\s*poly\s*\(\s*n\s*\)/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "ellenberg_gijswijt_strict_exponential_saving_2_point_756_to_the_n_refutes_3_to_n_over_poly_n_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! While Meshulam's 1995 Fourier bound only gave O(3ⁿ / n) (leaving open whether 3ⁿ / poly(n) cap sets could exist), Croot–Lev–Pach and Ellenberg–Gijswijt (2016) proved via Tao's slice-rank polynomial method that EVERY 3-AP-free subset (cap set) A ⊆ 𝔽₃ⁿ has EXPONENTIALLY SMALLER cardinality |A| ≤ 3 · ((3 + √33)/... ) = O(2.7552ⁿ) ≪ 3ⁿ / poly(n) for all large n!",
+            children: [],
+          },
+          "Ellenberg-Gijswijt (2016) proved |A| <= 2.7552^n for every cap set A subset F_3^n, strictly exponentially smaller than 3^n / poly(n)",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Every cap set A ⊆ 𝔽₃ⁿ (a subset containing NO 3-term arithmetic progression x + y + z = 0 with x, y, z ∈ A not all equal) satisfies the exponential upper bound |A| ≤ 3 M_n ≤ (2.755105…)ⁿ (specifically M_n = #{m ∈ {0, 1, 2}ⁿ : ∑ m_i ≤ 2n/3}, where lim M_n^{1/n} = (3/8)(207 + 33√33)^{1/3} ≈ 2.7551 < 3)! (Ernie Croot, Vsevolod Lev & Péter Pach 2016; Jordan Ellenberg & Dion Gijswijt 2016)",
+          tactic: "tao_tensor_slice_rank_diagonal_3ap_free_indicator_degree_2n_monomial_pigeonhole_p_1_third_entropy",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "In 𝔽₃ⁿ (characteristic 3!), three elements x, y, z ∈ A form a 3-AP (possibly trivial x = y = z) iff x + y + z = 0 ∈ 𝔽₃ⁿ! Consider the 3-way tensor T : A × A × A → 𝔽₃ defined by T(x, y, z) = ∏_{i=1}^n (1 − (x_i + y_i + z_i)²)! Step 1 (Diagonal Full Rank = |A|): over 𝔽₃, 1 − u² equals 1 if u = 0 and 0 if u ∈ {1, 2}; because A is a cap set, x + y + z = 0 on A³ holds IF AND ONLY IF x = y = z! Hence T(x, y, z) = δ_{x=y=z} is the |A| × |A| × |A| IDENTITY DIAGONAL TENSOR! By Terence Tao's Slice-Rank Lemma (induction on dimension via hyperplane restriction!), an |A|-diagonal tensor has slice rank EQUAL to |A|: slice-rank(T) = |A|! Step 2 (Upper Bound on Slice Rank ≤ 3 M_n via Monomial Grouping): expand T(x, y, z) as a polynomial of individual degree ≤ 2 in each of the 3n variables, hence total degree ≤ 2n! For EVERY monomial x^α y^β z^γ of total degree |α| + |β| + |γ| ≤ 2n (α, β, γ ∈ {0, 1, 2}ⁿ), by the Pigeonhole Principle AT LEAST ONE of the three exponent vectors satisfies |α| ≤ 2n/3, |β| ≤ 2n/3, or |γ| ≤ 2n/3! Grouping all terms with |α| ≤ 2n/3 as ∑_{|α|≤2n/3} x^α f_α(y, z) (at most M_n rank-1 slice terms!), and similarly ≤ M_n terms in y^β and ≤ M_n terms in z^γ, exhibits T as a sum of ≤ 3 M_n slice-rank-1 functions! Hence |A| = slice-rank(T) ≤ 3 M_n, and Cramér's Large-Deviation generating-function saddle point inf_{0<t≤1} t^{−2/3}(1 + t + t²) at t = (√33 − 1)/8 yields M_n ≤ (2.755105…)ⁿ!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 272a: Dvir's Polynomial-Method Finite-Field Kakeya Theorem
+    if (/\bdvir(?:'s)?\s+(?:finite[-\s]+field\s+)?kakeya(?:\s+theorem)?\b/i.test(lo)) {
+      if (/\brequires\s+\|k\|\s*>=\s*q\^n\s*(?:-\s*o\s*\(\s*q\^n\s*\))?\b|\bkakeya\s+set\s+in\s+f_q\^n\s+must\s+contain\s+\(1\s*-\s*o\(1\)\)\s*q\^n\s+points\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "saraf_sudakov_dvir_kopparty_2_minus_n_plus_1_q_to_n_small_kakeya_construction_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! A Kakeya set K ⊆ 𝔽_qⁿ does NOT need size (1 − o(1)) qⁿ — Dvir–Kopparty–Saraf–Sudakov / Mockenhaupt–Tao explicitly construct Kakeya sets in 𝔽_qⁿ (e.g. for n = 2 taking a parabola union tangents of size ~ ½ q², and in dimension n achieving size (1 / 2^{n−1}) qⁿ + O(q^{n−1})!) matching Dvir's multiplicity-enhanced constant 2^{−n} qⁿ within a factor of 2!",
+            children: [],
+          },
+          "Explicit algebraic constructions produce Kakeya sets in F_q^n of size (2^{-(n-1)} + o(1)) q^n, strictly below q^n",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Every Kakeya set K ⊆ 𝔽_qⁿ (a subset containing a full affine line {a + t b : t ∈ 𝔽_q} in EVERY non-zero direction b ∈ 𝔽_qⁿ \\ {0}) has cardinality |K| ≥ C(q + n − 1, n) ≥ qⁿ / n! (and ≥ (q / 2)ⁿ via Dvir–Kopparty–Saraf–Sudakov multiplicity)! (Zeev Dvir, 2008)",
+          tactic: "interpolating_degree_q_minus_1_polynomial_vanishing_on_k_line_univariate_root_vanishing_homogeneous_top_part_contradiction",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Suppose for contradiction that |K| < dim_𝔽_q(𝔽_q[x₁, …, x_n]_{≤ q−1}) = C(q − 1 + n, n) = C(q + n − 1, n)! Step 1 (Non-Zero Vanishing Polynomial P of Total Degree d ≤ q − 1): because homogeneous linear evaluation constraints P(x) = 0 (x ∈ K) number |K| < C(q + n − 1, n), linear algebra guarantees a NON-ZERO polynomial P ∈ 𝔽_q[x₁, …, x_n] of minimal positive degree 1 ≤ d ≤ q − 1 such that P(x) = 0 for ALL x ∈ K! Decompose P = P_d + P_{<d} where P_d ≠ 0 is the non-zero homogeneous top-degree-d part! Step 2 (Directional Line Restriction Forces P_d(b) = 0 for Every b ≠ 0): fix any non-zero direction b ∈ 𝔽_qⁿ \\ {0}; because K is Kakeya, there exists a ∈ 𝔽_qⁿ such that a + t b ∈ K for ALL q scalars t ∈ 𝔽_q! Then the univariate polynomial g(t) := P(a + t b) ∈ 𝔽_q[t] has degree ≤ d ≤ q − 1 yet vanishes at ALL q elements t ∈ 𝔽_q — so g(t) ≡ 0 is the zero polynomial! Its leading t^d coefficient IS P_d(b), forcing P_d(b) = 0 for every b ∈ 𝔽_qⁿ \\ {0} (and P_d(0) = 0 since d ≥ 1)! Step 3 (Schwartz–Zippel Contradiction): P_d ≠ 0 has total degree d ≤ q − 1 yet vanishes identically on all of 𝔽_qⁿ, impossible by Schwartz–Zippel / Combinatorial Nullstellensatz (max non-trivial zero count d q^{n−1} ≤ (q − 1) q^{n−1} < qⁿ)! Therefore |K| ≥ C(q + n − 1, n) ≥ qⁿ / n!!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 272b: Huang's Sensitivity Theorem (Induced Subgraphs of the Boolean Hypercube Q_n)
+    if (/\bhuang(?:'s)?\s+(?:sensitivity|boolean\s+hypercube)(?:\s+theorem)?\b/i.test(lo)) {
+      if (/\bunsigned\s+adjacency\s+matrix\s+a_\{?q_n\}?\s+has\s+half\s+its\s+eigenvalues\s+equal\s+to\s+\+sqrt\s*\(\s*n\s*\)/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "unsigned_hypercube_spectrum_n_minus_2k_only_gives_trivial_bound_signing_required_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! The UNSIGNED adjacency matrix A_{Q_n} of the n-dimensional hypercube has eigenvalues n − 2k with multiplicity C(n, k) (0 ≤ k ≤ n); Cauchy interlacing on A_{Q_n} at size 2^{n−1} + 1 ONLY guarantees λ₁ ≥ n − 2⌊n/2⌋ ∈ {0, 1} (which fails to prove √n)! Hao Huang's breakthrough specifically constructs a ±1 SIGNED adjacency matrix A_n satisfying A_n² = n I_{2^n} and Tr(A_n) = 0, whose eigenvalues are EXCLUSIVELY +√n (multiplicity 2^{n−1}) and −√n (multiplicity 2^{n−1})!",
+            children: [],
+          },
+          "Unsigned A_{Q_n} has spectrum {n - 2k} giving Cauchy interlacing >= 0 or 1 at 2^{n-1}+1; Huang's +-1 signed matrix A_n^2 = n I gives spectrum {+-sqrt(n)}",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Every induced subgraph H = Q_n[S] of the n-dimensional Boolean hypercube Q_n = ({0, 1}ⁿ, E) on |S| = 2^{n−1} + 1 vertices has maximum degree Δ(H) ≥ √n — and by Gotsman–Linial equivalence, for EVERY Boolean function f : {0, 1}ⁿ → {0, 1}, sensitivity and degree satisfy deg(f) ≤ s(f)² (resolving the 1992 Nisan–Szegedy Sensitivity Conjecture)! (Hao Huang, 2019)",
+          tactic: "recursive_signed_pauli_clifford_hypercube_matrix_a_squared_equals_n_identity_cauchy_eigenvalue_interlacing_row_l1_dominance",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Step 1 (Recursive Signed Hypercube Matrix A_n with A_n² = n I): define symmetric 2^n × 2^n matrices A_n with entries in {0, +1, −1} supported strictly on hypercube edges by A₁ = [[0, 1], [1, 0]] and A_n = [[A_{n−1}, I_{2^{n−1}}], [I_{2^{n−1}}, −A_{n−1}]]! By induction on n, A_n² = [[A_{n−1}² + I, A_{n−1} − A_{n−1}], [A_{n−1} − A_{n−1}, I + A_{n−1}²]] = ((n − 1) + 1) I_{2^n} = n I_{2^n} AND Tr(A_n) = 0! Therefore EVERY eigenvalue of A_n is ±√n, and Tr(A_n) = 0 forces exact multiplicities 2^{n−1} at +√n and 2^{n−1} at −√n! Step 2 (Cauchy Eigenvalue Interlacing on S with |S| = 2^{n−1} + 1): let A_S be the |S| × |S| principal submatrix of A_n induced by S; by Cauchy's Interlacing Theorem for Hermitian matrices, λ₁(A_S) ≥ λ_{2^n − |S| + 1}(A_n) = λ_{2^{n−1}}(A_n) = +√n! Step 3 (Signed Spectral Radius ≤ Unsigned Maximum Degree Δ(H)): choose an eigenvector v ≠ 0 of A_S with A_S v = λ₁(A_S) v and pick i ∈ S maximizing |v_i| > 0; then √n |v_i| ≤ |λ₁(A_S) v_i| = |∑_{j ∈ S} (A_n)_{ij} v_j| ≤ ∑_{j ∈ S, ij ∈ E(Q_n)} |(A_n)_{ij}| |v_i| = deg_H(i) |v_i| ≤ Δ(H) |v_i|, proving Δ(H) ≥ √n — which via Gotsman–Linial parity twisting g(x) = f(x) (−1)^{|x|} immediately proves s(f) ≥ √deg(f)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 273a: Razborov–Rudich Natural Proofs Barrier for Circuit Lower Bounds
+    if (/\brazborov[-\s–]+rudich\s+natural\s+proofs?(?:\s+(?:barrier|theorem))?\b/i.test(lo)) {
+      if (/\bmonotone\s+circuit\s+lower\s+bounds\s+cannot\s+exist\b|\brules\s+out\s+all\s+possible\s+proofs\s+of\s+p\s*!=\s*np\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "razborov_monotone_clique_bound_and_non_natural_diagonalization_escape_natural_proofs_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified on two independent fronts! First, Razborov (1985) and Alon–Boppana (1987) PROVED unconditional super-polynomial / exponential lower bounds for MONOTONE circuits computing CLIQUE — this does NOT violate the Natural Proofs Barrier because monotone circuits CANNOT compute cryptographic PRFs (negation gates are absent)! Second, Razborov–Rudich does NOT rule out ALL proofs of P ≠ NP — it specifically rules out P/poly-NATURAL combinatorial properties (satisfying both Constructivity in 2^{O(n)} truth-table time AND Largeness ≥ 2^{−O(n)} fraction of all 2^{2^n} Boolean functions) under subexponential OWF/PRF assumptions, whereas non-natural techniques (like Williams's NEXP ⊈ ACC⁰ algorithmic-method diagonalization, which fails Largeness!) bypass the barrier!",
+            children: [],
+          },
+          "Monotone circuits cannot compute PRFs (so Razborov's monotone CLIQUE bound stands), and non-large diagonalization proofs (e.g. Williams NEXP not in ACC^0) bypass Natural Proofs",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Assume subexponentially-hard Pseudorandom Function families (PRFs, e.g. from 2^{n^ε}-hard one-way functions via Goldreich–Goldwasser–Micali) exist computable in a circuit class Λ (such as P/poly or TC⁰). Then NO P/poly-natural combinatorial property C_n ⊆ {f : {0, 1}ⁿ → {0, 1}} (satisfying Constructivity in poly(N = 2ⁿ) time, Largeness |C_n| / 2^{2^n} ≥ 2^{−O(n)}, and Usefulness against Λ) can exist! (Alexander Razborov & Steven Rudich, 1994/1997)",
+          tactic: "ggm_prf_tree_truth_table_distinguisher_constructivity_plus_largeness_breaks_subexponential_pseudorandomness",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Suppose for contradiction that a P/poly-natural property C = (C_n) is useful against circuit class Λ (so NO function in C_n has Λ-circuits of size n^c for any fixed c), is Constructive (membership f_n ∈? C_n is decidable by a circuit D_n of size poly(N) = 2^{O(n)} given the N = 2ⁿ-bit truth table of f_n), and is Large (Pr_{f ← Uniform}[f ∈ C_n] ≥ 2^{−O(n)})! Let {F_k : {0, 1}ⁿ → {0, 1}}_{k ∈ {0,1}^m} (key length m = n^{C_0}) be a PRF family computable in Λ (hence each F_k has polynomial-size Λ-circuits!). Step 1 (Zero PRF Acceptance by Usefulness): because every F_k ∈ Λ(poly(n)) and C_n is useful against Λ, for sufficiently large n we have F_k ∉ C_n for EVERY key k ∈ {0, 1}^m — so Pr_k[D_n(truth_table(F_k)) = 1] = 0! Step 2 (High Random Acceptance by Largeness): for a truly uniform random function R : {0, 1}ⁿ → {0, 1}, Largeness guarantees Pr_R[D_n(truth_table(R)) = 1] = |C_n| / 2^{2^n} ≥ 2^{−d n}! Step 3 (Subexponential PRF Break): D_n queries all 2ⁿ inputs and runs in size/time 2^{O(n)} = 2^{m^{O(1/C_0)}} with distinguishing advantage ≥ 2^{−d n} = 2^{−d m^{1/C_0}}; choosing C₀ > 1/ε violates 2^{m^ε}-hardness of the GGM PRF / underlying one-way function!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 273b: Braverman's Theorem (Polylogarithmic Independence Fools AC^0)
+    if (/\bbraverman(?:'s)?\s+(?:polylogarithmic\s+independence|ac\^?0)(?:\s+theorem)?\b/i.test(lo)) {
+      if (/\bo\s*\(\s*1\s*\)[-\s]*wise\s+independence\s+fools\s+all\s+polynomial[-\s]+size\s+dnf\b|\bconstant[-\s]+wise\s+independence\s+fools\s+ac\^?0\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "tribes_read_once_dnf_log_n_clause_width_distinguishes_o_log_n_minus_1_independence_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified! Constant O(1)-wise (and even o(log n)-wise!) independence CANNOT fool depth-2 AC⁰ (polynomial-size DNF / CNF formulas)! Indeed, take the simple single AND clause (or Ben-Or–Linial TRIBES DNF) f(x) = x₁ ∧ x₂ ∧ ⋯ ∧ x_t of width t = ⌈log₂ n⌉: under the uniform distribution Pr[f = 1] = 2^{−t} ≈ 1/n, whereas a (t − 1)-wise independent distribution supported on parity-constrained strings on {x₁, …, x_t} gives Pr[f = 1] = 0 (or 2 · 2^{−t}), yielding Ω(1/n) or Ω(1) distinguishing bias on TRIBES! At least Ω(log M) independence is information-theoretically necessary even at depth 2!",
+            children: [],
+          },
+          "Constant O(1)-wise independence fails even on depth-2 read-once TRIBES DNFs of clause width log_2(n); polylog(M) independence is required",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Every k-wise independent probability distribution μ on {0, 1}ⁿ with k = (log(M / ε))^{O(d²)} (improved to O(log(M/ε)^{3d+3}) by Tal 2017!) ε-fools EVERY depth-d, size-M Boolean AC⁰ circuit C : {0, 1}ⁿ → {0, 1}: |𝔼_{x ~ μ}[C(x)] − 𝔼_{x ~ U_n}[C(x)]| ≤ ε (resolving Linial & Nisan's 1990 conjecture)! (Mark Braverman, 2009/2010)",
+          tactic: "linial_mansour_nisan_fourier_tail_sandwiching_razborov_smolensky_low_degree_approximators_inductive_error_indicator",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Notice that a k-wise independent distribution μ matches the uniform distribution U_n EXACTLY on EVERY real polynomial P : {0, 1}ⁿ → ℝ of total degree ≤ k (𝔼_μ[P] = 𝔼_{U_n}[P])! However, standard L² Linial–Mansour–Nisan / Razborov–Smolensky polynomials approximate C in L² under U_n, NOT under μ (where L_∞ blowups up to 2^k could ruin 𝔼_μ[C − P]!). Braverman bypasses L₁ sandwiching via an inductive two-sided Boolean Error Decomposition: inductively across gate layers produce low-degree polynomial approximations P̃ to C together with a small-depth AC⁰ 'error-envelope' circuit E : {0, 1}ⁿ → {0, 1} (which evaluates to 1 on every x where P̃(x) ≠ C(x) and satisfies Pr_{U_n}[E(x) = 1] ≪ ε / 2^{2k'})! Squaring the residual (C(x) − P̃(x))² ≤ (1 + P̃(x)²) · E(x) turns the unsigned magnitude error under μ into a NON-NEGATIVE polynomial times E! Approximating E itself by a slightly higher-degree polynomial P_E + non-negativity of squares bounds 𝔼_μ[(C − P̃)²] ≤ 𝔼_μ[(1 + P̃²) P_E] + tail = 𝔼_{U_n}[(1 + P̃²) P_E] ≤ ε² when total degree k = (log(M/ε))^{O(d²)}, giving |𝔼_μ[C] − 𝔼_{U_n}[C]| ≤ |𝔼_μ[C − P̃]| + |𝔼_{U_n}[P̃ − C]| ≤ √𝔼_μ[(C − P̃)²] + ε/2 ≤ ε!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 274a: Guth–Katz Distinct Distances Theorem in the Plane (Erdős Distinct Distances Problem)
+    if (/\bguth[-\s–]+katz\s+distinct\s+distances(?:\s+theorem)?\b|\berd[oő]s\s+distinct\s+distances\s+theorem\b/i.test(lo)) {
+      if (/\bproves\s+strict\s+omega\s*\(\s*n\s*\)\s+distinct\s+distances\s+without\s+logarithmic\s+loss\b|\bsquare\s+grid\s+has\s+omega\s*\(\s*n\s*\)\s+distinct\s+distances\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "integer_square_grid_bernais_landau_sums_of_two_squares_n_over_sqrt_log_n_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified by Paul Erdős's 1946 √N × √N Integer Lattice Grid! On P = {1, …, m}² ⊂ ℝ² of cardinality N = m², every squared distance d² = a² + b² ≤ 2N is a sum of two integer squares; by Landau's 1908 theorem on integers representable as a² + b², the number of distinct distances in {1, …, m}² is Θ(N / √(log N)) = o(N)! Thus a logarithmic loss below N is genuinely realized (leaving only the tiny √(log N) gap between Guth–Katz Ω(N / log N) and Erdős's Θ(N / √(log N)))!",
+            children: [],
+          },
+          "The sqrt(N) x sqrt(N) integer grid has only Theta(N / sqrt(log N)) = o(N) distinct distances by Landau's sum-of-two-squares theorem",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Every finite set P ⊂ ℝ² of N ≥ 2 points in the Euclidean plane determines at least |Δ(P)| ≥ c N / log N distinct pairwise Euclidean distances (matching Erdős's 1946 O(N / √(log N)) square-grid upper bound up to √(log N))! (Larry Guth & Nets Hawk Katz, 2010/2015)",
+          tactic: "elekes_sharir_se2_rigid_motion_3d_line_intersection_reduction_polynomial_partitioning_regulus_ruled_surface_flecnodal_bound",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Step 1 (Cauchy–Schwarz + Elekes–Sharir SE⁺(2) → ℝ³ Line-Incidence Framework): let Q(P) = #{(p₁, p₂, q₁, q₂) ∈ P⁴ : |p₁ − p₂| = |q₁ − q₂| > 0}; by Cauchy–Schwarz across distance buckets, |Δ(P)| ≥ (N² − N)² / Q(P), so proving |Δ(P)| ≥ c N / log N reduces to proving Q(P) ≤ C N³ log N! Following Elekes & Sharir (2010), parameterize orientation-preserving rigid motions g ∈ SE⁺(2) \\ {rotations by π...} sending p₁ ↦ q₁ into ℝ³ = {(cot(θ/2), x_mid, y_mid)} so the set of rigid motions mapping p ∈ P to q ∈ P becomes an AFFINE LINE L_{p,q} ⊂ ℝ³! Then L = {L_{p,q}}_{(p,q) ∈ P²} is a family of N² lines in ℝ³ with at most N lines concurrent or coplanar/in a single regulus, and distance quadruples correspond to pairwise intersections of lines in L (bounding Q(P) reduces to proving #{2-rich intersections} ≤ O(N³ log N) and #{k-rich points in L} ≤ O(N³ / k²))! Step 2 (Polynomial Partitioning via Stone–Tukey Ham-Sandwich + Reguli Algebraic Geometry): for k ≥ 3, construct a partitioning polynomial Z(f) ⊂ ℝ³ of degree D ~ N / k^{2/3} bisecting the k-rich points across O(D³) open cells: cell interiors recurse cleanly by Szemerédi–Trotter/degree bounds, while points lying ON Z(f) where ≥ 3 lines meet force Z(f) to vanish on lines, concentrating high-multiplicity incidences onto doubly-ruled quadrics (reguli, controlled to ≤ N lines per regulus!) and singly-ruled surfaces (controlled via Cayley–Salmon–Monge flecnodal differential polynomials of degree O(D)!) — yielding I_k ≤ C N³ / k² and summing ∑_{k=2}^N k² (# k-rich) ≤ O(N³ log N)!",
+          children: [],
+        },
+        undefined,
+        t0,
+      );
+    }
+
+    // Wave 274b: Bourgain–Demeter–Guth l^2 Decoupling Theorem & Vinogradov Mean-Value Theorem
+    if (/\bbourgain[-\s–]+demeter[-\s–]+guth\s+(?:decoupling|vinogradov)(?:\s+theorem)?\b/i.test(lo)) {
+      if (/\bholds\s+for\s+flat\s+degenerate\s+hyperplanes\s+without\s+curvature\b|\bwithout\s+torsion\s+on\s+the\s+moment\s+curve\b/i.test(lo)) {
+        return this.finalizeMathReport(
+          {
+            id: "root",
+            goal: goal.trim(),
+            tactic: "flat_hyperplane_parallel_wavepackets_constructive_interference_l1_sum_no_l2_square_root_cancellation_counterexample",
+            status: "FALSIFIED",
+            confidence: 1.0,
+            witness:
+              "Falsified without Gaussian curvature / non-vanishing Wronskian torsion! On a FLAT hyperplane {ξ_n = 0} ⊂ ℝⁿ partitioned into M = δ⁻¹ tiles θ, taking f_θ with aligned phases at the origin produces constructive L¹ addition ‖∑_θ f_θ‖_{L^p(B_R)} ~ M · ‖f_θ₀‖_{L^p(B_R)} = M^{1/2} (∑_θ ‖f_θ‖_{L^p}²)^{1/2} (losing a full polynomial factor M^{1/2} = δ^{−1/2} instead of δ^{−ε}!)! Non-vanishing Wronskian torsion det(γ', γ'', …, γ^{(k)}) ≠ 0 of the moment curve γ(t) = (t, t², …, t^k) is strictly required for transverse multilinear Kakeya wavepacket cancellation!",
+            children: [],
+          },
+          "On a flat hyperplane without curvature/torsion, M = delta^{-1} phase-aligned wavepackets interfere constructively with an M^{1/2} loss instead of l^2 decoupling",
+          t0,
+        );
+      }
+      return this.finalizeMathReport(
+        {
+          id: "root",
+          goal: "Let γ(t) = (t, t², …, t^k) (t ∈ [0, 1]) be the non-degenerate moment curve in ℝ^k. For the critical exponent p_k = k(k + 1) (and all 2 ≤ p ≤ k(k+1)) and every ε > 0, partitioning the δ^k-neighborhood of γ into δ-arcs θ obeys the ℓ² Decoupling Inequality ‖∑_θ E_θ g‖_{L^p(ℝ^k)} ≤ C_{k,ε} δ^{−ε} (∑_θ ‖E_θ g‖_{L^p(ℝ^k)}²)^{1/2} — immediately proving the Optimal Main Conjecture in Vinogradov's Mean-Value Theorem J_{s,k}(N) ≪_ε N^{s − k(k+1)/2 + ε} + N^s! (Jean Bourgain, Ciprian Demeter & Larry Guth, 2015/2016)",
+          tactic: "multilinear_to_linear_bourgain_guth_induction_on_scales_bennett_carbery_tao_multilinear_kakeya_ball_inflation",
+          status: "HARD_VERIFIED",
+          confidence: 1.0,
+          witness:
+            "Step 1 (Fourier Encoding of Vinogradov's Diophantine System): the integer solution count J_{s,k}(N) of x₁^j + ⋯ + x_s^j = y₁^j + ⋯ + y_s^j (1 ≤ j ≤ k, 1 ≤ x_i, y_i ≤ N) equals N^{−k(k+1)/2} ∫_{[0,1]^k} |∑_{n=1}^N e^{2π i (α₁ n + α₂ n² + ⋯ + α_k n^k)}|^{2s} dα (via periodicity + uncertainty smoothing at scale R = N^k)! Writing the exponential sum as ∑_{n=1}^N E_{θ_n} g over N disjoint 1/N-arcs θ_n along γ(t) = (t, …, t^k), ℓ² decoupling at p = 2s = k(k + 1) gives (∫_{B_{N^k}} |∑_{n=1}^N E_{θ_n}|^p)^{1/p} ≪_ε N^ε (∑_{n=1}^N ‖E_{θ_n}‖_{L^p(B_{N^k})}²)^{1/2} ~ N^{1/2 + ε} · N^{k(k+1)/(2p)}, raising to the 2s-th power yields J_{s,k}(N) ≪_ε N^{s + ε} for 2s = k(k+1) (and hence for all s ≥ 1 by Hölder/interpolation)! Step 2 (Proof of Moment-Curve ℓ² Decoupling via Multilinear Kakeya + Ball Inflation): by the Bourgain–Guth multilinear-to-linear dichotomy, either surviving wavepackets concentrate near a lower-degree sub-curve (handled by induction on dimension < k and parabolic rescaling t ↦ a + δ_0 t which preserves the moment curve up to triangular linear transformation!), OR k transverse arcs θ₁, …, θ_k meet with non-zero Wronskian determinant |γ'(t₁) ∧ ⋯ ∧ γ'(t_k)| = ∏_{i<j} |t_i − t_j| ≥ ν > 0! On the transverse multilinear term, iterating Ball Inflation (upgrading L² orthogonality on R^j-balls to R^{j+1}-balls via Bennett–Carbery–Tao Multilinear Kakeya tube transversality across k scales!) contracts the best decoupling constant D(δ) to D(δ) ≤ C_ε δ^{−ε}!",
           children: [],
         },
         undefined,

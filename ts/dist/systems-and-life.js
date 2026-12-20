@@ -6290,7 +6290,9 @@ function solveContinuousLyapunovInternal(A, Q, isControllability) {
 }
 function trySolveContinuousAlgebraicRiccati(prompt) {
     const lo = prompt.toLowerCase();
-    if (/\b(?:prove|theorem)\b/i.test(lo) || !/\b(?:algebraic\s+riccati|riccati\s+equation|\bcare\b)\b/i.test(lo)) {
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        !/\b(?:algebraic\s+riccati|riccati\s+equation|\bcare\b)\b/i.test(lo) ||
+        /\bdiscrete(?:[-\s]+time)?\b|\bdare\b|\ba\^t\s*\*?\s*p\s*\*?\s*a\b/i.test(prompt)) {
         return null;
     }
     const allMats = [
@@ -6822,6 +6824,383 @@ function trySolvePolynomialInterpolation(prompt) {
             `• **$P(x) =$** **\`${polyStr}\`**${evalLine}\n` +
             `• **Newton Divided-Difference Coefficients ($f[x_0, \\dots, x_j]$):** \`[${newtonTop}]\`\n` +
             `• **Exact Node Verification:** $\\max_{0 \\le i < ${k}} |P(x_i) - y_i| = 0$ (verified in exact rational arithmetic across all $${k}$ points)`,
+    };
+}
+function solveDiscreteSteinInternal(A, Q) {
+    const n = A.length;
+    const dim = n * n;
+    const K = Array.from({ length: dim }, () => new Array(dim).fill(0));
+    const rhs = new Array(dim).fill(0);
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            const rIdx = i * n + j;
+            rhs[rIdx] = -Q[i][j];
+            K[rIdx][rIdx] -= 1;
+            for (let k = 0; k < n; k++) {
+                for (let l = 0; l < n; l++) {
+                    K[rIdx][k * n + l] += A[k][i] * A[l][j];
+                }
+            }
+        }
+    }
+    const vecP = solveDenseLinearSystem(K, rhs);
+    if (!vecP)
+        return null;
+    return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => vecP[i * n + j]));
+}
+function trySolveDiscreteAlgebraicRiccati(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        !(/\bdare\b/i.test(lo) ||
+            (/\b(?:algebraic\s+riccati|riccati\s+equation)\b/i.test(lo) &&
+                (/\bdiscrete(?:[-\s]+time)?\b/i.test(lo) || /\ba\^t\s*\*?\s*p\s*\*?\s*a\b/i.test(prompt))))) {
+        return null;
+    }
+    const allMats = [
+        ...prompt.matchAll(/\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])*)\s*\]/g),
+    ].map((mm) => [...mm[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim()))));
+    if (allMats.length < 3)
+        return null;
+    const [A, Braw, Q] = allMats;
+    const n = A.length;
+    if (n < 1 || n > 4 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))))
+        return null;
+    const B = Braw.length === n
+        ? Braw
+        : Braw.length === 1 && Braw[0].length === n
+            ? Braw[0].map((v) => [v])
+            : [];
+    const p = B[0]?.length ?? 0;
+    if (B.length !== n || p < 1 || p > 4 || B.some((r) => r.length !== p || r.some((v) => !Number.isFinite(v))))
+        return null;
+    if (Q.length !== n || Q.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))))
+        return null;
+    const R = allMats.length >= 4 && allMats[3].length === p && allMats[3].every((r) => r.length === p)
+        ? allMats[3]
+        : Array.from({ length: p }, (_, i) => Array.from({ length: p }, (__, j) => (i === j ? 1 : 0)));
+    const matMul = (X, Y) => Array.from({ length: X.length }, (_, i) => Array.from({ length: Y[0].length }, (__, j) => X[i].reduce((acc, xik, k) => acc + xik * Y[k][j], 0)));
+    const matTrans = (X) => Array.from({ length: X[0].length }, (_, i) => Array.from({ length: X.length }, (__, j) => X[j][i]));
+    const At = matTrans(A);
+    const Bt = matTrans(B);
+    // Stage 1: Monotone Riccati Value Iteration starting from P_0 = Q + I_n > 0 (unconditionally stabilizing!)
+    let P = Q.map((r, i) => r.map((v, j) => 0.5 * (v + Q[j][i]) + (i === j ? 1 : 0)));
+    let K = Array.from({ length: p }, () => new Array(n).fill(0));
+    for (let it = 0; it < 200; it++) {
+        const BtPB = matMul(matMul(Bt, P), B);
+        const S = R.map((r, i) => r.map((v, j) => v + BtPB[i][j]));
+        const Sinv = invertSmallDenseMatrix(S);
+        if (!Sinv)
+            return null;
+        const BtPA = matMul(matMul(Bt, P), A);
+        K = matMul(Sinv, BtPA);
+        const AtPA = matMul(matMul(At, P), A);
+        const AtPBK = matMul(matMul(matMul(At, P), B), K);
+        const Pnext = Q.map((r, i) => r.map((qij, j) => {
+            const raw = qij + AtPA[i][j] - AtPBK[i][j];
+            return raw;
+        }));
+        const Psym = Pnext.map((r, i) => r.map((v, j) => 0.5 * (v + Pnext[j][i])));
+        let diffSq = 0;
+        for (let i = 0; i < n; i++)
+            for (let j = 0; j < n; j++)
+                diffSq += (Psym[i][j] - P[i][j]) ** 2;
+        P = Psym;
+        if (Math.sqrt(diffSq) < 1e-13)
+            break;
+    }
+    // Stage 2: Hewer (1971) Discrete Newton-Stein quadratic polishing for machine-precision fixed point!
+    for (let nw = 0; nw < 12; nw++) {
+        const BtPB = matMul(matMul(Bt, P), B);
+        const S = R.map((r, i) => r.map((v, j) => v + BtPB[i][j]));
+        const Sinv = invertSmallDenseMatrix(S);
+        if (!Sinv)
+            break;
+        K = matMul(Sinv, matMul(matMul(Bt, P), A));
+        const BK = matMul(B, K);
+        const Acl = A.map((r, i) => r.map((v, j) => v - BK[i][j]));
+        const KtRK = matMul(matMul(matTrans(K), R), K);
+        const Qaug = Q.map((r, i) => r.map((v, j) => 0.5 * (v + Q[j][i]) + KtRK[i][j]));
+        const Pstein = solveDiscreteSteinInternal(Acl, Qaug);
+        if (!Pstein)
+            break;
+        P = Pstein.map((r, i) => r.map((v, j) => 0.5 * (v + Pstein[j][i])));
+    }
+    const BtPB = matMul(matMul(Bt, P), B);
+    const S = R.map((r, i) => r.map((v, j) => v + BtPB[i][j]));
+    const Sinv = invertSmallDenseMatrix(S);
+    if (!Sinv)
+        return null;
+    K = matMul(Sinv, matMul(matMul(Bt, P), A));
+    // Fail-closed DARE Frobenius residual ||A^T P A - A^T P B (R + B^T P B)^-1 B^T P A + Q - P||_F
+    const AtPA = matMul(matMul(At, P), A);
+    const AtPBK = matMul(matMul(matMul(At, P), B), K);
+    let resSq = 0;
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            const r = AtPA[i][j] - AtPBK[i][j] + Q[i][j] - P[i][j];
+            resSq += r * r;
+        }
+    }
+    const dareErr = Math.sqrt(resSq);
+    if (dareErr > 1e-7)
+        return null;
+    // Check PSD / SPD of P (allow semi-definite or positive-definite via Cholesky with tiny jitter check; require strict SPD when Q > 0)
+    let isSpd = true;
+    const L = Array.from({ length: n }, () => new Array(n).fill(0));
+    for (let i = 0; i < n && isSpd; i++) {
+        for (let j = 0; j <= i; j++) {
+            let s = P[i][j];
+            for (let k = 0; k < j; k++)
+                s -= L[i][k] * L[j][k];
+            if (i === j) {
+                if (s <= 1e-9) {
+                    isSpd = false;
+                    break;
+                }
+                L[i][i] = Math.sqrt(s);
+            }
+            else {
+                L[i][j] = s / L[j][j];
+            }
+        }
+    }
+    if (!isSpd)
+        return null;
+    const pDisp = `[${P.map((row) => `[${row.map(formatNumOrRational).join(", ")}]`).join(", ")}]`;
+    const kDisp = `[${K.map((row) => `[${row.map(formatNumOrRational).join(", ")}]`).join(", ")}]`;
+    return {
+        handled: true,
+        route: "math:discrete_algebraic_riccati",
+        answer: `**Discrete-Time Algebraic Riccati (DARE / Discrete LQR) Solution** ($P = A^\\top P A - A^\\top P B (R + B^\\top P B)^{-1} B^\\top P A + Q$):\n\n` +
+            `• **Stabilizing Riccati Matrix ($P \\succ 0$):** **\`${pDisp}\`**\n` +
+            `• **Optimal Discrete LQR Gain ($K = (R + B^\\top P B)^{-1} B^\\top P A$):** **\`${kDisp}\`**\n` +
+            `• **DARE Residual Verification:** $\\|A^\\top P A - A^\\top P B (R + B^\\top P B)^{-1} B^\\top P A + Q - P\\|_F = ${dareErr.toExponential(2)}$`,
+    };
+}
+function trySolveMaxFlowMinCut(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        !/\b(?:max(?:imum)?[-\s]+(?:s[-\s]*t\s+)?flow|min(?:imum)?[-\s]+(?:s[-\s]*t\s+)?cut|edmonds[-\s–]+karp|ford[-\s–]+fulkerson)\b/i.test(lo)) {
+        return null;
+    }
+    const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const C = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const n = C.length;
+    if (n < 2 || n > 16 || C.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v) || v < 0)))
+        return null;
+    const beforeMat = prompt.slice(0, matM.index);
+    const srcSinkM = /\bfrom\s+(?:(?:source|node|vertex)\s+)?(\d+)\s+to\s+(?:(?:sink|node|vertex|target)\s+)?(\d+)\b/i.exec(beforeMat);
+    let s = srcSinkM ? Number(srcSinkM[1]) : 0;
+    let t = srcSinkM ? Number(srcSinkM[2]) : n - 1;
+    let oneBased = false;
+    if (srcSinkM && (s === n || t === n) && s >= 1 && t >= 1) {
+        s -= 1;
+        t -= 1;
+        oneBased = true;
+    }
+    if (s < 0 || s >= n || t < 0 || t >= n || s === t)
+        return null;
+    // Edmonds-Karp BFS shortest-augmenting-path maximum flow
+    const F = Array.from({ length: n }, () => new Array(n).fill(0));
+    let maxFlow = 0;
+    for (let iter = 0; iter < n * n * n + 16; iter++) {
+        const parent = new Array(n).fill(-1);
+        parent[s] = s;
+        const queue = [s];
+        while (queue.length > 0 && parent[t] === -1) {
+            const u = queue.shift();
+            for (let v = 0; v < n; v++) {
+                if (parent[v] === -1 && C[u][v] - F[u][v] > 1e-11) {
+                    parent[v] = u;
+                    queue.push(v);
+                }
+            }
+        }
+        if (parent[t] === -1)
+            break;
+        let push = Infinity;
+        for (let v = t; v !== s; v = parent[v]) {
+            const u = parent[v];
+            push = Math.min(push, C[u][v] - F[u][v]);
+        }
+        if (!(push > 1e-12))
+            break;
+        for (let v = t; v !== s; v = parent[v]) {
+            const u = parent[v];
+            F[u][v] += push;
+            F[v][u] -= push;
+        }
+        maxFlow += push;
+    }
+    // Extract residual reachable set S for Minimum s-t Cut
+    const inS = new Array(n).fill(false);
+    inS[s] = true;
+    const qCut = [s];
+    while (qCut.length > 0) {
+        const u = qCut.shift();
+        for (let v = 0; v < n; v++) {
+            if (!inS[v] && C[u][v] - F[u][v] > 1e-11) {
+                inS[v] = true;
+                qCut.push(v);
+            }
+        }
+    }
+    if (inS[t])
+        return null; // Fail-closed: sink must NOT be reachable in residual graph!
+    let minCutCap = 0;
+    const cutEdges = [];
+    for (let u = 0; u < n; u++) {
+        if (!inS[u])
+            continue;
+        for (let v = 0; v < n; v++) {
+            if (!inS[v] && C[u][v] > 0) {
+                minCutCap += C[u][v];
+                cutEdges.push(`(${oneBased ? u + 1 : u} → ${oneBased ? v + 1 : v}: ${formatNumOrRational(C[u][v])})`);
+            }
+        }
+    }
+    // Fail-closed Kirchhoff conservation + capacity bounds + Strong Max-Flow Min-Cut Duality
+    for (let u = 0; u < n; u++) {
+        for (let v = 0; v < n; v++) {
+            const netUv = Math.max(0, F[u][v]);
+            if (netUv > C[u][v] + 1e-9)
+                return null;
+        }
+        if (u !== s && u !== t) {
+            let net = 0;
+            for (let w = 0; w < n; w++)
+                net += Math.max(0, F[w][u]) - Math.max(0, F[u][w]);
+            if (Math.abs(net) > 1e-8)
+                return null;
+        }
+    }
+    const dualityGap = Math.abs(maxFlow - minCutCap);
+    if (dualityGap > 1e-8)
+        return null;
+    const sSetFmt = `{${inS.map((b, idx) => (b ? String(oneBased ? idx + 1 : idx) : null)).filter(Boolean).join(", ")}}`;
+    const tSetFmt = `{${inS.map((b, idx) => (!b ? String(oneBased ? idx + 1 : idx) : null)).filter(Boolean).join(", ")}}`;
+    return {
+        handled: true,
+        route: "math:max_flow_min_cut",
+        answer: `**Edmonds–Karp Maximum $s$-$t$ Flow & Minimum Cut** ($${oneBased ? s + 1 : s} \\to ${oneBased ? t + 1 : t}$ on $${n}$-node network):\n\n` +
+            `• **Maximum $s$-$t$ Flow Value ($|f^*|$):** **${formatNumOrRational(maxFlow)}**\n` +
+            `• **Minimum $s$-$t$ Cut $(S, T)$:** $S = ${sSetFmt}, \\; T = ${tSetFmt}$ with capacity **${formatNumOrRational(minCutCap)}**` +
+            (cutEdges.length > 0 ? ` *(saturated cut edges: ${cutEdges.join(", ")})*` : "") +
+            `\n• **Ford–Fulkerson Strong Duality Verification:** $||f^*| - c(S, T)| = ${dualityGap.toExponential(2)}$ (Kirchhoff conservation verified at all internal nodes)`,
+    };
+}
+function trySolveShortestPathGraph(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        !/\b(?:shortest\s+path|dijkstra(?:'s)?|bellman[-\s–]+ford|minimum[-\s]+weight\s+path)\b/i.test(lo)) {
+        return null;
+    }
+    const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const W = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const n = W.length;
+    if (n < 2 || n > 16 || W.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))))
+        return null;
+    const beforeMat = prompt.slice(0, matM.index);
+    const srcDstM = /\bfrom\s+(?:(?:source|node|vertex)\s+)?(\d+)\s+to\s+(?:(?:sink|target|destination|node|vertex)\s+)?(\d+)\b/i.exec(beforeMat);
+    let s = srcDstM ? Number(srcDstM[1]) : 0;
+    let t = srcDstM ? Number(srcDstM[2]) : n - 1;
+    let oneBased = false;
+    if (srcDstM && (s === n || t === n) && s >= 1 && t >= 1) {
+        s -= 1;
+        t -= 1;
+        oneBased = true;
+    }
+    if (s < 0 || s >= n || t < 0 || t >= n)
+        return null;
+    // Build directed edge list (convention: W[u][v] != 0 for u != v denotes directed edge u -> v of weight W[u][v])
+    const edges = [];
+    let hasNegative = false;
+    for (let u = 0; u < n; u++) {
+        for (let v = 0; v < n; v++) {
+            if (u !== v && W[u][v] !== 0) {
+                edges.push({ u, v, w: W[u][v] });
+                if (W[u][v] < 0)
+                    hasNegative = true;
+            }
+        }
+    }
+    // Bellman-Ford (exact for both non-negative Dijkstra graphs and negative-edge graphs, plus negative-cycle detection!)
+    const dist = new Array(n).fill(Infinity);
+    const prev = new Array(n).fill(-1);
+    dist[s] = 0;
+    for (let step = 0; step < n - 1; step++) {
+        let changed = false;
+        for (const e of edges) {
+            if (Number.isFinite(dist[e.u]) && dist[e.u] + e.w < dist[e.v] - 1e-12) {
+                dist[e.v] = dist[e.u] + e.w;
+                prev[e.v] = e.u;
+                changed = true;
+            }
+        }
+        if (!changed)
+            break;
+    }
+    // Negative-cycle check on reachable subgraph
+    for (const e of edges) {
+        if (Number.isFinite(dist[e.u]) && dist[e.u] + e.w < dist[e.v] - 1e-9) {
+            return {
+                handled: true,
+                route: "math:shortest_path_negative_cycle",
+                answer: `**Negative-Weight Cycle Detected** — reachable edge $(${oneBased ? e.u + 1 : e.u} \\to ${oneBased ? e.v + 1 : e.v})$ still relaxes after $V - 1 = ${n - 1}$ Bellman–Ford rounds, so shortest-path distance from $${oneBased ? s + 1 : s}$ is unbounded below ($-\\infty$).`,
+            };
+        }
+    }
+    if (!Number.isFinite(dist[t])) {
+        return {
+            handled: true,
+            route: "math:shortest_path_unreachable",
+            answer: `**Target Unreachable** — no directed path exists from node **${oneBased ? s + 1 : s}** to node **${oneBased ? t + 1 : t}**.`,
+        };
+    }
+    // Reconstruct path & verify exact edge-sum === dist[t]
+    const pathNodes = [];
+    const seen = new Set();
+    for (let cur = t; cur !== -1; cur = prev[cur]) {
+        if (seen.has(cur))
+            return null;
+        seen.add(cur);
+        pathNodes.push(cur);
+        if (cur === s)
+            break;
+    }
+    pathNodes.reverse();
+    if (pathNodes[0] !== s || pathNodes[pathNodes.length - 1] !== t)
+        return null;
+    let pathSum = 0;
+    const hopDescs = [];
+    for (let i = 0; i + 1 < pathNodes.length; i++) {
+        const u = pathNodes[i];
+        const v = pathNodes[i + 1];
+        const w = W[u][v];
+        if (u !== v && w === 0)
+            return null;
+        pathSum += w;
+        hopDescs.push(`${oneBased ? u + 1 : u} → ${oneBased ? v + 1 : v} (${formatNumOrRational(w)})`);
+    }
+    if (Math.abs(pathSum - dist[t]) > 1e-9)
+        return null;
+    // Fail-closed Bellman optimality verification across ALL edges
+    for (const e of edges) {
+        if (Number.isFinite(dist[e.u]) && dist[e.v] > dist[e.u] + e.w + 1e-9)
+            return null;
+    }
+    const arrowPath = pathNodes.map((nd) => String(oneBased ? nd + 1 : nd)).join(" -> ");
+    return {
+        handled: true,
+        route: "math:shortest_path_graph",
+        answer: `**Exact Shortest Path (${hasNegative ? "Bellman–Ford" : "Dijkstra / Bellman–Ford"})** ($${oneBased ? s + 1 : s} \\to ${oneBased ? t + 1 : t}$):\n\n` +
+            `• **Minimum Distance:** **${formatNumOrRational(dist[t])}**\n` +
+            `• **Optimal Path:** **\`${arrowPath}\`**${hopDescs.length > 0 ? ` *(${hopDescs.join(", ")})*` : ""}\n` +
+            `• **Bellman Optimality Certificate:** $d(v) \\le d(u) + w(u, v)$ verified across all $${edges.length}$ directed edges ($|\\sum w - d(${oneBased ? t + 1 : t})| = 0$)`,
     };
 }
 function trySolveOverdeterminedLeastSquares(prompt) {
@@ -7589,9 +7968,18 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const careHit = trySolveContinuousAlgebraicRiccati(prompt);
     if (careHit)
         return careHit;
+    const dareHit = trySolveDiscreteAlgebraicRiccati(prompt);
+    if (dareHit)
+        return dareHit;
     const hungarianHit = trySolveHungarianAssignment(prompt);
     if (hungarianHit)
         return hungarianHit;
+    const maxFlowHit = trySolveMaxFlowMinCut(prompt);
+    if (maxFlowHit)
+        return maxFlowHit;
+    const spHit = trySolveShortestPathGraph(prompt);
+    if (spHit)
+        return spHit;
     const interpHit = trySolvePolynomialInterpolation(prompt);
     if (interpHit)
         return interpHit;

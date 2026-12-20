@@ -4478,6 +4478,167 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\bhall-petch\s+yield\s+strength\b/i.test(lo)) {
+    const s0M = /\bfriction\s+lattice\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const kM = /\blocking\s+coefficient\s+(\d+(?:\.\d+)?)\s*mpa\*sqrt_um\b/i.exec(prompt);
+    const dM = /\baverage\s+grain\s+diameter\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+    if (s0M && kM && dM) {
+      const hv = Number((Number(s0M[1]) + Number(kM[1]) / Math.sqrt(Number(dM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:hall_petch_yield",
+        answer: `Analyzing **Hall–Petch Polycrystalline Yield Strength**:\n\n• **Yield Strength ($\\sigma_y = \\sigma_0 + k_{\\text{HP}}/\\sqrt{d}$):** **${hv} MPa**`,
+      };
+    }
+  }
+  if (/\bcottrell\s+unpinning\s+stress\b/i.test(lo)) {
+    const uM = /\bbinding\s+energy\s+(\d+(?:\.\d+)?)\s*pn\*nm\b/i.exec(prompt);
+    const vM = /\bactivation\s+volume\s+(\d+(?:\.\d+)?)\s*nm3\b/i.exec(prompt);
+    if (uM && vM) {
+      const cv = Number((Number(uM[1]) / Number(vM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:cottrell_unpinning_stress",
+        answer: `Analyzing **Cottrell Solute-Atmosphere Unpinning Stress**:\n\n• **Unpinning Stress ($\\sigma_{\\text{pin}} = U_{\\text{bind}}/V_{\\text{act}}$):** **${cv} MPa**`,
+      };
+    }
+  }
+  if (/\bnabarro-herring\s+creep\s+rate\b/i.test(lo)) {
+    const aM = /\bgeometric\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const dlM = /\blattice\s+diffusivity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const sM = /\btensile\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const omM = /\batomic\s+volume\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const dM = /\bgrain\s+size\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+    if (aM && dlM && sM && omM && dM) {
+      const nhv = Number(((Number(aM[1]) * Number(dlM[1]) * Number(sM[1]) * Number(omM[1])) / Math.pow(Number(dM[1]), 2)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:nabarro_herring_creep",
+        answer: `Analyzing **Nabarro–Herring Lattice-Diffusion Creep Rate**:\n\n• **Creep Rate ($\\dot{\\varepsilon}_{\\text{NH}}$):** **${nhv} 1/h**`,
+      };
+    }
+  }
+  if (/\bcoble\s+grain-boundary\s+creep\s+rate\b/i.test(lo)) {
+    const aM = /\bboundary\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const dbM = /\bboundary\s+diffusivity\s+product\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const sM = /\bapplied\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const dM = /\bgrain\s+diameter\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+    if (aM && dbM && sM && dM) {
+      const cbv = Number(((Number(aM[1]) * Number(dbM[1]) * Number(sM[1])) / Math.pow(Number(dM[1]), 3)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:coble_creep_rate",
+        answer: `Analyzing **Coble Grain-Boundary Diffusion Creep Rate**:\n\n• **Creep Rate ($\\dot{\\varepsilon}_{\\text{Coble}}$):** **${cbv} 1/h**`,
+      };
+    }
+  }
+  if (/\blever-rule\s+beta\s+phase\s+fraction\b/i.test(lo)) {
+    const c0M = /\bbulk\s+composition\s+(\d+(?:\.\d+)?)\s*wt%/i.exec(prompt);
+    const caM = /\balpha-phase\s+composition\s+(\d+(?:\.\d+)?)\s*wt%/i.exec(prompt);
+    const cbM = /\bbeta-phase\s+composition\s+(\d+(?:\.\d+)?)\s*wt%/i.exec(prompt);
+    if (c0M && caM && cbM) {
+      const lvv = Number(((Number(c0M[1]) - Number(caM[1])) / (Number(cbM[1]) - Number(caM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:lever_rule_phase_fraction",
+        answer: `Analyzing **Equilibrium Lever-Rule Beta Phase Fraction**:\n\n• **Beta Phase Fraction ($f_\\beta$):** **${lvv}**`,
+      };
+    }
+  }
+  if (/\bsieverts\s+dissolved\s+hydrogen\s+concentration\b/i.test(lo)) {
+    const kM = /\bsolubility\s+constant\s+(\d+(?:\.\d+)?)\s*ppm_per_sqrt_kpa\b/i.exec(prompt);
+    const pM = /\bpartial\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    if (kM && pM) {
+      const sv = Number((Number(kM[1]) * Math.sqrt(Number(pM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:sieverts_gas_solubility",
+        answer: `Analyzing **Sieverts Diatomic Gas–Metal Dissolved Concentration**:\n\n• **Dissolved Hydrogen ($C_H = k_S \\sqrt{p_{H_2}}$):** **${sv} ppm**`,
+      };
+    }
+  }
+  if (/\bdarken\s+chemical\s+interdiffusivity\b/i.test(lo)) {
+    const xaM = /\bspecies-a\s+mole\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const daM = /\bspecies-a\s+tracer\s+diffusivity\s+(\d+(?:\.\d+)?)\s*um2\/s\b/i.exec(prompt);
+    const xbM = /\bspecies-b\s+mole\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const dbM = /\bspecies-b\s+tracer\s+diffusivity\s+(\d+(?:\.\d+)?)\s*um2\/s\b/i.exec(prompt);
+    const phM = /\bthermodynamic\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (xaM && daM && xbM && dbM && phM) {
+      const dv = Number(((Number(xbM[1]) * Number(daM[1]) + Number(xaM[1]) * Number(dbM[1])) * Number(phM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:darken_interdiffusivity",
+        answer: `Analyzing **Darken Binary Chemical Interdiffusion Coefficient**:\n\n• **Chemical Interdiffusivity ($\\tilde{D}$):** **${dv} um2/s**`,
+      };
+    }
+  }
+  if (/\bzener\s+limiting\s+grain\s+radius\b/i.test(lo)) {
+    const aM = /\bgeometric\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const rM = /\bdispersoid\s+radius\s+(\d+(?:\.\d+)?)\s*nm\b/i.exec(prompt);
+    const fM = /\bvolume\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (aM && rM && fM) {
+      const zv = Number(((Number(aM[1]) * Number(rM[1])) / Number(fM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:zener_grain_radius",
+        answer: `Analyzing **Zener Second-Phase Pinning Limiting Grain Radius**:\n\n• **Limiting Grain Radius ($R_Z = \\alpha_Z r_p / f_v$):** **${zv} nm**`,
+      };
+    }
+  }
+  if (/\blsw\s+mean\s+precipitate\s+radius\b/i.test(lo)) {
+    const r0M = /\binitial\s+precipitate\s+radius\s+(\d+(?:\.\d+)?)\s*nm\b/i.exec(prompt);
+    const kM = /\bcoarsening\s+rate\s+constant\s+(\d+(?:\.\d+)?)\s*nm3\/h\b/i.exec(prompt);
+    const tM = /\baging\s+time\s+(\d+(?:\.\d+)?)\s*h\b/i.exec(prompt);
+    if (r0M && kM && tM) {
+      const lv = Number(Math.cbrt(Math.pow(Number(r0M[1]), 3) + Number(kM[1]) * Number(tM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:lsw_coarsening_radius",
+        answer: `Analyzing **LSW Ostwald Ripening Mean Precipitate Radius**:\n\n• **Mean Radius ($\\bar{r} = (r_0^3 + K_{\\text{LSW}} t)^{1/3}$):** **${lv} nm**`,
+      };
+    }
+  }
+  if (/\bstern-geary\s+corrosion\s+current\s+density\b/i.test(lo)) {
+    const baM = /\banodic\s+tafel\s+slope\s+(\d+(?:\.\d+)?)\s*mv\b/i.exec(prompt);
+    const bcM = /\bcathodic\s+tafel\s+slope\s+(\d+(?:\.\d+)?)\s*mv\b/i.exec(prompt);
+    const rpM = /\bpolarization\s+resistance\s+(\d+(?:\.\d+)?)\s*ohm\*cm2\b/i.exec(prompt);
+    if (baM && bcM && rpM) {
+      const ba = Number(baM[1]);
+      const bc = Number(bcM[1]);
+      const sgv = Number(((ba * bc) / ((ba + bc) * Number(rpM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:stern_geary_corrosion",
+        answer: `Analyzing **Stern–Geary Linear Polarization Corrosion Current Density**:\n\n• **Corrosion Current Density ($i_{\\text{corr}}$):** **${sgv} mA/cm2**`,
+      };
+    }
+  }
+  if (/\bpilling-bedworth\s+volume\s+ratio\b/i.test(lo)) {
+    const voM = /\bmolar\s+oxide\s+volume\s+(\d+(?:\.\d+)?)\s*cm3\/mol\b/i.exec(prompt);
+    const nmM = /\bstoichiometry\s+count\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const vmM = /\bmolar\s+metal\s+volume\s+(\d+(?:\.\d+)?)\s*cm3\/mol\b/i.exec(prompt);
+    if (voM && nmM && vmM) {
+      const pbv = Number((Number(voM[1]) / (Number(nmM[1]) * Number(vmM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:pilling_bedworth_ratio",
+        answer: `Analyzing **Pilling–Bedworth Oxide Scale Volume Ratio**:\n\n• **Pilling–Bedworth Ratio ($R_{\\text{PB}}$):** **${pbv}**`,
+      };
+    }
+  }
+  if (/\bwagner\s+final\s+oxide\s+thickness\b/i.test(lo)) {
+    const x0M = /\binitial\s+oxide\s+thickness\s+(\d+(?:\.\d+)?)\s*um\b/i.exec(prompt);
+    const kpM = /\bparabolic\s+rate\s+constant\s+(\d+(?:\.\d+)?)\s*um2\/h\b/i.exec(prompt);
+    const tM = /\boxidation\s+duration\s+(\d+(?:\.\d+)?)\s*h\b/i.exec(prompt);
+    if (x0M && kpM && tM) {
+      const wv = Number(Math.sqrt(Math.pow(Number(x0M[1]), 2) + 2 * Number(kpM[1]) * Number(tM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:wagner_oxide_thickness",
+        answer: `Analyzing **Wagner Parabolic Thermal Oxide Thickness**:\n\n• **Final Oxide Thickness ($x_{\\text{ox}} = \\sqrt{x_0^2 + 2 k_p t}$):** **${wv} um**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

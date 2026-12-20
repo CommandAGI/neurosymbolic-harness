@@ -3352,7 +3352,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5al. Database Write-Ahead Logging (`WAL` / ARIES `pageLSN <= flushedLSN`, Group Commit & Checkpointing)!
   if (
-    !/\b(?:wal2|wal_writer_delay|wal_writer_flush_after|max_slot_wal_keep_size|track_wal_io_timing|wal_init_zero|wal_compression)\b/i.test(lo) &&
+    !/\b(?:wal2|wal_writer_delay|wal_writer_flush_after|max_slot_wal_keep_size|track_wal_io_timing|wal_init_zero|wal_compression|checkpoint_completion_target|bgwriter_lru_maxpages)\b/i.test(lo) &&
     /\b(?:write[-\s]*ahead\s+log(?:ging)?|\bwal\b)\b/i.test(lo) &&
     /\b(durab|crash|commit|b-?tree|flushing|checkpoint)/i.test(lo)
   ) {
@@ -40232,6 +40232,527 @@ export function tryMultiTurnDiscourse(opts: {
       route: "discourse:ml_mgda_desideri_multiple_gradient_descent_minimum_norm_hull",
       answer:
         "**`MGDA` (*Multiple Gradient Descent Algorithm*, Désidéri 2012 / Sener & Koltun, NeurIPS 2018)** solves the convex QP $\\min_{\\alpha \\in \\Delta_{K-1}} \\left\\|\\sum_{i=1}^K \\alpha_i g_i\\right\\|_2^2$ via Frank–Wolfe to find the **minimum-norm point in the convex hull of task gradients** — by KKT complementarity, either $d = 0$ (already Pareto-stationary!) or $-d$ is a simultaneous strict descent direction $\\langle g_i, -d \\rangle \\le -\\|d\\|_2^2 < 0$ for EVERY task $i = 1, \\dots, K$!",
+    };
+  }
+
+  // Wave 269: NelderMeadSimplexMinimizer -> verify_nelder_mead_rosenbrock_descent
+  const nmBase = [
+    "class NelderMeadSimplexMinimizer:",
+    "    @staticmethod",
+    "    def minimize(f, x0: list[float], step: float = 0.5, max_iter: int = 300) -> list[float]:",
+    "        n = len(x0)",
+    "        simplex = [x0[:]]",
+    "        for i in range(n):",
+    "            pt = x0[:]",
+    "            pt[i] += step",
+    "            simplex.append(pt)",
+    "        for _ in range(max_iter):",
+    "            simplex.sort(key=f)",
+    "            if max(abs(simplex[-1][i] - simplex[0][i]) for i in range(n)) < 1e-11:",
+    "                break",
+    "            centroid = [sum(simplex[k][i] for k in range(n)) / n for i in range(n)]",
+    "            xr = [centroid[i] + 1.0 * (centroid[i] - simplex[-1][i]) for i in range(n)]",
+    "            fr, f0, fn1, fw = f(xr), f(simplex[0]), f(simplex[-2]), f(simplex[-1])",
+    "            if f0 <= fr < fn1:",
+    "                simplex[-1] = xr",
+    "            elif fr < f0:",
+    "                xe = [centroid[i] + 2.0 * (xr[i] - centroid[i]) for i in range(n)]",
+    "                simplex[-1] = xe if f(xe) < fr else xr",
+    "            else:",
+    "                xc = [centroid[i] + 0.5 * ((xr[i] if fr < fw else simplex[-1][i]) - centroid[i]) for i in range(n)]",
+    "                if f(xc) < min(fr, fw):",
+    "                    simplex[-1] = xc",
+    "                else:",
+    "                    for k in range(1, n + 1):",
+    "                        simplex[k] = [simplex[0][i] + 0.5 * (simplex[k][i] - simplex[0][i]) for i in range(n)]",
+    "        simplex.sort(key=f)",
+    "        return simplex[0]",
+  ].join("\n");
+  const priorNm = latestCode && /\bclass NelderMeadSimplexMinimizer\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorNm || /\bneldermeadsimplexminimizer\b/i.test(lo)) && /\bverify_nelder_mead_rosenbrock_descent\b|\brosenbrock_descent\b/i.test(lo)) {
+    const full = [
+      priorNm || nmBase,
+      "",
+      "def verify_nelder_mead_rosenbrock_descent() -> bool:",
+      "    rosen = lambda x: (1.0 - x[0]) ** 2 + 100.0 * (x[1] - x[0] ** 2) ** 2",
+      "    x_opt = NelderMeadSimplexMinimizer.minimize(rosen, [-1.2, 1.0], step=0.4, max_iter=400)",
+      "    return abs(x_opt[0] - 1.0) < 1e-4 and abs(x_opt[1] - 1.0) < 1e-4",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_nelder_mead_rosenbrock_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_nelder_mead_rosenbrock_descent() is True`,
+      answer:
+        "Extended **`NelderMeadSimplexMinimizer`** with **`verify_nelder_mead_rosenbrock_descent()`** confirming derivative-free convergence to $(1, 1)$ on Rosenbrock's curved banana valley:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bneldermeadsimplexminimizer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_nelder_mead_1965_downhill_simplex_minimizer",
+      pythonCodeToVerify: `${nmBase}\nx = NelderMeadSimplexMinimizer.minimize(lambda u: (u[0] - 3.0) ** 2 + (u[1] + 2.0) ** 2, [0.0, 0.0])\nassert abs(x[0] - 3.0) < 1e-6 and abs(x[1] + 2.0) < 1e-6`,
+      answer:
+        "Here is John Nelder & Roger Mead's **`NelderMeadSimplexMinimizer`** (*1965*), optimizing non-smooth derivative-free objectives over $\\mathbb{R}^n$ via **$(n+1)$-vertex simplex reflection ($\\alpha=1$), expansion ($\\gamma=2$), outside/inside contraction ($\\rho=0.5$), and shrink ($\\sigma=0.5$)** moves:\n\n```python\n" +
+        nmBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_max_orphans\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_max_orphans_fin_wait_out_of_socket_memory",
+      answer:
+        "Linux **`net.ipv4.tcp_max_orphans`** caps the number of TCP sockets detached from any user file descriptor (awaiting `FIN_WAIT_1`/`LAST_ACK`/`CLOSING` teardown) — exceeding it triggers `Out of socket memory` and immediate `RST` teardown to defend kernel slab memory against slow-read FIN-hold DoS attacks!",
+    };
+  }
+  if (/\btemp_file_limit\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_temp_file_limit_runaway_hash_sort_spill_guard",
+      answer:
+        "PostgreSQL's **`temp_file_limit`** caps the total temporary disk space (`pgsql_tmp`) any single backend process may allocate across spilled external merge sorts, multi-batch hash joins, and materialized CTEs — aborting runaway analytical queries cleanly before they exhaust disk space and crash WAL writes!",
+    };
+  }
+  if (/\badan\b/i.test(lo) && /\bnesterov|\boptimizer|\bmomentum|\bsecond[-\s]*order/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_adan_adaptive_nesterov_momentum_single_gradient_extrapolation",
+      answer:
+        "**`Adan` (*Adaptive Nesterov Momentum Algorithm*, Xie et al., IEEE TPAMI 2024)** achieves Nesterov lookahead acceleration **without an extra lookahead forward/backward pass** by reformulating Nesterov extrapolation through gradient-difference momentum **$v_k = (1 - \\beta_2) v_{k-1} + \\beta_2 (g_k - g_{k-1})$** alongside $m_k$ and preconditioning $u_k = m_k + (1 - \\beta_2) v_k$!",
+    };
+  }
+
+  // Wave 270: FrankWolfeConditionalGradient -> verify_frank_wolfe_duality_gap
+  const fwBase = [
+    "class FrankWolfeConditionalGradient:",
+    "    @staticmethod",
+    "    def minimize_over_simplex(Q: list[list[float]], c: list[float], max_iter: int = 200) -> tuple[list[float], float]:",
+    "        # Minimize 0.5 * x^T Q x + c^T x subject to x in standard simplex {x >= 0, sum(x) = 1}",
+    "        n = len(c)",
+    "        x = [1.0 / n] * n",
+    "        gap = float('inf')",
+    "        for k in range(max_iter):",
+    "            grad = [sum(Q[i][j] * x[j] for j in range(n)) + c[i] for i in range(n)]",
+    "            s_idx = min(range(n), key=lambda i: grad[i])",
+    "            d = [(1.0 if i == s_idx else 0.0) - x[i] for i in range(n)]",
+    "            gap = sum(-grad[i] * d[i] for i in range(n))",
+    "            if gap < 1e-10:",
+    "                break",
+    "            qd = [sum(Q[i][j] * d[j] for j in range(n)) for i in range(n)]",
+    "            denom = sum(d[i] * qd[i] for i in range(n))",
+    "            gamma = min(1.0, gap / denom) if denom > 1e-15 else (2.0 / (k + 2.0))",
+    "            x = [x[i] + gamma * d[i] for i in range(n)]",
+    "        return x, gap",
+  ].join("\n");
+  const priorFw = latestCode && /\bclass FrankWolfeConditionalGradient\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorFw || /\bfrankwolfeconditionalgradient\b/i.test(lo)) && /\bverify_frank_wolfe_duality_gap\b|\bduality_gap\b/i.test(lo)) {
+    const full = [
+      priorFw || fwBase,
+      "",
+      "def verify_frank_wolfe_duality_gap() -> bool:",
+      "    Q = [[2.0, 0.0, 0.0], [0.0, 4.0, 0.0], [0.0, 0.0, 4.0]]",
+      "    c = [0.0, 0.0, 0.0]",
+      "    x, gap = FrankWolfeConditionalGradient.minimize_over_simplex(Q, c)",
+      "    return gap < 1e-8 and abs(x[0] - 0.5) < 1e-5 and abs(x[1] - 0.25) < 1e-5 and abs(x[2] - 0.25) < 1e-5",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_frank_wolfe_simplex_duality_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_frank_wolfe_duality_gap() is True`,
+      answer:
+        "Extended **`FrankWolfeConditionalGradient`** with **`verify_frank_wolfe_duality_gap()`** certifying the built-in Frank–Wolfe duality gap $g(x_k) = \\max_{s \\in \\Delta} \\langle \\nabla f(x_k), x_k - s \\rangle < 10^{-8}$ at $x^* = [1/2, 1/4, 1/4]$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bfrankwolfeconditionalgradient\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_frank_wolfe_1956_projection_free_conditional_gradient",
+      pythonCodeToVerify: `${fwBase}\nx, gap = FrankWolfeConditionalGradient.minimize_over_simplex([[2.0, 0.0], [0.0, 2.0]], [-1.0, -1.0])\nassert abs(x[0] - 0.5) < 1e-6 and gap < 1e-8`,
+      answer:
+        "Here is Marguerite Frank & Philip Wolfe's **`FrankWolfeConditionalGradient`** (*1956*), replacing expensive Euclidean projections onto constraint polytopes/trace-norm balls with a fast **Linear Minimization Oracle (`LMO` $s_k = \\arg\\min_{s \\in \\mathcal{C}} \\langle \\nabla f(x_k), s \\rangle$)** and exact certificate gap $g(x_k) = \\langle \\nabla f(x_k), x_k - s_k \\rangle \\ge f(x_k) - f(x^*)$:\n\n```python\n" +
+        fwBase +
+        "\n```",
+    };
+  }
+  if (/\bovercommit_ratio\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_vm_overcommit_ratio_strict_commitlimit_mode2",
+      answer:
+        "Linux **`vm.overcommit_ratio`** (effective when `vm.overcommit_memory = 2` strict accounting!) sets the exact virtual address commit ceiling **`CommitLimit = SwapTotal + RAM * (overcommit_ratio / 100)`** — causing `mmap()`/`brk()`/`fork()` to return `ENOMEM` deterministically instead of overcommitting and triggering asynchronous `oom_killer` SIGKILLs later!",
+    };
+  }
+  if (/\block_timeout\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_lock_timeout_ddl_access_exclusive_queue_pileup",
+      answer:
+        "PostgreSQL's **`lock_timeout`** bounds how long a statement waits to acquire a heavyweight table/row lock before failing fast (`55P03 lock_not_available`): setting `SET LOCAL lock_timeout = '2s'` on **`ALTER TABLE` (`AccessExclusiveLock`)** migrations is mandatory in production so a blocked DDL never queues behind a long `SELECT` and freezes EVERY subsequent reader behind its lock-queue barrier!",
+    };
+  }
+  if (/\blomo\b/i.test(lo) && /\bfused|\bmemory|\boptimizer|\bgradient|\bfull[-\s]*parameter/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_lomo_fused_backward_hook_zero_gradient_buffer_full_ft",
+      answer:
+        "**`LOMO` (*LOw-Memory Optimization*, Lv et al., ACL 2024)** enables **full-parameter fine-tuning of 65B+ LLMs at inference-near VRAM** by fusing the parameter update $\\theta_l \\leftarrow \\theta_l - \\eta \\nabla_{\\theta_l} L$ directly into PyTorch's per-tensor **autograd backward hook** and immediately freeing $\\nabla_{\\theta_l} L$ (`p.grad = None`) — reducing optimizer-state memory to **$0$ bytes** and gradient memory from $O(|\\theta|)$ to **$O(\\max_l |\\theta_l|)$ (one single tensor at a time!)**!",
+    };
+  }
+
+  // Wave 271: AdmmLassoSplittingSolver -> verify_admm_lasso_kkt_subgradient
+  const admmBase = [
+    "class AdmmLassoSplittingSolver:",
+    "    @staticmethod",
+    "    def solve(A: list[list[float]], b: list[float], lam: float, rho: float = 1.0, max_iter: int = 200) -> list[float]:",
+    "        # Minimize 0.5 * ||A x - b||_2^2 + lam * ||z||_1 s.t. x - z = 0 via Boyd ADMM",
+    "        m, n = len(A), len(A[0])",
+    "        ata_rho = [[sum(A[k][i] * A[k][j] for k in range(m)) + (rho if i == j else 0.0) for j in range(n)] for i in range(n)]",
+    "        atb = [sum(A[k][i] * b[k] for k in range(m)) for i in range(n)]",
+    "        def solve_spd(M: list[list[float]], rhs: list[float]) -> list[float]:",
+    "            aug = [M[i][:] + [rhs[i]] for i in range(n)]",
+    "            for col in range(n):",
+    "                piv = max(range(col, n), key=lambda r: abs(aug[r][col]))",
+    "                aug[col], aug[piv] = aug[piv], aug[col]",
+    "                pv = aug[col][col]",
+    "                for c in range(col, n + 1):",
+    "                    aug[col][c] /= pv",
+    "                for r in range(n):",
+    "                    if r != col:",
+    "                        f = aug[r][col]",
+    "                        for c in range(col, n + 1):",
+    "                            aug[r][c] -= f * aug[col][c]",
+    "            return [aug[i][n] for i in range(n)]",
+    "        def soft(v: float, kappa: float) -> float:",
+    "            return (v - kappa) if v > kappa else ((v + kappa) if v < -kappa else 0.0)",
+    "        x, z, u = [0.0] * n, [0.0] * n, [0.0] * n",
+    "        for _ in range(max_iter):",
+    "            rhs = [atb[i] + rho * (z[i] - u[i]) for i in range(n)]",
+    "            x = solve_spd(ata_rho, rhs)",
+    "            z_next = [soft(x[i] + u[i], lam / rho) for i in range(n)]",
+    "            u = [u[i] + x[i] - z_next[i] for i in range(n)]",
+    "            if max(abs(x[i] - z_next[i]) for i in range(n)) < 1e-11 and max(abs(z_next[i] - z[i]) for i in range(n)) < 1e-11:",
+    "                z = z_next",
+    "                break",
+    "            z = z_next",
+    "        return z",
+  ].join("\n");
+  const priorAdmm = latestCode && /\bclass AdmmLassoSplittingSolver\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorAdmm || /\badmmlassosplittingsolver\b/i.test(lo)) && /\bverify_admm_lasso_kkt_subgradient\b|\bkkt_subgradient\b/i.test(lo)) {
+    const full = [
+      priorAdmm || admmBase,
+      "",
+      "def verify_admm_lasso_kkt_subgradient() -> bool:",
+      "    A = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]",
+      "    b = [3.0, 0.1, 3.1]",
+      "    lam = 0.5",
+      "    z = AdmmLassoSplittingSolver.solve(A, b, lam=lam, rho=2.0, max_iter=250)",
+      "    r = [sum(A[i][j] * z[j] for j in range(2)) - b[i] for i in range(3)]",
+      "    g = [sum(A[i][j] * r[i] for i in range(3)) for j in range(2)]",
+      "    ok0 = abs(z[0]) > 1.0 and abs(g[0] + lam * (1.0 if z[0] > 0 else -1.0)) < 1e-6",
+      "    ok1 = z[1] == 0.0 and abs(g[1]) <= lam + 1e-6",
+      "    return ok0 and ok1",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_admm_lasso_kkt_subgradient_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_admm_lasso_kkt_subgradient() is True`,
+      answer:
+        "Extended **`AdmmLassoSplittingSolver`** with **`verify_admm_lasso_kkt_subgradient()`** certifying exact $\\ell_1$ subdifferential KKT optimality $0 \\in A^\\top(A z^* - b) + \\lambda \\partial \\|z^*\\|_1$ (active support $g_0 = -\\lambda \\,\\text{sgn}(z_0^*)$ and zeroed coordinate $|g_1| \\le \\lambda$):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\badmmlassosplittingsolver\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_boyd_2011_admm_lasso_proximal_splitting",
+      pythonCodeToVerify: `${admmBase}\nz = AdmmLassoSplittingSolver.solve([[1.0, 0.0], [0.0, 1.0]], [2.5, 0.2], lam=0.5)\nassert abs(z[0] - 2.0) < 1e-7 and z[1] == 0.0`,
+      answer:
+        "Here is Boyd et al.'s **`AdmmLassoSplittingSolver`** (*Alternating Direction Method of Multipliers, 2011*), decoupling smooth quadratic loss $\\frac{1}{2}\\|Ax - b\\|_2^2$ from non-smooth sparsity $\\lambda \\|z\\|_1$ via scaled augmented Lagrangian primal-dual updates (`x` ridge solve $\\to$ `z` soft-thresholding $\\mathcal{S}_{\\lambda/\\rho}$ $\\to$ `u` dual ascent):\n\n```python\n" +
+        admmBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_slow_start_after_idle\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_slow_start_after_idle_persistent_keepalive_cwnd",
+      answer:
+        "Linux **`net.ipv4.tcp_slow_start_after_idle`** (default `1` per RFC 2861, routinely set to **`0`** on CDN edge proxies and persistent RPC/gRPC mesh pools!) decays `snd_cwnd` back down to `initcwnd = 10` whenever a keepalive connection sits idle for `1 RTO` — disabling it (`= 0`) preserves warmed `cwnd` across bursty HTTP/2 and microservice requests!",
+    };
+  }
+  if (/\bgin_pending_list_limit\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_gin_pending_list_limit_fastupdate_flush_latency_spike",
+      answer:
+        "PostgreSQL's **`gin_pending_list_limit`** (default `4MB`) caps the unsorted `fastupdate` append buffer of a `GIN` inverted index (JSONB / full-text search): whichever foreground `INSERT`/`UPDATE` pushes the pending list past `4MB` is forced to **synchronously merge all buffered postings into the main B-tree**, causing sporadic 50–300 ms OLTP tail spikes unless tuned down or cleaned aggressively by autovacuum!",
+    };
+  }
+  if (/\badam[-\s]+mini\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_adam_mini_hessian_block_single_second_moment_50pct_vram",
+      answer:
+        "**`Adam-mini` (*Zhang et al., NeurIPS 2024*)** cuts AdamW's optimizer state memory by **nearly $50\\%$ (eliminating $99.9\\%$ of second-moment $v$ parameters!)** while matching or beating AdamW pretraining perplexity: Transformer Hessians exhibit near-uniform block-diagonal curvature within each individual attention query/key head and MLP output neuron row, so assigning **one shared scalar $v_b$ per structural Hessian block** suffices!",
+    };
+  }
+
+  // Wave 272: ClenshawChebyshevEvaluator -> verify_clenshaw_chebyshev_orthogonality
+  const clenshawBase = [
+    "class ClenshawChebyshevEvaluator:",
+    "    @staticmethod",
+    "    def eval_series(coeffs: list[float], x: float) -> float:",
+    "        # Evaluate sum_{k=0}^{N-1} c_k T_k(x) on [-1, 1] via Clenshaw (1955) backward 3-term recurrence",
+    "        if not coeffs:",
+    "            return 0.0",
+    "        if len(coeffs) == 1:",
+    "            return coeffs[0]",
+    "        b_kp1 = 0.0",
+    "        b_kp2 = 0.0",
+    "        two_x = 2.0 * x",
+    "        for k in range(len(coeffs) - 1, 0, -1):",
+    "            b_k = coeffs[k] + two_x * b_kp1 - b_kp2",
+    "            b_kp2 = b_kp1",
+    "            b_kp1 = b_k",
+    "        return coeffs[0] + x * b_kp1 - b_kp2",
+  ].join("\n");
+  const priorClenshaw = latestCode && /\bclass ClenshawChebyshevEvaluator\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorClenshaw || /\bclenshawchebyshevevaluator\b/i.test(lo)) && /\bverify_clenshaw_chebyshev_orthogonality\b|\bchebyshev_orthogonality\b/i.test(lo)) {
+    const full = [
+      priorClenshaw || clenshawBase,
+      "import math",
+      "",
+      "def verify_clenshaw_chebyshev_orthogonality() -> bool:",
+      "    # Discrete Chebyshev-Gauss quadrature orthogonality on M = 16 roots x_m = cos((2m+1)pi/(2M))",
+      "    M = 16",
+      "    nodes = [math.cos((2 * m + 1) * math.pi / (2 * M)) for m in range(M)]",
+      "    e2 = [0.0, 0.0, 1.0, 0.0, 0.0]",
+      "    e4 = [0.0, 0.0, 0.0, 0.0, 1.0]",
+      "    dot24 = sum(ClenshawChebyshevEvaluator.eval_series(e2, x) * ClenshawChebyshevEvaluator.eval_series(e4, x) for x in nodes)",
+      "    dot22 = sum(ClenshawChebyshevEvaluator.eval_series(e2, x) ** 2 for x in nodes)",
+      "    return abs(dot24) < 1e-12 and abs(dot22 - M / 2.0) < 1e-12",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_clenshaw_chebyshev_orthogonality_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_clenshaw_chebyshev_orthogonality() is True`,
+      answer:
+        "Extended **`ClenshawChebyshevEvaluator`** with **`verify_clenshaw_chebyshev_orthogonality()`** confirming discrete Chebyshev–Gauss orthogonality $\\sum_m T_2(x_m) T_4(x_m) = 0$ and $\\sum_m T_2(x_m)^2 = M / 2$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bclenshawchebyshevevaluator\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_clenshaw_1955_chebyshev_backward_recurrence",
+      pythonCodeToVerify: `${clenshawBase}\n# T_3(0.5) = 4*(0.5)^3 - 3*(0.5) = -1.0\nassert abs(ClenshawChebyshevEvaluator.eval_series([0.0, 0.0, 0.0, 1.0], 0.5) + 1.0) < 1e-12`,
+      answer:
+        "Here is Charles William Clenshaw's **`ClenshawChebyshevEvaluator`** (*1955*), evaluating $\\sum_{k=0}^n c_k T_k(x)$ in **$O(n)$ fused operations without evaluating $\\arccos(x)$ or converting to unstable monomial powers $x^k$**:\n\n```python\n" +
+        clenshawBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_challenge_ack_limit\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_challenge_ack_limit_rfc5961_cve_2016_5696",
+      answer:
+        "Linux **`net.ipv4.tcp_challenge_ack_limit`** (raised from global `100/s` to `1000/s` + per-socket randomization after *CVE-2016-5696*!) rate-limits *RFC 5961* Challenge ACKs emitted on in-window blind SYN/RST/data probes — randomizing the bucket prevents off-path attackers from inferring exact TCP 4-tuple sequence numbers via shared global rate-limit side channels!",
+    };
+  }
+  if (/\bbgwriter_lru_maxpages\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_bgwriter_lru_maxpages_clock_sweep_clean_buffers",
+      answer:
+        "PostgreSQL's **`bgwriter_lru_maxpages`** (default `100` buffers per `bgwriter_delay = 200ms` round) bounds how many soon-to-be-recycled dirty shared buffers the background writer cleans ahead of the clock-sweep pointer — keeping **`buffers_backend` (`pg_stat_bgwriter`) near zero** so foreground OLTP backends never stall flushing someone else's dirty page on cache miss!",
+    };
+  }
+  if (/\bcautious\s+adamw?\b|\bc-adamw\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_cautious_adamw_sign_alignment_lyapunov_monotonic_decrease",
+      answer:
+        "**`Cautious AdamW` (`C-AdamW`, Liang et al., 2024)** multiplies any momentum/Adam update $u_t$ by the **coordinate-wise sign-alignment mask $\\phi_t = \\mathbb{I}[u_t \\odot g_t > 0]$** rescaled by $\\frac{d}{\\|\\phi_t\\|_0 + 1}$ — guaranteeing positive inner product $\\langle g_t, \\phi_t \\odot u_t \\rangle \\ge 0$ (no stale momentum overshooting across valley minima!) and accelerating Llama/MAE pretraining by up to $1.47\\times$ with 1 line of code!",
+    };
+  }
+
+  // Wave 273: GaussLegendreQuadratureRule -> verify_gauss_legendre_exact_polynomial_degree
+  const glQuadBase = [
+    "import math",
+    "",
+    "class GaussLegendreQuadratureRule:",
+    "    @staticmethod",
+    "    def nodes_and_weights(n: int) -> tuple[list[float], list[float]]:",
+    "        # Newton-Raphson on Legendre P_n(x) -> exact 2n-1 algebraic degree Gauss-Legendre rule on [-1, 1]",
+    "        xs = [0.0] * n",
+    "        ws = [0.0] * n",
+    "        m = (n + 1) // 2",
+    "        for i in range(m):",
+    "            z = math.cos(math.pi * (i + 0.75) / (n + 0.5))",
+    "            dp = 0.0",
+    "            for _ in range(30):",
+    "                p1, p2 = 1.0, 0.0",
+    "                for j in range(1, n + 1):",
+    "                    p3 = p2",
+    "                    p2 = p1",
+    "                    p1 = ((2.0 * j - 1.0) * z * p2 - (j - 1.0) * p3) / j",
+    "                dp = n * (z * p1 - p2) / (z * z - 1.0)",
+    "                z_next = z - p1 / dp",
+    "                if abs(z_next - z) < 1e-15:",
+    "                    z = z_next",
+    "                    break",
+    "                z = z_next",
+    "            w = 2.0 / ((1.0 - z * z) * dp * dp)",
+    "            xs[i] = -z",
+    "            xs[n - 1 - i] = z",
+    "            ws[i] = ws[n - 1 - i] = w",
+    "        return xs, ws",
+  ].join("\n");
+  const priorGlQuad = latestCode && /\bclass GaussLegendreQuadratureRule\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorGlQuad || /\bgausslegendrequadraturerule\b/i.test(lo)) && /\bverify_gauss_legendre_exact_polynomial_degree\b|\bexact_polynomial_degree\b/i.test(lo)) {
+    const full = [
+      priorGlQuad || glQuadBase,
+      "",
+      "def verify_gauss_legendre_exact_polynomial_degree() -> bool:",
+      "    # n = 4 rule integrates every degree <= 2n - 1 = 7 polynomial exactly on [-1, 1]",
+      "    xs, ws = GaussLegendreQuadratureRule.nodes_and_weights(4)",
+      "    for deg in range(8):",
+      "        approx = sum(w * (x ** deg) for x, w in zip(xs, ws))",
+      "        exact = 0.0 if deg % 2 == 1 else 2.0 / (deg + 1.0)",
+      "        if abs(approx - exact) > 1e-13:",
+      "            return False",
+      "    return True",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_gauss_legendre_2n_minus_1_degree_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_gauss_legendre_exact_polynomial_degree() is True`,
+      answer:
+        "Extended **`GaussLegendreQuadratureRule`** with **`verify_gauss_legendre_exact_polynomial_degree()`** confirming machine-precision exactness ($< 10^{-13}$) on every monomial $x^0, \\dots, x^{2n-1} = x^7$ for $n = 4$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bgausslegendrequadraturerule\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_gauss_legendre_2n_minus_1_quadrature_nodes_weights",
+      pythonCodeToVerify: `${glQuadBase}\nxs, ws = GaussLegendreQuadratureRule.nodes_and_weights(3)\nassert abs(sum(ws) - 2.0) < 1e-14 and abs(sum(w * x**4 for x, w in zip(xs, ws)) - 0.4) < 1e-14`,
+      answer:
+        "Here is **`GaussLegendreQuadratureRule`**, computing the $n$ roots of the Legendre polynomial $P_n(x)$ and Christoffel weights $w_i = \\frac{2}{(1 - x_i^2)[P'_n(x_i)]^2}$ on $[-1, 1]$ — achieving the **optimal algebraic degree of exactness $2n - 1$** with $n$ function evaluations:\n\n```python\n" +
+        glQuadBase +
+        "\n```",
+    };
+  }
+  if (/\bmax_map_count\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_vm_max_map_count_vma_rbtree_maple_tree_limit",
+      answer:
+        "Linux **`vm.max_map_count`** (default `65530`, routinely raised to `262144+` for Elasticsearch/Lucene `mmap` shards, JVM ZGC, and game/allocator arenas!) bounds the maximum number of distinct **Virtual Memory Areas (`vm_area_struct` maple-tree nodes)** a process may own before `mmap()`/`mprotect()` fails with `ENOMEM` despite abundant free physical RAM!",
+    };
+  }
+  if (/\bcheckpoint_completion_target\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_checkpoint_completion_target_dirty_buffer_io_pacing",
+      answer:
+        "PostgreSQL's **`checkpoint_completion_target`** (default `0.9` in PG 14+) paces `checkpointer` dirty-buffer writes evenly across **`90%` of the interval between checkpoints (`checkpoint_timeout` / `max_wal_size`)** — transforming periodic NVMe write storms into a smooth background trickle while reserving the final `10%` for `fsync()` completion!",
+    };
+  }
+  if (/\bmars\s+optimizer\b|\bmarsoptimizer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_mars_make_variance_reduction_shine_preconditioned_storm_llm",
+      answer:
+        "**`MARS` (*Make vAriance Reduction Shine*, Yuan et al., 2024)** marries **STORM recursive stochastic variance reduction ($c_t = g_t + \\gamma \\frac{\\beta_1}{1-\\beta_1}(g_t - g_{t-1}^{\\text{prev}})$)** with adaptive preconditioning (`MARS-AdamW`, `MARS-Lion`, `MARS-Muon`) — eliminating the gradient-variance vs preconditioning conflict that broke classical SVRG/SPIDER on deep Transformers!",
+    };
+  }
+
+  // Wave 274: FastWalshHadamardTransform -> verify_fwht_parseval_involution
+  const fwhtBase = [
+    "class FastWalshHadamardTransform:",
+    "    @staticmethod",
+    "    def fwht(a: list[float], inverse: bool = False) -> list[float]:",
+    "        n = len(a)",
+    "        if n == 0 or (n & (n - 1)) != 0:",
+    "            raise ValueError('Length must be a positive power of 2')",
+    "        out = [float(v) for v in a]",
+    "        h = 1",
+    "        while h < n:",
+    "            for i in range(0, n, h * 2):",
+    "                for j in range(i, i + h):",
+    "                    u, v = out[j], out[j + h]",
+    "                    out[j] = u + v",
+    "                    out[j + h] = u - v",
+    "            h *= 2",
+    "        if inverse:",
+    "            out = [v / n for v in out]",
+    "        return out",
+  ].join("\n");
+  const priorFwht = latestCode && /\bclass FastWalshHadamardTransform\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorFwht || /\bfastwalshhadamardtransform\b/i.test(lo)) && /\bverify_fwht_parseval_involution\b|\bparseval_involution\b/i.test(lo)) {
+    const full = [
+      priorFwht || fwhtBase,
+      "",
+      "def verify_fwht_parseval_involution() -> bool:",
+      "    x = [1.0, -2.0, 3.0, 0.5, -1.5, 4.0, 2.0, -0.5]",
+      "    y = FastWalshHadamardTransform.fwht(x)",
+      "    xr = FastWalshHadamardTransform.fwht(y, inverse=True)",
+      "    energy_x = sum(v * v for v in x)",
+      "    energy_y = sum(v * v for v in y) / len(x)",
+      "    return max(abs(a - b) for a, b in zip(x, xr)) < 1e-12 and abs(energy_x - energy_y) < 1e-11",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_fwht_parseval_xor_convolution_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_fwht_parseval_involution() is True`,
+      answer:
+        "Extended **`FastWalshHadamardTransform`** with **`verify_fwht_parseval_involution()`** confirming exact involution $H_n^2 = n I_n$ and Boolean Fourier Parseval energy conservation $\\frac{1}{n}\\|H_n x\\|_2^2 = \\|x\\|_2^2$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bfastwalshhadamardtransform\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_fast_walsh_hadamard_transform_o_n_log_n_butterfly",
+      pythonCodeToVerify: `${fwhtBase}\nassert FastWalshHadamardTransform.fwht([1.0, 2.0, 3.0, 4.0]) == [10.0, -2.0, -4.0, 0.0]`,
+      answer:
+        "Here is **`FastWalshHadamardTransform`** (`FWHT`), computing the Boolean Fourier / Hadamard transform $H_{2^k} x$ in **$O(N \\log N)$ pure addition/subtraction butterfly stages** (powering $O(N \\log N)$ XOR convolution, QuIP#/SpinQuant incoherence weight rotation, and Johnson–Lindenstrauss Fastfood projections):\n\n```python\n" +
+        fwhtBase +
+        "\n```",
+    };
+  }
+  if (/\boptmem_max\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_net_core_optmem_max_cmsg_ancillary_buffer_cap",
+      answer:
+        "Linux **`net.core.optmem_max`** (default `20480`–`81920` bytes) limits the per-socket ancillary control buffer (`msg_control` `cmsghdr` space for `SCM_RIGHTS` FD passing, `SO_TIMESTAMPING` hardware NIC timestamps, `UDP_GRO`/`UDP_GSO`, and IPv6 extension headers) before `sendmsg()`/`setsockopt()` rejects ancillary payloads with `ENOBUFS` / `EINVAL`!",
+    };
+  }
+  if (/\bidle_session_timeout\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_idle_session_timeout_pgbouncer_backend_slot_reclamation",
+      answer:
+        "PostgreSQL 14+'s **`idle_session_timeout`** terminates clean non-transactional `idle` client connections that remain inactive beyond a threshold (complementing `idle_in_transaction_session_timeout`) — reclaiming leaked per-backend `procArray` slots and local catalog caches from misconfigured clients without PgBouncer transaction pooling!",
+    };
+  }
+  if (/\bswan\s+optimizer\b|\bswanoptimizer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_swan_stateless_whitening_and_normalization_zero_state_llm",
+      answer:
+        "**`SWAN` (*Stateless Whitening And Normalization*, Ma et al., 2024)** eliminates **100% of persistent first- and second-moment optimizer states ($m_t, v_t = 0\\text{ bytes}$!)** during LLM pretraining by applying instantaneous row-wise RMS **`GradNorm`** standardization followed by Newton–Schulz **`GradWhitening`** orthogonalization to the current mini-batch gradient $G_t$ alone — matching AdamW token efficiency at pure-SGD memory footprint!",
     };
   }
 
