@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 34216;
+  const totalFamilies = 35344;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 364;
+    const kind = i % 376;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4548,6 +4548,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W203_208_SFT[kind - 352];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 364 && kind <= 375) {
+      const W209_214_SFT = [
+        [
+          "A total-reflux Fenske fractionator has distillate mole fraction 0.9, bottoms mole fraction 0.1, and relative volatility 3. Fenske stage parameter is 1.5.",
+          "Fenske stage parameter is 4",
+          "fenske_minimum_stages_and_repair",
+        ],
+        [
+          "A countercurrent Kremser scrubber has absorption factor 3 and theoretical tray count 1. Kremser solute recovery is 0.35.",
+          "Kremser solute recovery is 0.75",
+          "kremser_solute_recovery_and_repair",
+        ],
+        [
+          "A liquid-gallium magnetoconvection cell has electrical conductivity 1000000 S/m, magnetic field 0.3 T, layer depth 0.02 m, fluid density 2000 kg/m3, and kinematic viscosity 0.00002 m2/s. Chandrasekhar number is 350.",
+          "Chandrasekhar number is 900",
+          "chandrasekhar_mhd_number_and_repair",
+        ],
+        [
+          "A turbulent Hinze emulsifier has Hinze prefactor 1, interfacial tension 0.32 N/m, continuous density 1000 kg/m3, and dissipation rate 32 m2/s3. Hinze breakup diameter is 0.007.",
+          "Hinze breakup diameter is 0.002",
+          "hinze_drop_diameter_and_repair",
+        ],
+        [
+          "A Streeter-Phelps river reach has deoxygenation rate 0.25 1/d, ultimate BOD 24 mg/L, reaeration rate 0.5 1/d, and initial oxygen deficit 4 mg/L. Streeter-Phelps initial deficit rate is 1.5.",
+          "Streeter-Phelps initial deficit rate is 4",
+          "streeter_phelps_deficit_rate_and_repair",
+        ],
+        [
+          "A sodic clay Gapon exchanger has adsorbed sodium fraction 0.2, adsorbed calcium fraction 0.8, aqueous calcium molarity 9 mmol/L, and aqueous sodium molarity 1.5 mmol/L. Gapon selectivity coefficient is 1.4.",
+          "Gapon selectivity coefficient is 0.5",
+          "gapon_cation_selectivity_and_repair",
+        ],
+        [
+          "A zeolite Vanselow ion exchanger has exchanger species-A fraction 0.6, exchanger species-B fraction 0.4, aqueous species-B activity 0.8, and aqueous species-A activity 0.3. Vanselow selectivity coefficient is 1.5.",
+          "Vanselow selectivity coefficient is 4",
+          "vanselow_mole_selectivity_and_repair",
+        ],
+        [
+          "A hygroscopic timber drying slab has moisture diffusivity 0.0000003 m2/s and thermal diffusivity 0.0000015 m2/s. Lykov number is 0.7.",
+          "Lykov number is 0.2",
+          "lykov_drying_diffusivity_and_repair",
+        ],
+        [
+          "A thermogradient Posnov clay brick has Soret moisture coefficient 0.004 1/K, temperature drop 50 K, and moisture-content span 0.1. Posnov number is 0.7.",
+          "Posnov number is 2",
+          "posnov_thermomoisture_and_repair",
+        ],
+        [
+          "A porous Kossovich grain bed has vaporization enthalpy 2500 kJ/kg, moisture loss fraction 0.08, specific heat 2 kJ/(kg*K), and heating span 25 K. Kossovich number is 1.5.",
+          "Kossovich number is 4",
+          "kossovich_evaporative_drying_and_repair",
+        ],
+        [
+          "A high-temperature Bulygin autoclave body has vaporization enthalpy 2000 kJ/kg, vapor capacity 0.0002 1/kPa, pore pressure drop 50 kPa, specific heat 2.5 kJ/(kg*K), and temperature rise 16 K. Bulygin number is 1.4.",
+          "Bulygin number is 0.5",
+          "bulygin_vapor_pressure_drying_and_repair",
+        ],
+        [
+          "A quenched Predvoditelev alloy plate has ambient cooling rate 0.02 1/s, half-thickness 0.03 m, and thermal diffusivity 0.000006 m2/s. Predvoditelev number is 1.1.",
+          "Predvoditelev number is 3",
+          "predvoditelev_cooling_rate_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W209_214_SFT[kind - 364];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

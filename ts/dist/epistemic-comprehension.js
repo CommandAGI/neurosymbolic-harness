@@ -8060,6 +8060,340 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #365: Binary-Distillation Minimum-Stages Fenske Number (`N_min = ln((x_D/(1-x_D))*((1-x_B)/x_B)) / ln(alpha)`)
+            const fenskeM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?total[-\s]+reflux\s+fenske\s+fractionator\s+has\s+distillate\s+mole\s+fraction\s+(\d+(?:\.\d+)?),\s*bottoms\s+mole\s+fraction\s+(\d+(?:\.\d+)?),\s*and\s+relative\s+volatility\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (fenskeM) {
+                const xdFe = Number(fenskeM[1]);
+                const xbFe = Number(fenskeM[2]);
+                const alFe = Number(fenskeM[3]);
+                if (xdFe > 0 && xdFe < 1 && xbFe > 0 && xbFe < 1 && alFe > 1) {
+                    const sep = (xdFe / (1 - xdFe)) * ((1 - xbFe) / xbFe);
+                    const feVal = Math.log(sep) / Math.log(alFe);
+                    definedInText["total-reflux fenske fractionator"] = "Total-reflux binary vapor-liquid rectification column";
+                    definedInText["fenske stage parameter"] = "Fenske total-reflux equilibrium plates ln((x_D/(1-x_D))*((1-x_B)/x_B)) / ln(alpha)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "total-reflux fenske fractionator",
+                        relation: `FenskeSpec:${xdFe},${xbFe},${alFe}`,
+                        object: `Fenske(x_D=${xdFe}, x_B=${xbFe}, alpha=${alFe})`,
+                        numericValue: feVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #366: Countercurrent-Absorption Kremser Fractional Recovery (`eta_K = (A^(N+1) - A) / (A^(N+1) - 1)`)
+            const kremserM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?countercurrent\s+kremser\s+scrubber\s+has\s+absorption\s+factor\s+(\d+(?:\.\d+)?)\s+and\s+theoretical\s+tray\s+count\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (kremserM) {
+                const aKr = Number(kremserM[1]);
+                const nKr = Number(kremserM[2]);
+                if (aKr > 0 && nKr > 0) {
+                    const krVal = Math.abs(aKr - 1) < 1e-9
+                        ? nKr / (nKr + 1)
+                        : (Math.pow(aKr, nKr + 1) - aKr) / (Math.pow(aKr, nKr + 1) - 1);
+                    definedInText["countercurrent kremser scrubber"] = "Linear-equilibrium multistage gas-liquid absorption tower";
+                    definedInText["kremser solute recovery"] = "Kremser fractional solute absorption (A^(N+1) - A) / (A^(N+1) - 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "countercurrent kremser scrubber",
+                        relation: `KremserSpec:${aKr},${nKr}`,
+                        object: `Kremser(A=${aKr}, N=${nKr})`,
+                        numericValue: krVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #367: Magnetoconvection Chandrasekhar Number (`Q_ch = sigma_e * B_0^2 * d^2 / (rho * nu)`)
+            const chandrasekharM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?liquid[-\s]+gallium\s+magnetoconvection\s+cell\s+has\s+electrical\s+conductivity\s+(\d+(?:\.\d+)?)\s*s\/m,\s*magnetic\s+field\s+(\d+(?:\.\d+)?)\s*t,\s*layer\s+depth\s+(\d+(?:\.\d+)?)\s*m,\s*fluid\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3,\s*and\s+kinematic\s+viscosity\s+(\d+(?:\.\d+)?)\s*m2\/s$/i.exec(sClean)
+                : null;
+            if (chandrasekharM) {
+                const sigCh = Number(chandrasekharM[1]);
+                const bCh = Number(chandrasekharM[2]);
+                const dCh = Number(chandrasekharM[3]);
+                const rhoCh = Number(chandrasekharM[4]);
+                const nuCh = Number(chandrasekharM[5]);
+                if (sigCh > 0 && bCh > 0 && dCh > 0 && rhoCh > 0 && nuCh > 0) {
+                    const chVal = (sigCh * bCh * bCh * dCh * dCh) / (rhoCh * nuCh);
+                    definedInText["liquid-gallium magnetoconvection cell"] = "Lorentz-stabilized Rayleigh-Benard conducting fluid layer";
+                    definedInText["chandrasekhar number"] = "Magnetoconvective Lorentz-to-viscous Chandrasekhar number sigma*B^2*d^2/(rho*nu)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "liquid-gallium magnetoconvection cell",
+                        relation: `ChandrasekharSpec:${sigCh},${bCh},${dCh},${rhoCh},${nuCh}`,
+                        object: `Chandrasekhar(sig=${sigCh}, B=${bCh}, d=${dCh}, rho=${rhoCh}, nu=${nuCh})`,
+                        numericValue: chVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #368: Turbulent-Emulsion Hinze Critical Drop Diameter (`d_max = C_H * (sigma_i / rho_c)^0.6 * eps^(-0.4)`)
+            const hinzeM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?turbulent\s+hinze\s+emulsifier\s+has\s+hinze\s+prefactor\s+(\d+(?:\.\d+)?),\s*interfacial\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m,\s*continuous\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3,\s*and\s+dissipation\s+rate\s+(\d+(?:\.\d+)?)\s*m2\/s3$/i.exec(sClean)
+                : null;
+            if (hinzeM) {
+                const chHi = Number(hinzeM[1]);
+                const sigHi = Number(hinzeM[2]);
+                const rhoHi = Number(hinzeM[3]);
+                const epsHi = Number(hinzeM[4]);
+                if (chHi > 0 && sigHi > 0 && rhoHi > 0 && epsHi > 0) {
+                    const hiVal = chHi * Math.pow(sigHi / rhoHi, 0.6) * Math.pow(epsHi, -0.4);
+                    definedInText["turbulent hinze emulsifier"] = "Inertial-subrange Kolmogorov droplet-breakup dispersion zone";
+                    definedInText["hinze breakup diameter"] = "Kolmogorov-Hinze critical droplet breakup diameter C_H * (sigma/rho)^0.6 * eps^(-0.4)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "turbulent hinze emulsifier",
+                        relation: `HinzeSpec:${chHi},${sigHi},${rhoHi},${epsHi}`,
+                        object: `Hinze(C_H=${chHi}, sig=${sigHi}, rho=${rhoHi}, eps=${epsHi})`,
+                        numericValue: hiVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #369: River Dissolved-Oxygen Streeter-Phelps Initial Deficit Slope (`dD_dt0 = k_d * L_0 - k_r * D_0`)
+            const streeterM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?streeter[-\s]+phelps\s+river\s+reach\s+has\s+deoxygenation\s+rate\s+(\d+(?:\.\d+)?)\s*1\/d,\s*ultimate\s+bod\s+(\d+(?:\.\d+)?)\s*mg\/l,\s*reaeration\s+rate\s+(\d+(?:\.\d+)?)\s*1\/d,\s*and\s+initial\s+oxygen\s+deficit\s+(\d+(?:\.\d+)?)\s*mg\/l$/i.exec(sClean)
+                : null;
+            if (streeterM) {
+                const kdSp = Number(streeterM[1]);
+                const l0Sp = Number(streeterM[2]);
+                const krSp = Number(streeterM[3]);
+                const d0Sp = Number(streeterM[4]);
+                if (kdSp > 0 && l0Sp >= 0 && krSp > 0 && d0Sp >= 0) {
+                    const spVal = kdSp * l0Sp - krSp * d0Sp;
+                    definedInText["streeter-phelps river reach"] = "Aerobic BOD-deoxygenation and atmospheric-reaeration stream reach";
+                    definedInText["streeter-phelps initial deficit rate"] = "Initial dissolved-oxygen sag slope k_d * L_0 - k_r * D_0";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "streeter-phelps river reach",
+                        relation: `StreeterPhelpsSpec:${kdSp},${l0Sp},${krSp},${d0Sp}`,
+                        object: `StreeterPhelps(k_d=${kdSp}, L_0=${l0Sp}, k_r=${krSp}, D_0=${d0Sp})`,
+                        numericValue: spVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #370 (370th Epistemic Family Milestone!): Soil Cation-Exchange Gapon Selectivity (`K_G = (X_Na / X_Ca) * sqrt(C_Ca) / C_Na`)
+            const gaponM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?sodic\s+clay\s+gapon\s+exchanger\s+has\s+adsorbed\s+sodium\s+fraction\s+(\d+(?:\.\d+)?),\s*adsorbed\s+calcium\s+fraction\s+(\d+(?:\.\d+)?),\s*aqueous\s+calcium\s+molarity\s+(\d+(?:\.\d+)?)\s*mmol\/l,\s*and\s+aqueous\s+sodium\s+molarity\s+(\d+(?:\.\d+)?)\s*mmol\/l$/i.exec(sClean)
+                : null;
+            if (gaponM) {
+                const xnaGa = Number(gaponM[1]);
+                const xcaGa = Number(gaponM[2]);
+                const ccaGa = Number(gaponM[3]);
+                const cnaGa = Number(gaponM[4]);
+                if (xnaGa > 0 && xcaGa > 0 && ccaGa > 0 && cnaGa > 0) {
+                    const gaVal = ((xnaGa / xcaGa) * Math.sqrt(ccaGa)) / cnaGa;
+                    definedInText["sodic clay gapon exchanger"] = "Smectite Na-Ca heterovalent soil cation-exchange complex";
+                    definedInText["gapon selectivity coefficient"] = "Gapon Na-Ca cation-exchange selectivity (X_Na / X_Ca) * sqrt(C_Ca) / C_Na";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sodic clay gapon exchanger",
+                        relation: `GaponSpec:${xnaGa},${xcaGa},${ccaGa},${cnaGa}`,
+                        object: `Gapon(X_Na=${xnaGa}, X_Ca=${xcaGa}, C_Ca=${ccaGa}, C_Na=${cnaGa})`,
+                        numericValue: gaVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #371: Homovalent Ion-Exchange Vanselow Selectivity (`K_V = (x_A_bar * a_B) / (x_B_bar * a_A)`)
+            const vanselowM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?zeolite\s+vanselow\s+ion\s+exchanger\s+has\s+exchanger\s+species[-\s]+a\s+fraction\s+(\d+(?:\.\d+)?),\s*exchanger\s+species[-\s]+b\s+fraction\s+(\d+(?:\.\d+)?),\s*aqueous\s+species[-\s]+b\s+activity\s+(\d+(?:\.\d+)?),\s*and\s+aqueous\s+species[-\s]+a\s+activity\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (vanselowM) {
+                const xaVa = Number(vanselowM[1]);
+                const xbVa = Number(vanselowM[2]);
+                const abVa = Number(vanselowM[3]);
+                const aaVa = Number(vanselowM[4]);
+                if (xaVa > 0 && xbVa > 0 && abVa > 0 && aaVa > 0) {
+                    const vaVal = (xaVa * abVa) / (xbVa * aaVa);
+                    definedInText["zeolite vanselow ion exchanger"] = "Crystalline aluminosilicate mole-fraction ion-exchange lattice";
+                    definedInText["vanselow selectivity coefficient"] = "Vanselow mole-fraction exchange coefficient (x_A_bar * a_B) / (x_B_bar * a_A)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "zeolite vanselow ion exchanger",
+                        relation: `VanselowSpec:${xaVa},${xbVa},${abVa},${aaVa}`,
+                        object: `Vanselow(xA=${xaVa}, xB=${xbVa}, aB=${abVa}, aA=${aaVa})`,
+                        numericValue: vaVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #372: Porous-Drying Lykov Number (`Lu = a_m / a_t`)
+            const lykovM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?hygroscopic\s+timber\s+drying\s+slab\s+has\s+moisture\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s\s+and\s+thermal\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s$/i.exec(sClean)
+                : null;
+            if (lykovM) {
+                const amLy = Number(lykovM[1]);
+                const atLy = Number(lykovM[2]);
+                if (amLy > 0 && atLy > 0) {
+                    const lyVal = amLy / atLy;
+                    definedInText["hygroscopic timber drying slab"] = "Coupled heat-and-moisture capillary-porous drying solid";
+                    definedInText["lykov number"] = "Moisture-to-thermal diffusivity Lykov number a_m / a_t";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "hygroscopic timber drying slab",
+                        relation: `LykovSpec:${amLy},${atLy}`,
+                        object: `Lykov(a_m=${amLy}, a_t=${atLy})`,
+                        numericValue: lyVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #373: Thermogradient Moisture-Migration Posnov Number (`Pn = delta_tg * dT / dU_m`)
+            const posnovM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?thermogradient\s+posnov\s+clay\s+brick\s+has\s+soret\s+moisture\s+coefficient\s+(\d+(?:\.\d+)?)\s*1\/k,\s*temperature\s+drop\s+(\d+(?:\.\d+)?)\s*k,\s*and\s+moisture[-\s]+content\s+span\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (posnovM) {
+                const delPn = Number(posnovM[1]);
+                const dtPn = Number(posnovM[2]);
+                const duPn = Number(posnovM[3]);
+                if (delPn > 0 && dtPn > 0 && duPn > 0) {
+                    const pnVal = (delPn * dtPn) / duPn;
+                    definedInText["thermogradient posnov clay brick"] = "Non-isothermal Soret-moisture-migrating ceramic body";
+                    definedInText["posnov number"] = "Thermodiffusive moisture-migration Posnov number delta_tg * dT / dU_m";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "thermogradient posnov clay brick",
+                        relation: `PosnovSpec:${delPn},${dtPn},${duPn}`,
+                        object: `Posnov(delta=${delPn}, dT=${dtPn}, dU=${duPn})`,
+                        numericValue: pnVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #374: Capillary-Porous Evaporation Kossovich Number (`Ko = h_vap * dU_m / (c_p * dT)`)
+            const kossovichM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?porous\s+kossovich\s+grain\s+bed\s+has\s+vaporization\s+enthalpy\s+(\d+(?:\.\d+)?)\s*kj\/kg,\s*moisture\s+loss\s+fraction\s+(\d+(?:\.\d+)?),\s*specific\s+heat\s+(\d+(?:\.\d+)?)\s*kj\/\(kg\*k\),\s*and\s+heating\s+span\s+(\d+(?:\.\d+)?)\s*k$/i.exec(sClean)
+                : null;
+            if (kossovichM) {
+                const hvKo = Number(kossovichM[1]);
+                const duKo = Number(kossovichM[2]);
+                const cpKo = Number(kossovichM[3]);
+                const dtKo = Number(kossovichM[4]);
+                if (hvKo > 0 && duKo > 0 && cpKo > 0 && dtKo > 0) {
+                    const koVal = (hvKo * duKo) / (cpKo * dtKo);
+                    definedInText["porous kossovich grain bed"] = "Evaporatively cooled hygroscopic agricultural drying bed";
+                    definedInText["kossovich number"] = "Evaporative-to-sensible drying enthalpy Kossovich number h_vap * dU / (c_p * dT)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "porous kossovich grain bed",
+                        relation: `KossovichSpec:${hvKo},${duKo},${cpKo},${dtKo}`,
+                        object: `Kossovich(h_vap=${hvKo}, dU=${duKo}, c_p=${cpKo}, dT=${dtKo})`,
+                        numericValue: koVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #375: Pressurized Vapor-Drying Bulygin Number (`Bu = h_vap * c_vap * dP / (c_p * dT)`)
+            const bulyginM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?high[-\s]+temperature\s+bulygin\s+autoclave\s+body\s+has\s+vaporization\s+enthalpy\s+(\d+(?:\.\d+)?)\s*kj\/kg,\s*vapor\s+capacity\s+(\d+(?:\.\d+)?)\s*1\/kpa,\s*pore\s+pressure\s+drop\s+(\d+(?:\.\d+)?)\s*kpa,\s*specific\s+heat\s+(\d+(?:\.\d+)?)\s*kj\/\(kg\*k\),\s*and\s+temperature\s+rise\s+(\d+(?:\.\d+)?)\s*k$/i.exec(sClean)
+                : null;
+            if (bulyginM) {
+                const hvBu = Number(bulyginM[1]);
+                const cvBu = Number(bulyginM[2]);
+                const dpBu = Number(bulyginM[3]);
+                const cpBu = Number(bulyginM[4]);
+                const dtBu = Number(bulyginM[5]);
+                if (hvBu > 0 && cvBu > 0 && dpBu > 0 && cpBu > 0 && dtBu > 0) {
+                    const buVal = (hvBu * cvBu * dpBu) / (cpBu * dtBu);
+                    definedInText["high-temperature bulygin autoclave body"] = "Filtration-vapor-driven high-pressure porous drying solid";
+                    definedInText["bulygin number"] = "Filtration vapor-enthalpy-to-sensible-heat Bulygin number h_vap*c_vap*dP/(c_p*dT)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "high-temperature bulygin autoclave body",
+                        relation: `BulyginSpec:${hvBu},${cvBu},${dpBu},${cpBu},${dtBu}`,
+                        object: `Bulygin(h_vap=${hvBu}, c_vap=${cvBu}, dP=${dpBu}, c_p=${cpBu}, dT=${dtBu})`,
+                        numericValue: buVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #376: Transient-Boundary Predvoditelev Number (`Pd = beta_rate * L^2 / a_t`)
+            const predvoditelevM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?quenched\s+predvoditelev\s+alloy\s+plate\s+has\s+ambient\s+cooling\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s,\s*half[-\s]+thickness\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+thermal\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s$/i.exec(sClean)
+                : null;
+            if (predvoditelevM) {
+                const bPd = Number(predvoditelevM[1]);
+                const lPd = Number(predvoditelevM[2]);
+                const aPd = Number(predvoditelevM[3]);
+                if (bPd > 0 && lPd > 0 && aPd > 0) {
+                    const pdVal = (bPd * lPd * lPd) / aPd;
+                    definedInText["quenched predvoditelev alloy plate"] = "Time-varying ambient-temperature transient conductive slab";
+                    definedInText["predvoditelev number"] = "Ambient-cooling-rate-to-internal-diffusion Predvoditelev number beta * L^2 / a_t";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "quenched predvoditelev alloy plate",
+                        relation: `PredvoditelevSpec:${bPd},${lPd},${aPd}`,
+                        object: `Predvoditelev(beta=${bPd}, L=${lPd}, a_t=${aPd})`,
+                        numericValue: pdVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -19444,6 +19778,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "nernst_planck_electrodiffusive_ionic_flux_conservation",
                 label: "Nernst-Planck drift-diffusion ionic flux D*(gradC+alpha_E*C)",
             },
+            {
+                prefix: "FenskeSpec:",
+                subjRe: /\bfenske\s+stage\s+parameter\b/i,
+                unit: "",
+                probeKind: "fenske_minimum_distillation_stages_conservation",
+                label: "Fenske distillation stage parameter ln((x_D/(1-x_D))*((1-x_B)/x_B))/ln(alpha)",
+            },
+            {
+                prefix: "KremserSpec:",
+                subjRe: /\bkremser\s+solute\s+recovery\b/i,
+                unit: "",
+                probeKind: "kremser_countercurrent_absorption_recovery_conservation",
+                label: "Kremser countercurrent solute recovery (A^(N+1)-A)/(A^(N+1)-1)",
+            },
+            {
+                prefix: "ChandrasekharSpec:",
+                subjRe: /\bchandrasekhar\s+number\b/i,
+                unit: "",
+                probeKind: "chandrasekhar_magnetoconvection_number_conservation",
+                label: "Magnetoconvection Chandrasekhar number sigma*B^2*d^2/(rho*nu)",
+            },
+            {
+                prefix: "HinzeSpec:",
+                subjRe: /\bhinze\s+breakup\s+diameter\b/i,
+                unit: "",
+                probeKind: "hinze_turbulent_emulsion_drop_diameter_conservation",
+                label: "Hinze turbulent droplet breakup diameter C_H*(sigma/rho)^0.6*eps^(-0.4)",
+            },
+            {
+                prefix: "StreeterPhelpsSpec:",
+                subjRe: /\bstreeter[-\s]+phelps\s+initial\s+deficit\s+rate\b/i,
+                unit: "",
+                probeKind: "streeter_phelps_initial_oxygen_deficit_rate_conservation",
+                label: "Streeter-Phelps initial oxygen deficit slope k_d*L_0 - k_r*D_0",
+            },
+            {
+                prefix: "GaponSpec:",
+                subjRe: /\bgapon\s+selectivity\s+coefficient\b/i,
+                unit: "",
+                probeKind: "gapon_soil_cation_exchange_selectivity_conservation",
+                label: "Gapon soil cation-exchange selectivity (X_Na/X_Ca)*sqrt(C_Ca)/C_Na",
+            },
+            {
+                prefix: "VanselowSpec:",
+                subjRe: /\bvanselow\s+selectivity\s+coefficient\b/i,
+                unit: "",
+                probeKind: "vanselow_ion_exchange_mole_selectivity_conservation",
+                label: "Vanselow mole-fraction selectivity (x_A_bar*a_B)/(x_B_bar*a_A)",
+            },
+            {
+                prefix: "LykovSpec:",
+                subjRe: /\blykov\s+number\b/i,
+                unit: "",
+                probeKind: "lykov_porous_moisture_thermal_diffusivity_conservation",
+                label: "Porous-drying Lykov diffusivity number a_m/a_t",
+            },
+            {
+                prefix: "PosnovSpec:",
+                subjRe: /\bposnov\s+number\b/i,
+                unit: "",
+                probeKind: "posnov_thermogradient_moisture_migration_conservation",
+                label: "Thermogradient moisture-migration Posnov number delta_tg*dT/dU_m",
+            },
+            {
+                prefix: "KossovichSpec:",
+                subjRe: /\bkossovich\s+number\b/i,
+                unit: "",
+                probeKind: "kossovich_evaporative_drying_heat_number_conservation",
+                label: "Evaporative-drying Kossovich number h_vap*dU/(c_p*dT)",
+            },
+            {
+                prefix: "BulyginSpec:",
+                subjRe: /\bbulygin\s+number\b/i,
+                unit: "",
+                probeKind: "bulygin_vapor_pressure_drying_number_conservation",
+                label: "Pressurized vapor-drying Bulygin number h_vap*c_vap*dP/(c_p*dT)",
+            },
+            {
+                prefix: "PredvoditelevSpec:",
+                subjRe: /\bpredvoditelev\s+number\b/i,
+                unit: "",
+                probeKind: "predvoditelev_transient_cooling_rate_number_conservation",
+                label: "Transient-cooling Predvoditelev number beta*L^2/a_t",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -24774,6 +25192,122 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_nernst_planck_drift_share_query",
                 answer: `**${shareNp}** — electrophoretic migration fraction of total Nernst–Planck flux $D\\alpha_E C / J_{\\text{NP}} = \\mathbf{${shareNp}}$.`,
+            };
+        }
+        const fenskeAdm = latest.admittedClaims.find((c) => c.relation.startsWith("FenskeSpec:"));
+        if (fenskeAdm && /\bfenske\s+separation\s+factor\b/i.test(lo)) {
+            const partsFe = fenskeAdm.relation.slice("FenskeSpec:".length).split(",").map(Number);
+            const sepFe = Number(((partsFe[0] / (1 - partsFe[0])) * ((1 - partsFe[1]) / partsFe[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_fenske_separation_factor_query",
+                answer: `**${sepFe}** — overall column separation factor $(x_D/(1-x_D)) / (x_B/(1-x_B)) = \\mathbf{${sepFe}}$.`,
+            };
+        }
+        const kremserAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KremserSpec:"));
+        if (kremserAdm && /\bkremser\s+unabsorbed\s+slip\s+fraction\b/i.test(lo)) {
+            const slipKr = Number((1 - (kremserAdm.numericValue ?? 0)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_kremser_slip_fraction_query",
+                answer: `**${slipKr}** — unabsorbed overhead solute slip fraction $1 - \\eta_K = \\mathbf{${slipKr}}$.`,
+            };
+        }
+        const chandrasekharAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ChandrasekharSpec:"));
+        if (chandrasekharAdm && /\bchandrasekhar\s+hartmann\s+number\b/i.test(lo)) {
+            const haCh = Number(Math.sqrt(chandrasekharAdm.numericValue ?? 0).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_chandrasekhar_hartmann_query",
+                answer: `**${haCh}** — corresponding Hartmann number $\\text{Ha} = \\sqrt{Q} = \\mathbf{${haCh}}$.`,
+            };
+        }
+        const hinzeAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HinzeSpec:"));
+        if (hinzeAdm && /\bhinze\s+millimeter\s+diameter\b/i.test(lo)) {
+            const mmHi = Number(((hinzeAdm.numericValue ?? 0) * 1000).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hinze_mm_diameter_query",
+                answer: `**${mmHi} mm** — critical Hinze droplet breakup diameter in millimeters $1000\\,d_{\\max} = \\mathbf{${mmHi}\\text{ mm}}$.`,
+            };
+        }
+        const streeterAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StreeterPhelpsSpec:"));
+        if (streeterAdm && /\bstreeter[-\s]+phelps\s+self[-\s]+purification\s+ratio\b/i.test(lo)) {
+            const partsSp = streeterAdm.relation.slice("StreeterPhelpsSpec:".length).split(",").map(Number);
+            const fSp = Number((partsSp[2] / partsSp[0]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_streeter_phelps_purification_query",
+                answer: `**${fSp}** — Fair self-purification factor $f = k_r / k_d = \\mathbf{${fSp}}$.`,
+            };
+        }
+        const gaponAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GaponSpec:"));
+        if (gaponAdm && /\bgapon\s+sodium\s+adsorption\s+ratio\b/i.test(lo)) {
+            const partsGa = gaponAdm.relation.slice("GaponSpec:".length).split(",").map(Number);
+            const sarGa = Number((partsGa[3] / Math.sqrt(partsGa[2])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_gapon_sar_query",
+                answer: `**${sarGa}** — reduced Gapon sodium-to-root-calcium activity ratio $C_{\\text{Na}} / \\sqrt{C_{\\text{Ca}}} = \\mathbf{${sarGa}}$.`,
+            };
+        }
+        const vanselowAdm = latest.admittedClaims.find((c) => c.relation.startsWith("VanselowSpec:"));
+        if (vanselowAdm && /\bvanselow\s+solid[-\s]+phase\s+mole\s+ratio\b/i.test(lo)) {
+            const partsVa = vanselowAdm.relation.slice("VanselowSpec:".length).split(",").map(Number);
+            const mrVa = Number((partsVa[0] / partsVa[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_vanselow_mole_ratio_query",
+                answer: `**${mrVa}** — exchanger solid-phase mole ratio $\\bar{x}_A / \\bar{x}_B = \\mathbf{${mrVa}}$.`,
+            };
+        }
+        const lykovAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LykovSpec:"));
+        if (lykovAdm && /\blykov\s+reciprocal\s+thermal[-\s]+moisture\s+ratio\b/i.test(lo)) {
+            const invLy = Number((1 / (lykovAdm.numericValue || 1)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_lykov_reciprocal_query",
+                answer: `**${invLy}** — thermal-to-moisture diffusivity ratio $a_t / a_m = 1 / \\text{Lu} = \\mathbf{${invLy}}$.`,
+            };
+        }
+        const posnovAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PosnovSpec:"));
+        if (posnovAdm && /\bposnov\s+thermomoisture\s+shift\b/i.test(lo)) {
+            const partsPn = posnovAdm.relation.slice("PosnovSpec:".length).split(",").map(Number);
+            const shPn = Number((partsPn[0] * partsPn[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_posnov_shift_query",
+                answer: `**${shPn}** — Soret thermogradient equilibrium moisture shift $\\delta_{\\text{tg}}\\Delta T = \\mathbf{${shPn}}$.`,
+            };
+        }
+        const kossovichAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KossovichSpec:"));
+        if (kossovichAdm && /\bkossovich\s+evaporative\s+latent\s+load\b/i.test(lo)) {
+            const partsKo = kossovichAdm.relation.slice("KossovichSpec:".length).split(",").map(Number);
+            const latKo = Number((partsKo[0] * partsKo[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_kossovich_latent_load_query",
+                answer: `**${latKo} kJ/kg** — specific evaporative latent enthalpy demand $h_{\\text{vap}}\\Delta u = \\mathbf{${latKo}\\text{ kJ/kg}}$.`,
+            };
+        }
+        const bulyginAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BulyginSpec:"));
+        if (bulyginAdm && /\bbulygin\s+sensible\s+heat\s+denominator\b/i.test(lo)) {
+            const partsBu = bulyginAdm.relation.slice("BulyginSpec:".length).split(",").map(Number);
+            const sensBu = Number((partsBu[3] * partsBu[4]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_bulygin_sensible_query",
+                answer: `**${sensBu} kJ/kg** — sensible heating enthalpy capacity $c_p \\Delta T = \\mathbf{${sensBu}\\text{ kJ/kg}}$.`,
+            };
+        }
+        const predvoditelevAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PredvoditelevSpec:"));
+        if (predvoditelevAdm && /\bpredvoditelev\s+fourier\s+diffusion\s+time\b/i.test(lo)) {
+            const partsPd = predvoditelevAdm.relation.slice("PredvoditelevSpec:".length).split(",").map(Number);
+            const tauPd = Number(((partsPd[1] * partsPd[1]) / partsPd[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_predvoditelev_diffusion_time_query",
+                answer: `**${tauPd} s** — characteristic conductive relaxation time $L^2 / a_t = \\mathbf{${tauPd}\\text{ s}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

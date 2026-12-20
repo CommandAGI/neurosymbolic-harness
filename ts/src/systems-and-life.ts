@@ -2431,6 +2431,335 @@ function trySolveLinearRecurrence2nd(prompt: string): GeneralCognitionResult | n
   };
 }
 
+function trySolveWronskianDeterminant(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\bwronskian\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
+
+  const brkM = /\[\s*([^\]]+?)\s*\]|\{\s*([^}]+?)\s*\}/.exec(prompt);
+  if (!brkM) return null;
+  const rawFns = (brkM[1] || brkM[2]).split(",").map((s) => s.trim());
+  if (rawFns.length !== 2 && rawFns.length !== 3) return null;
+  const m = rawFns.length;
+
+  const ivar: "x" | "t" = /\bt\b/.test(rawFns.join(" ")) && !/\bx\b/.test(rawFns.join(" ")) ? "t" : "x";
+  const fnAsts = rawFns.map(parseSymExpr);
+  if (fnAsts.some((a) => !a)) return null;
+
+  // Build m x m Wronskian matrix W[row][col] = d^row f_col / d(ivar)^row
+  const W: SymNode[][] = [fnAsts.map((a) => simpSym(a!))];
+  for (let r = 1; r < m; r++) {
+    W.push(W[r - 1].map((prev) => simpSym(diffSym(prev, ivar))));
+  }
+
+  let detAst: SymNode;
+  if (m === 2) {
+    detAst = simpSym({
+      kind: "bin",
+      op: "-",
+      l: simpSym({ kind: "bin", op: "*", l: W[0][0], r: W[1][1] }),
+      r: simpSym({ kind: "bin", op: "*", l: W[0][1], r: W[1][0] }),
+    });
+  } else {
+    const min0 = simpSym({
+      kind: "bin",
+      op: "-",
+      l: simpSym({ kind: "bin", op: "*", l: W[1][1], r: W[2][2] }),
+      r: simpSym({ kind: "bin", op: "*", l: W[1][2], r: W[2][1] }),
+    });
+    const min1 = simpSym({
+      kind: "bin",
+      op: "-",
+      l: simpSym({ kind: "bin", op: "*", l: W[1][0], r: W[2][2] }),
+      r: simpSym({ kind: "bin", op: "*", l: W[1][2], r: W[2][0] }),
+    });
+    const min2 = simpSym({
+      kind: "bin",
+      op: "-",
+      l: simpSym({ kind: "bin", op: "*", l: W[1][0], r: W[2][1] }),
+      r: simpSym({ kind: "bin", op: "*", l: W[1][1], r: W[2][0] }),
+    });
+    detAst = simpSym({
+      kind: "bin",
+      op: "+",
+      l: simpSym({
+        kind: "bin",
+        op: "-",
+        l: simpSym({ kind: "bin", op: "*", l: W[0][0], r: min0 }),
+        r: simpSym({ kind: "bin", op: "*", l: W[0][1], r: min1 }),
+      }),
+      r: simpSym({ kind: "bin", op: "*", l: W[0][2], r: min2 }),
+    });
+  }
+
+  const atM = new RegExp(`\\bat\\s+${ivar}\\s*=\\s*(-?\\d+(?:\\.\\d+)?)`, "i").exec(prompt);
+  const evalPt = atM ? Number(atM[1]) : null;
+  const checkPt = evalPt !== null ? evalPt : 0.37;
+  const symWVal = evalSymNode(detAst, { [ivar]: checkPt });
+  if (!Number.isFinite(symWVal)) return null;
+
+  // Finite-difference Wronskian cross-check at checkPt
+  const h = 1e-5;
+  const numW: number[][] = Array.from({ length: m }, () => Array(m).fill(0));
+  for (let col = 0; col < m; col++) {
+    const f0 = evalSymNode(fnAsts[col]!, { [ivar]: checkPt });
+    const fp = evalSymNode(fnAsts[col]!, { [ivar]: checkPt + h });
+    const fm = evalSymNode(fnAsts[col]!, { [ivar]: checkPt - h });
+    numW[0][col] = f0;
+    numW[1][col] = (fp - fm) / (2 * h);
+    if (m === 3) {
+      numW[2][col] = (fp - 2 * f0 + fm) / (h * h);
+    }
+  }
+  const numDet =
+    m === 2
+      ? numW[0][0] * numW[1][1] - numW[0][1] * numW[1][0]
+      : numW[0][0] * (numW[1][1] * numW[2][2] - numW[1][2] * numW[2][1]) -
+        numW[0][1] * (numW[1][0] * numW[2][2] - numW[1][2] * numW[2][0]) +
+        numW[0][2] * (numW[1][0] * numW[2][1] - numW[1][1] * numW[2][0]);
+  const fdErr = Math.abs(numDet - symWVal);
+  if (!Number.isFinite(numDet) || fdErr > Math.max(1e-3, 1e-3 * Math.abs(symWVal))) return null;
+
+  // Multi-point linear independence test
+  const probePts = [-0.7, 0.13, 0.61, 1.19];
+  const nonzeroSomewhere =
+    Math.abs(symWVal) > 1e-9 ||
+    probePts.some((p) => {
+      const v = evalSymNode(detAst, { [ivar]: p });
+      return Number.isFinite(v) && Math.abs(v) > 1e-9;
+    });
+  const indepLabel = nonzeroSomewhere
+    ? "**Linearly independent** ($W \\not\\equiv 0$)"
+    : "**Wronskian vanishes identically** ($W \\equiv 0$ — linearly dependent if analytic)";
+
+  const wMatFmt = W.map((row) => `[${row.map((c) => formatSymNode(c)).join(", ")}]`).join(", ");
+  const atLine =
+    evalPt !== null ? `\n• **Evaluated at $${ivar} = ${fmtNum(evalPt)}$:** $W(${fmtNum(evalPt)}) =$ **${fmtNum(symWVal, 6)}**` : "";
+  return {
+    handled: true,
+    route: "math:wronskian_determinant",
+    answer:
+      `**Symbolic Wronskian Determinant** $W(${rawFns.join(", ")})(${ivar})$:\n\n` +
+      `• **Wronskian Matrix:** \`[${wMatFmt}]\`\n` +
+      `• **Symbolic Determinant $W(${ivar}) =$** **\`${formatSymNode(detAst)}\`**${atLine}\n` +
+      `• **Independence Verdict:** ${indepLabel} *(FD check $|\\Delta| = ${fdErr.toExponential(2)}$)*`,
+  };
+}
+
+function trySolveUnilateralZTransform(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\bz[-\s]+transform\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
+  if (/\binverse\s+z[-\s]+transform\b/i.test(lo)) return null;
+
+  const exprM = /\bz[-\s]+transform\s+of\s+(?:x\s*\[\s*n\s*\]\s*=\s*)?([^?!;]+?)(?=\s+(?:for|where|with)\b|[?.!]*$)/i.exec(
+    prompt,
+  );
+  if (!exprM) return null;
+  const raw = exprM[1]
+    .trim()
+    .replace(/\.+$/, "")
+    .replace(/\*\s*u\s*\[\s*n\s*\]/gi, "")
+    .replace(/\bu\s*\[\s*n\s*\]/gi, "1")
+    .replace(/\s+/g, "");
+
+  // Split top-level +/- outside parentheses/brackets
+  const rawTerms: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    else if (depth === 0 && (ch === "+" || ch === "-") && i > 0 && raw[i - 1] !== "^") {
+      rawTerms.push(cur);
+      cur = ch;
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur) rawTerms.push(cur);
+  if (rawTerms.length === 0) return null;
+
+  interface ZPiece {
+    evalXn: (n: number) => number;
+    evalXz: (z: number) => number;
+    zStr: string;
+    rocRadius: number;
+  }
+  const pieces: ZPiece[] = [];
+
+  for (const t of rawTerms) {
+    // 1. Impulse c * delta[n - k] or delta[n]
+    const impM = /^([+-]?\d*(?:\.\d+)?)\*?delta\[n(?:-(\d+))?\]$/i.exec(t);
+    if (impM) {
+      const c = impM[1] === "" || impM[1] === "+" ? 1 : impM[1] === "-" ? -1 : Number(impM[1]);
+      const k = impM[2] ? Number(impM[2]) : 0;
+      pieces.push({
+        evalXn: (n) => (n === k ? c : 0),
+        evalXz: (z) => c * Math.pow(z, -k),
+        zStr: k === 0 ? `${fmtNum(c, 6)}` : `${fmtNum(c, 6)}*z^(-${k})`,
+        rocRadius: 0,
+      });
+      continue;
+    }
+    // 2. Ramp-geometric c * n * (a)^n or c * n * a^n
+    const rampGeoM = /^([+-]?\d*(?:\.\d+)?)\*?n\*\(?(-?\d+(?:\.\d+)?)\)?\^n$/i.exec(t);
+    if (rampGeoM) {
+      const c = rampGeoM[1] === "" || rampGeoM[1] === "+" ? 1 : rampGeoM[1] === "-" ? -1 : Number(rampGeoM[1]);
+      const a = Number(rampGeoM[2]);
+      const numC = c * a;
+      const denom = a >= 0 ? `(z - ${fmtNum(a, 6)})^2` : `(z + ${fmtNum(Math.abs(a), 6)})^2`;
+      pieces.push({
+        evalXn: (n) => c * n * Math.pow(a, n),
+        evalXz: (z) => (c * a * z) / Math.pow(z - a, 2),
+        zStr: `${fmtNum(numC, 6)}*z/${denom}`,
+        rocRadius: Math.abs(a),
+      });
+      continue;
+    }
+    // 3. Pure ramp c * n
+    const pureRampM = /^([+-]?\d*(?:\.\d+)?)\*?n$/i.exec(t);
+    if (pureRampM) {
+      const c = pureRampM[1] === "" || pureRampM[1] === "+" ? 1 : pureRampM[1] === "-" ? -1 : Number(pureRampM[1]);
+      pieces.push({
+        evalXn: (n) => c * n,
+        evalXz: (z) => (c * z) / Math.pow(z - 1, 2),
+        zStr: `${fmtNum(c, 6)}*z/(z - 1)^2`,
+        rocRadius: 1,
+      });
+      continue;
+    }
+    // 4. Geometric c * (a)^n or (a)^n or a^n
+    const geoM = /^([+-]?\d*(?:\.\d+)?)\*?\(?(-?\d+(?:\.\d+)?)\)?\^n$/i.exec(t) || /^([+-]?)\(?(-?\d+(?:\.\d+)?)\)?\^n$/i.exec(t);
+    if (geoM) {
+      const c = geoM[1] === "" || geoM[1] === "+" ? 1 : geoM[1] === "-" ? -1 : Number(geoM[1]);
+      const a = Number(geoM[2]);
+      const denom = Math.abs(a) < 1e-12 ? "z" : a > 0 ? `(z - ${fmtNum(a, 6)})` : `(z + ${fmtNum(Math.abs(a), 6)})`;
+      const zTerm =
+        Math.abs(a) < 1e-12
+          ? `${fmtNum(c, 6)}`
+          : Math.abs(c - 1) < 1e-9
+            ? `z/${denom}`
+            : Math.abs(c + 1) < 1e-9
+              ? `-z/${denom}`
+              : `${fmtNum(c, 6)}*z/${denom}`;
+      pieces.push({
+        evalXn: (n) => (Math.abs(a) < 1e-12 ? (n === 0 ? c : 0) : c * Math.pow(a, n)),
+        evalXz: (z) => (Math.abs(a) < 1e-12 ? c : (c * z) / (z - a)),
+        zStr: zTerm,
+        rocRadius: Math.abs(a),
+      });
+      continue;
+    }
+    // 5. Constant step c (= c * u[n])
+    const constM = /^[+-]?\d+(?:\.\d+)?$/.exec(t);
+    if (constM) {
+      const c = Number(t);
+      pieces.push({
+        evalXn: () => c,
+        evalXz: (z) => (c * z) / (z - 1),
+        zStr: `${fmtNum(c, 6)}*z/(z - 1)`,
+        rocRadius: 1,
+      });
+      continue;
+    }
+    return null;
+  }
+
+  const maxRoc = Math.max(...pieces.map((p) => p.rocRadius));
+  const zProbe = Math.max(3.0, 3.0 * maxRoc);
+  let seriesSum = 0;
+  for (let n = 0; n <= 90; n++) {
+    const xn = pieces.reduce((acc, p) => acc + p.evalXn(n), 0);
+    seriesSum += xn * Math.pow(zProbe, -n);
+  }
+  const closedVal = pieces.reduce((acc, p) => acc + p.evalXz(zProbe), 0);
+  const seriesErr = Math.abs(seriesSum - closedVal);
+  if (!Number.isFinite(closedVal) || seriesErr > Math.max(1e-7, 1e-7 * Math.abs(closedVal))) return null;
+
+  const formattedXz = pieces.reduce(
+    (acc, p, idx) => (idx === 0 ? p.zStr : p.zStr.startsWith("-") ? `${acc} - ${p.zStr.slice(1)}` : `${acc} + ${p.zStr}`),
+    "",
+  );
+  const rocStr = maxRoc === 0 ? "all $z \\neq 0$" : `$|z| > ${fmtNum(maxRoc, 6)}$`;
+  return {
+    handled: true,
+    route: "math:z_transform",
+    answer:
+      `**Unilateral Z-Transform** $X(z) = \\sum_{n=0}^{\\infty} x[n]\\,z^{-n}$:\n\n` +
+      `• **Closed Form:** $X(z) =$ **\`${formattedXz}\`**\n` +
+      `• **Region of Convergence (ROC):** ${rocStr}\n` +
+      `• **90-Term Power-Series Verification at $z = ${fmtNum(zProbe)}$:** $|\\Delta| = ${seriesErr.toExponential(2)}$`,
+  };
+}
+
+function trySolveOverdeterminedLeastSquares(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
+
+  const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(
+    prompt,
+  );
+  if (!matM) return null;
+  const rows = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+  const m = rows.length;
+  const k = rows[0]?.length ?? 0;
+  if (m < 2 || k < 1 || m < k || rows.some((r) => r.length !== k || r.some((v) => !Number.isFinite(v)))) return null;
+
+  const afterMat = prompt.slice(matM.index + matM[0].length);
+  const rhsM = /\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+)\s*\]/.exec(afterMat);
+  if (!rhsM) return null;
+  const b = rhsM[1].split(",").map((v) => Number(v.trim()));
+  if (b.length !== m || b.some((v) => !Number.isFinite(v))) return null;
+
+  // Normal equations: G = A^T A (k x k), c = A^T b (k)
+  const G: number[][] = Array.from({ length: k }, (_, i) =>
+    Array.from({ length: k }, (__, j) => rows.reduce((acc, r) => acc + r[i] * r[j], 0)),
+  );
+  const c: number[] = Array.from({ length: k }, (_, i) => rows.reduce((acc, r, rowIdx) => acc + r[i] * b[rowIdx], 0));
+
+  // Gaussian elimination with partial pivoting on [G | c]
+  const aug = G.map((row, i) => [...row, c[i]]);
+  for (let col = 0; col < k; col++) {
+    let piv = col;
+    for (let r = col + 1; r < k; r++) {
+      if (Math.abs(aug[r][col]) > Math.abs(aug[piv][col])) piv = r;
+    }
+    if (Math.abs(aug[piv][col]) < 1e-11) return null; // Rank-deficient column space -> fail-closed!
+    if (piv !== col) [aug[col], aug[piv]] = [aug[piv], aug[col]];
+    const diag = aug[col][col];
+    for (let j = col; j <= k; j++) aug[col][j] /= diag;
+    for (let r = 0; r < k; r++) {
+      if (r === col) continue;
+      const f = aug[r][col];
+      for (let j = col; j <= k; j++) aug[r][j] -= f * aug[col][j];
+    }
+  }
+  const xHat = aug.map((row) => row[k]);
+
+  // Residual r = b - A * xHat and normal-equation orthogonality check ||A^T r||_inf
+  const res = rows.map((r, i) => b[i] - r.reduce((acc, aij, j) => acc + aij * xHat[j], 0));
+  const resNorm = Math.hypot(...res);
+  let maxOrthoErr = 0;
+  for (let j = 0; j < k; j++) {
+    const atr = rows.reduce((acc, r, i) => acc + r[j] * res[i], 0);
+    if (Math.abs(atr) > maxOrthoErr) maxOrthoErr = Math.abs(atr);
+  }
+  if (maxOrthoErr > 1e-8) return null;
+
+  const decFmt = `[${xHat.map((v) => fmtNum(v, 6)).join(", ")}]`;
+  const ratParts = xHat.map((v) => approxRationalDisplay(v) || fmtNum(v, 6));
+  const ratFmt = `[${ratParts.join(", ")}]`;
+  return {
+    handled: true,
+    route: "math:least_squares_regression",
+    answer:
+      `**Overdetermined Linear Least-Squares Solution** ($\\min_x \\|Ax - b\\|_2$ on $${m}\\times ${k}$ matrix $A$):\n\n` +
+      `• **Least-Squares Minimizer $\\hat{x} = (A^\\top A)^{-1} A^\\top b =$** **\`${ratFmt}\`** (**\`${decFmt}\`**)\n` +
+      `• **Residual $\\|A\\hat{x} - b\\|_2 =$** **${fmtNum(resNorm, 6)}**\n` +
+      `• **Orthogonality Verification $\\|A^\\top (b - A\\hat{x})\\|_\\infty =$** $${maxOrthoErr.toExponential(2)}$`,
+  };
+}
+
 function trySolveDiscreteConvolutionAndDft(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
   const vecMatches = [...prompt.matchAll(/\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*)\s*\]/g)];
@@ -2750,7 +3079,7 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
     .replace(/[?.!]+$/g, "")
     .trim();
   if (
-    !/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|jacobian|arc\s+length|recurrence|prove|disprove)\b/i.test(lo) &&
+    !/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|jacobian|arc\s+length|recurrence|wronskian|z[-\s]+transform|least[-\s]+squares|prove|disprove)\b/i.test(lo) &&
     /x\^[23]|x²|x³|x\*\*[23]/i.test(quadClean) &&
     (quadClean.match(/=/g) || []).length <= 1
   ) {
@@ -3123,6 +3452,12 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   if (arcLenHit) return arcLenHit;
   const recHit = trySolveLinearRecurrence2nd(prompt);
   if (recHit) return recHit;
+  const wronHit = trySolveWronskianDeterminant(prompt);
+  if (wronHit) return wronHit;
+  const zTransHit = trySolveUnilateralZTransform(prompt);
+  if (zTransHit) return zTransHit;
+  const lsHit = trySolveOverdeterminedLeastSquares(prompt);
+  if (lsHit) return lsHit;
   const dblIntHit = trySolveDoubleIntegral2D(prompt);
   if (dblIntHit) return dblIntHit;
   const critHit = trySolveCriticalPoints2D(prompt);

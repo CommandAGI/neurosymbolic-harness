@@ -3226,9 +3226,10 @@ export async function runWorkspaceAgentTurn(params) {
             }
         }
         // Parse single update "set/update/change <key> to <val> in <file>" OR creation "with k1: v1 and k2: v2" / "k1=v1, k2=v2"
+        const stripQuotes = (s) => s.trim().replace(/[.!]+$/, "").trim().replace(/^(['"])([\s\S]*)\1$/, "$2");
         const updSingleM = /\b(?:set|update|change|modify)\s+`?([a-zA-Z_][a-zA-Z0-9_.-]*)`?\s+(?:to|=)\s+`?([^\s,;]+)`?/i.exec(text);
         if (updSingleM) {
-            kvMap.set(updSingleM[1].trim(), updSingleM[2].trim().replace(/[.!]+$/, ""));
+            kvMap.set(updSingleM[1].trim(), stripQuotes(updSingleM[2]));
         }
         const withTailM = /\bwith\s+([\s\S]+?)(?:\s+in\s+[a-zA-Z0-9_.-]+)?[.!]*$/i.exec(text);
         if (withTailM) {
@@ -3236,7 +3237,7 @@ export async function runWorkspaceAgentTurn(params) {
             for (const pair of pairs) {
                 const pm = /^`?([a-zA-Z_][a-zA-Z0-9_.-]*)`?\s*(?:=|:|\s+set\s+to\s+|\s+is\s+)\s*`?([^`,;\r\n]+)`?$/i.exec(pair.trim());
                 if (pm) {
-                    kvMap.set(pm[1].trim(), pm[2].trim().replace(/[.!]+$/, ""));
+                    kvMap.set(pm[1].trim(), stripQuotes(pm[2]));
                 }
             }
         }

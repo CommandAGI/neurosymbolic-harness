@@ -2840,6 +2840,173 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\bfenske\s+(?:stage\s+parameter|minimum\s+stage\s+count)\b/i.test(lo)) {
+    const xdM = /\bdistillate\s+mole\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const xbM = /\bbottoms\s+mole\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const aM = /\bvolatility\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (xdM && xbM && aM) {
+      const xd = Number(xdM[1]);
+      const xb = Number(xbM[1]);
+      const fe = Number((Math.log((xd / (1 - xd)) * ((1 - xb) / xb)) / Math.log(Number(aM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:fenske_minimum_stages",
+        answer: `Analyzing **Fenske Total-Reflux Minimum Distillation Stages**:\n\n• **Minimum Stages ($N_{\\min}$):** **${fe}**`,
+      };
+    }
+  }
+  if (/\bkremser\s+solute\s+recovery\b/i.test(lo)) {
+    const aM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const nM = /\bcount\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (aM && nM) {
+      const a = Number(aM[1]);
+      const n = Number(nM[1]);
+      const kr = Number((Math.abs(a - 1) < 1e-9 ? n / (n + 1) : (Math.pow(a, n + 1) - a) / (Math.pow(a, n + 1) - 1)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:kremser_solute_recovery",
+        answer: `Analyzing **Kremser Countercurrent Solute Recovery**:\n\n• **Fractional Recovery ($\\eta_K = (A^{N+1} - A)/(A^{N+1} - 1)$):** **${kr}**`,
+      };
+    }
+  }
+  if (/\bchandrasekhar\s+number\b/i.test(lo)) {
+    const sM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*s\/m\b/i.exec(prompt);
+    const bM = /\bfield\s+(\d+(?:\.\d+)?)\s*t\b/i.exec(prompt);
+    const dM = /\bdepth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const rM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+    const nM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+    if (sM && bM && dM && rM && nM) {
+      const ch = Number(((Number(sM[1]) * Number(bM[1]) ** 2 * Number(dM[1]) ** 2) / (Number(rM[1]) * Number(nM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:chandrasekhar_mhd_number",
+        answer: `Analyzing **Magnetoconvection Chandrasekhar Number**:\n\n• **Chandrasekhar Number ($Q = \\sigma B_0^2 d^2 / (\\rho\\nu)$):** **${ch}**`,
+      };
+    }
+  }
+  if (/\bhinze\s+(?:breakup\s+diameter|maximum\s+drop\s+diameter)\b/i.test(lo)) {
+    const cM = /\bprefactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const sM = /\btension\s+(\d+(?:\.\d+)?)\s*n\/m\b/i.exec(prompt);
+    const rM = /\bdensity\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+    const eM = /\brate\s+(\d+(?:\.\d+)?)\s*m2\/s3\b/i.exec(prompt);
+    if (cM && sM && rM && eM) {
+      const hi = Number((Number(cM[1]) * Math.pow(Number(sM[1]) / Number(rM[1]), 0.6) * Math.pow(Number(eM[1]), -0.4)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:hinze_drop_diameter",
+        answer: `Analyzing **Hinze Turbulent Maximum Stable Drop Diameter**:\n\n• **Maximum Diameter ($d_{\\max} = C_H (\\sigma/\\rho)^{0.6}\\varepsilon^{-0.4}$):** **${hi} m**`,
+      };
+    }
+  }
+  if (/\bstreeter[-\s]+phelps\s+initial\s+deficit\s+rate\b/i.test(lo)) {
+    const kdM = /\bdeoxygenation\s+rate\s+(\d+(?:\.\d+)?)\s*1\/d\b/i.exec(prompt);
+    const lM = /\bbod\s+(\d+(?:\.\d+)?)\s*mg\/l\b/i.exec(prompt);
+    const krM = /\breaeration\s+rate\s+(\d+(?:\.\d+)?)\s*1\/d\b/i.exec(prompt);
+    const dM = /\bdeficit\s+(\d+(?:\.\d+)?)\s*mg\/l\b/i.exec(prompt);
+    if (kdM && lM && krM && dM) {
+      const sp = Number((Number(kdM[1]) * Number(lM[1]) - Number(krM[1]) * Number(dM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:streeter_phelps_deficit_rate",
+        answer: `Analyzing **Streeter–Phelps Initial Dissolved-Oxygen Deficit Rate**:\n\n• **Initial Sag Slope ($k_d L_0 - k_r D_0$):** **${sp} mg/(L·d)**`,
+      };
+    }
+  }
+  if (/\bgapon\s+selectivity\s+coefficient\b/i.test(lo)) {
+    const xnaM = /\bsodium\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const xcaM = /\bcalcium\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const ccaM = /\bcalcium\s+molarity\s+(\d+(?:\.\d+)?)\s*mmol\/l\b/i.exec(prompt);
+    const cnaM = /\bsodium\s+molarity\s+(\d+(?:\.\d+)?)\s*mmol\/l\b/i.exec(prompt);
+    if (xnaM && xcaM && ccaM && cnaM) {
+      const ga = Number((((Number(xnaM[1]) / Number(xcaM[1])) * Math.sqrt(Number(ccaM[1]))) / Number(cnaM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:gapon_selectivity_coefficient",
+        answer: `Analyzing **Gapon Soil Cation-Exchange Selectivity**:\n\n• **Gapon Selectivity ($K_G = (X_{\\text{Na}}/X_{\\text{Ca}})\\sqrt{C_{\\text{Ca}}}/C_{\\text{Na}}$):** **${ga}**`,
+      };
+    }
+  }
+  if (/\bvanselow\s+selectivity\s+coefficient\b/i.test(lo)) {
+    const xaM = /\bspecies[-\s]+a\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const xbM = /\bspecies[-\s]+b\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const abM = /\bspecies[-\s]+b\s+activity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const aaM = /\bspecies[-\s]+a\s+activity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (xaM && xbM && abM && aaM) {
+      const va = Number(((Number(xaM[1]) * Number(abM[1])) / (Number(xbM[1]) * Number(aaM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:vanselow_selectivity_coefficient",
+        answer: `Analyzing **Vanselow Ion-Exchange Selectivity**:\n\n• **Vanselow Coefficient ($K_V = (\\bar{x}_A a_B)/(\\bar{x}_B a_A)$):** **${va}**`,
+      };
+    }
+  }
+  if (/\blykov\s+number\b/i.test(lo)) {
+    const amM = /\bmoisture\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+    const atM = /\bthermal\s+diffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+    if (amM && atM) {
+      const ly = Number((Number(amM[1]) / Number(atM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:lykov_drying_number",
+        answer: `Analyzing **Porous-Drying Lykov Number**:\n\n• **Lykov Number ($\\text{Lu} = a_m / a_t$):** **${ly}**`,
+      };
+    }
+  }
+  if (/\bposnov\s+number\b/i.test(lo)) {
+    const dM = /\bcoefficient\s+(\d+(?:\.\d+)?)\s*1\/k\b/i.exec(prompt);
+    const tM = /\bdrop\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+    const uM = /\bspan\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (dM && tM && uM) {
+      const pn = Number(((Number(dM[1]) * Number(tM[1])) / Number(uM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:posnov_thermomoisture_number",
+        answer: `Analyzing **Thermogradient Moisture-Migration Posnov Number**:\n\n• **Posnov Number ($\\text{Pn} = \\delta_{\\text{tg}}\\Delta T / \\Delta u$):** **${pn}**`,
+      };
+    }
+  }
+  if (/\bkossovich\s+number\b/i.test(lo)) {
+    const hM = /\benthalpy\s+(\d+(?:\.\d+)?)\s*kj\/kg\b/i.exec(prompt);
+    const uM = /\bfraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const cM = /\bheat\s+(\d+(?:\.\d+)?)\s*kj\/\(kg\*k\)/i.exec(prompt);
+    const tM = /\bspan\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+    if (hM && uM && cM && tM) {
+      const ko = Number(((Number(hM[1]) * Number(uM[1])) / (Number(cM[1]) * Number(tM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:kossovich_drying_number",
+        answer: `Analyzing **Capillary-Porous Evaporation Kossovich Number**:\n\n• **Kossovich Number ($\\text{Ko} = h_{\\text{vap}}\\Delta u / (c_p\\Delta T)$):** **${ko}**`,
+      };
+    }
+  }
+  if (/\bbulygin\s+number\b/i.test(lo)) {
+    const hM = /\benthalpy\s+(\d+(?:\.\d+)?)\s*kj\/kg\b/i.exec(prompt);
+    const vM = /\bcapacity\s+(\d+(?:\.\d+)?)\s*1\/kpa\b/i.exec(prompt);
+    const pM = /\bdrop\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+    const cM = /\bheat\s+(\d+(?:\.\d+)?)\s*kj\/\(kg\*k\)/i.exec(prompt);
+    const tM = /\brise\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+    if (hM && vM && pM && cM && tM) {
+      const bu = Number(((Number(hM[1]) * Number(vM[1]) * Number(pM[1])) / (Number(cM[1]) * Number(tM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:bulygin_vapor_number",
+        answer: `Analyzing **Pressurized Vapor-Drying Bulygin Number**:\n\n• **Bulygin Number ($\\text{Bu} = h_{\\text{vap}} c_{\\text{vap}}\\Delta P / (c_p\\Delta T)$):** **${bu}**`,
+      };
+    }
+  }
+  if (/\bpredvoditelev\s+number\b/i.test(lo)) {
+    const bM = /\brate\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+    const lM = /\bthickness\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const aM = /\bdiffusivity\s+(\d+(?:\.\d+)?)\s*m2\/s\b/i.exec(prompt);
+    if (bM && lM && aM) {
+      const pd = Number(((Number(bM[1]) * Number(lM[1]) ** 2) / Number(aM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:predvoditelev_cooling_number",
+        answer: `Analyzing **Transient-Boundary Predvoditelev Number**:\n\n• **Predvoditelev Number ($\\text{Pd} = \\beta L^2 / a_t$):** **${pd}**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

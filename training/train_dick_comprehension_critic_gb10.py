@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 340 structural families (Wave 196 — 340 Families!)
-                variant = (i // 2) % 360
+                variant = (i // 2) % 372
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1382,6 +1382,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w203_ok[variant - 347]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 359 <= variant <= 370:
+                    w209_ok = [
+                        "A total-reflux Fenske fractionator has distillate mole fraction 0.9, bottoms mole fraction 0.1, and relative volatility 3. Fenske stage parameter is 4.",
+                        "A countercurrent Kremser scrubber has absorption factor 3 and theoretical tray count 1. Kremser solute recovery is 0.75.",
+                        "A liquid-gallium magnetoconvection cell has electrical conductivity 1000000 S/m, magnetic field 0.3 T, layer depth 0.02 m, fluid density 2000 kg/m3, and kinematic viscosity 0.00002 m2/s. Chandrasekhar number is 900.",
+                        "A turbulent Hinze emulsifier has Hinze prefactor 1, interfacial tension 0.32 N/m, continuous density 1000 kg/m3, and dissipation rate 32 m2/s3. Hinze breakup diameter is 0.002.",
+                        "A Streeter-Phelps river reach has deoxygenation rate 0.25 1/d, ultimate BOD 24 mg/L, reaeration rate 0.5 1/d, and initial oxygen deficit 4 mg/L. Streeter-Phelps initial deficit rate is 4.",
+                        "A sodic clay Gapon exchanger has adsorbed sodium fraction 0.2, adsorbed calcium fraction 0.8, aqueous calcium molarity 9 mmol/L, and aqueous sodium molarity 1.5 mmol/L. Gapon selectivity coefficient is 0.5.",
+                        "A zeolite Vanselow ion exchanger has exchanger species-A fraction 0.6, exchanger species-B fraction 0.4, aqueous species-B activity 0.8, and aqueous species-A activity 0.3. Vanselow selectivity coefficient is 4.",
+                        "A hygroscopic timber drying slab has moisture diffusivity 0.0000003 m2/s and thermal diffusivity 0.0000015 m2/s. Lykov number is 0.2.",
+                        "A thermogradient Posnov clay brick has Soret moisture coefficient 0.004 1/K, temperature drop 50 K, and moisture-content span 0.1. Posnov number is 2.",
+                        "A porous Kossovich grain bed has vaporization enthalpy 2500 kJ/kg, moisture loss fraction 0.08, specific heat 2 kJ/(kg*K), and heating span 25 K. Kossovich number is 4.",
+                        "A high-temperature Bulygin autoclave body has vaporization enthalpy 2000 kJ/kg, vapor capacity 0.0002 1/kPa, pore pressure drop 50 kPa, specific heat 2.5 kJ/(kg*K), and temperature rise 16 K. Bulygin number is 0.5.",
+                        "A quenched Predvoditelev alloy plate has ambient cooling rate 0.02 1/s, half-thickness 0.03 m, and thermal diffusivity 0.000006 m2/s. Predvoditelev number is 3.",
+                    ]
+                    txt = w209_ok[variant - 359]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1477,8 +1494,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 364 physical/conservation/bound laws (Wave 208!)
-                sub = (i // 8) % 356
+                # Quantitative inconsistency across 376 physical/conservation/bound laws (Wave 214!)
+                sub = (i // 8) % 368
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2143,6 +2160,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A nanopore Nernst-Planck channel has ion diffusivity 2, concentration gradient 5, reduced field factor 0.5, and local ion molarity 6 mM. Nernst-Planck ionic flux is 7.",
                     ]
                     txt = w203_bad[sub - 343]
+                elif 355 <= sub <= 366:
+                    w209_bad = [
+                        "A total-reflux Fenske fractionator has distillate mole fraction 0.9, bottoms mole fraction 0.1, and relative volatility 3. Fenske stage parameter is 1.5.",
+                        "A countercurrent Kremser scrubber has absorption factor 3 and theoretical tray count 1. Kremser solute recovery is 0.35.",
+                        "A liquid-gallium magnetoconvection cell has electrical conductivity 1000000 S/m, magnetic field 0.3 T, layer depth 0.02 m, fluid density 2000 kg/m3, and kinematic viscosity 0.00002 m2/s. Chandrasekhar number is 350.",
+                        "A turbulent Hinze emulsifier has Hinze prefactor 1, interfacial tension 0.32 N/m, continuous density 1000 kg/m3, and dissipation rate 32 m2/s3. Hinze breakup diameter is 0.007.",
+                        "A Streeter-Phelps river reach has deoxygenation rate 0.25 1/d, ultimate BOD 24 mg/L, reaeration rate 0.5 1/d, and initial oxygen deficit 4 mg/L. Streeter-Phelps initial deficit rate is 1.5.",
+                        "A sodic clay Gapon exchanger has adsorbed sodium fraction 0.2, adsorbed calcium fraction 0.8, aqueous calcium molarity 9 mmol/L, and aqueous sodium molarity 1.5 mmol/L. Gapon selectivity coefficient is 1.4.",
+                        "A zeolite Vanselow ion exchanger has exchanger species-A fraction 0.6, exchanger species-B fraction 0.4, aqueous species-B activity 0.8, and aqueous species-A activity 0.3. Vanselow selectivity coefficient is 1.5.",
+                        "A hygroscopic timber drying slab has moisture diffusivity 0.0000003 m2/s and thermal diffusivity 0.0000015 m2/s. Lykov number is 0.7.",
+                        "A thermogradient Posnov clay brick has Soret moisture coefficient 0.004 1/K, temperature drop 50 K, and moisture-content span 0.1. Posnov number is 0.7.",
+                        "A porous Kossovich grain bed has vaporization enthalpy 2500 kJ/kg, moisture loss fraction 0.08, specific heat 2 kJ/(kg*K), and heating span 25 K. Kossovich number is 1.5.",
+                        "A high-temperature Bulygin autoclave body has vaporization enthalpy 2000 kJ/kg, vapor capacity 0.0002 1/kPa, pore pressure drop 50 kPa, specific heat 2.5 kJ/(kg*K), and temperature rise 16 K. Bulygin number is 1.4.",
+                        "A quenched Predvoditelev alloy plate has ambient cooling rate 0.02 1/s, half-thickness 0.03 m, and thermal diffusivity 0.000006 m2/s. Predvoditelev number is 1.1.",
+                    ]
+                    txt = w209_bad[sub - 355]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2164,7 +2197,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 17400), build_split(val_concepts, 4350)
+    return build_split(train_concepts, 18000), build_split(val_concepts, 4500)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

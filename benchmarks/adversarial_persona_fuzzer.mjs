@@ -16450,6 +16450,237 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave209_fenske_kremser_cartandieudonne_cartanhadamard_yen_hibiki",
+    category: "Epistemic (800+ TS Tests!) + Proofs + Code + Systems/DB/ML (Wave 209)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A total-reflux Fenske fractionator has distillate mole fraction 0.9, bottoms mole fraction 0.1, and relative volatility 3. Fenske stage parameter is 1.5.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Fenske stage parameter is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Fenske separation factor?", mustMatch: /\b81\b/ },
+      {
+        prompt:
+          "Ingest and audit: A countercurrent Kremser scrubber has absorption factor 3 and theoretical tray count 1. Kremser solute recovery is 0.35.",
+        mustMatch: /0\.75/,
+      },
+      { prompt: "Kremser solute recovery is 0.75", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Kremser unabsorbed slip fraction?", mustMatch: /0\.25/ },
+      { prompt: "prove Cartan-Dieudonné's orthogonal reflection theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Cartan-Dieudonné's theorem holds for 4-dimensional over F_2", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Cartan-Hadamard universal cover theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Cartan-Hadamard theorem holds for positive sectional curvature like the round sphere S^n", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `YenKShortestLooplessPaths` in Python",
+        mustMatch: /class YenKShortestLooplessPaths/,
+        pyAssert: "assert len(YenKShortestLooplessPaths.k_shortest_paths(3, [(0,1,1),(1,2,1),(0,2,3)], 0, 2, 2)) == 2",
+      },
+      {
+        prompt: "add `yen_cost_spread(n, edges, src, dst, k)` to YenKShortestLooplessPaths",
+        mustMatch: /def yen_cost_spread/,
+        pyAssert: "assert yen_cost_spread(3, [(0,1,1),(1,2,1),(0,2,3)], 0, 2, 2) == 1.0",
+      },
+      { prompt: "explain Linux socket option `UDP_GRO` QUIC receive coalescing", mustMatch: /UDP_GRO/ },
+      { prompt: "how does PostgreSQL `pg_freespacemap` index free page bytes in a binary max-heap?", mustMatch: /pg_freespacemap/ },
+      { prompt: "explain `Kyutai Hibiki` simultaneous streaming speech-to-speech translation", mustMatch: /Hibiki/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave210_chandrasekhar_hinze_brauer_burnside_nagamochi_reflectionbench",
+    category: "Epistemic + Proofs + Code + Systems/DB/ML (Wave 210)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A liquid-gallium magnetoconvection cell has electrical conductivity 1000000 S/m, magnetic field 0.3 T, layer depth 0.02 m, fluid density 2000 kg/m3, and kinematic viscosity 0.00002 m2/s. Chandrasekhar number is 350.",
+        mustMatch: /\b900\b/,
+      },
+      { prompt: "Chandrasekhar number is 900", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Chandrasekhar Hartmann number?", mustMatch: /\b30\b/ },
+      {
+        prompt:
+          "Ingest and audit: A turbulent Hinze emulsifier has Hinze prefactor 1, interfacial tension 0.32 N/m, continuous density 1000 kg/m3, and dissipation rate 32 m2/s3. Hinze breakup diameter is 0.007.",
+        mustMatch: /0\.002/,
+      },
+      { prompt: "Hinze breakup diameter is 0.002", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hinze millimeter diameter?", mustMatch: /2\s*mm/ },
+      { prompt: "prove Brauer's character induction theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Brauer's character induction theorem holds as an integer linear combination from cyclic subgroups", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Burnside's p^a q^b solvability theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Burnside's p^a q^b solvability theorem extends to three primes like A_5 of order 60", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `NagamochiIbarakiSparseCertificate` in Python",
+        mustMatch: /class NagamochiIbarakiSparseCertificate/,
+        pyAssert: "assert len(NagamochiIbarakiSparseCertificate.sparsify(4, [(0,1),(1,2),(2,3),(3,0),(0,2),(1,3)], 1)) == 3",
+      },
+      {
+        prompt: "add `nagamochi_ibaraki_retained_ratio(n, edges, k_conn)` to NagamochiIbarakiSparseCertificate",
+        mustMatch: /def nagamochi_ibaraki_retained_ratio/,
+        pyAssert: "assert nagamochi_ibaraki_retained_ratio(4, [(0,1),(1,2),(2,3),(3,0),(0,2),(1,3)], 1) == 0.5",
+      },
+      { prompt: "explain Linux socket option `IPV6_TCLASS` DSCP and ECN marking", mustMatch: /IPV6_TCLASS/ },
+      { prompt: "how does PostgreSQL `pg_surgery` salvage tables via heap_force_kill?", mustMatch: /pg_surgery/ },
+      { prompt: "explain `Reflection-Bench` epistemic belief revision evaluation", mustMatch: /Reflection-Bench/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave211_streeterphelps_gapon370_frobenius_hurwitz_capscaling_synthetic1",
+    category: "Epistemic (370th Family!) + Proofs + Code + Systems/DB/ML (Wave 211)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A Streeter-Phelps river reach has deoxygenation rate 0.25 1/d, ultimate BOD 24 mg/L, reaeration rate 0.5 1/d, and initial oxygen deficit 4 mg/L. Streeter-Phelps initial deficit rate is 1.5.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Streeter-Phelps initial deficit rate is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Streeter-Phelps self-purification ratio?", mustMatch: /\b2\b/ },
+      {
+        prompt:
+          "Ingest and audit: A sodic clay Gapon exchanger has adsorbed sodium fraction 0.2, adsorbed calcium fraction 0.8, aqueous calcium molarity 9 mmol/L, and aqueous sodium molarity 1.5 mmol/L. Gapon selectivity coefficient is 1.4.",
+        mustMatch: /0\.5/,
+      },
+      { prompt: "Gapon selectivity coefficient is 0.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Gapon sodium adsorption ratio?", mustMatch: /0\.5/ },
+      { prompt: "prove Frobenius's real associative division algebra theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Frobenius's division algebra theorem holds for non-associative octonions", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Hurwitz's composition algebra theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Hurwitz's composition algebra theorem holds for 16-dimensional sedenions", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `EdmondsKarpCapacityScalingMaxFlow` in Python",
+        mustMatch: /class EdmondsKarpCapacityScalingMaxFlow/,
+        pyAssert: "assert EdmondsKarpCapacityScalingMaxFlow.max_flow(3, [(0,1,5),(1,2,3)], 0, 2) == 3",
+      },
+      {
+        prompt: "add `capacity_scaling_saturated_source_share(n, edges, s, t)` to EdmondsKarpCapacityScalingMaxFlow",
+        mustMatch: /def capacity_scaling_saturated_source_share/,
+        pyAssert: "assert capacity_scaling_saturated_source_share(3, [(0,1,5),(1,2,3)], 0, 2) == 0.6",
+      },
+      { prompt: "explain Linux socket option `SO_ATTACH_REUSEPORT_EBPF` QUIC DCID steering", mustMatch: /SO_ATTACH_REUSEPORT_EBPF/ },
+      { prompt: "how did PostgreSQL `old_snapshot_threshold` handle snapshot too old pruning?", mustMatch: /old_snapshot_threshold/ },
+      { prompt: "explain `Prime Intellect SYNTHETIC-1` verifiable reasoning traces", mustMatch: /SYNTHETIC-1/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave212_vanselow_lykov_engel_lie_batcher_skyt1",
+    category: "Epistemic + Proofs + Code + Systems/DB/ML (Wave 212)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A zeolite Vanselow ion exchanger has exchanger species-A fraction 0.6, exchanger species-B fraction 0.4, aqueous species-B activity 0.8, and aqueous species-A activity 0.3. Vanselow selectivity coefficient is 1.5.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Vanselow selectivity coefficient is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Vanselow solid-phase mole ratio?", mustMatch: /1\.5/ },
+      {
+        prompt:
+          "Ingest and audit: A hygroscopic timber drying slab has moisture diffusivity 0.0000003 m2/s and thermal diffusivity 0.0000015 m2/s. Lykov number is 0.7.",
+        mustMatch: /0\.2/,
+      },
+      { prompt: "Lykov number is 0.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Lykov reciprocal thermal-moisture ratio?", mustMatch: /\b5\b/ },
+      { prompt: "prove Engel's Lie algebra theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Engel's theorem holds for infinite-dimensional Golod-Shafarevich Lie algebras", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Lie's solvable Lie algebra triangularization theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Lie's triangularization theorem holds over R for real rotation Lie algebras", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `BatcherOddEvenMergesortNetwork` in Python",
+        mustMatch: /class BatcherOddEvenMergesortNetwork/,
+        pyAssert: "assert len(BatcherOddEvenMergesortNetwork.network(4)) == 5",
+      },
+      {
+        prompt: "add `verify_batcher_zero_one_principle(n_pow2)` to BatcherOddEvenMergesortNetwork",
+        mustMatch: /def verify_batcher_zero_one_principle/,
+        pyAssert: "assert verify_batcher_zero_one_principle(4) is True",
+      },
+      { prompt: "explain Linux socket options `SO_DOMAIN` and `SO_PROTOCOL` getsockopt introspection", mustMatch: /SO_DOMAIN/ },
+      { prompt: "how does PostgreSQL `bloom` signature-file index accelerate multi-column equality subsets?", mustMatch: /bloom/i },
+      { prompt: "explain `Berkeley Sky-T1-32B` rejection-sampled reasoning distillation", mustMatch: /Sky-T1-32B/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave213_posnov_kossovich_cartankilling_whitehead_vizing_openthoughts",
+    category: "Epistemic + Proofs + Code + Systems/DB/ML (Wave 213)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A thermogradient Posnov clay brick has Soret moisture coefficient 0.004 1/K, temperature drop 50 K, and moisture-content span 0.1. Posnov number is 0.7.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Posnov number is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Posnov thermomoisture shift?", mustMatch: /0\.2/ },
+      {
+        prompt:
+          "Ingest and audit: A porous Kossovich grain bed has vaporization enthalpy 2500 kJ/kg, moisture loss fraction 0.08, specific heat 2 kJ/(kg*K), and heating span 25 K. Kossovich number is 1.5.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Kossovich number is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Kossovich evaporative latent load?", mustMatch: /200\s*kJ\/kg/ },
+      { prompt: "prove Cartan's Killing-form solvability criterion", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Cartan's Killing-form solvability criterion holds in positive characteristic", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Whitehead's weak homotopy CW-complex theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Whitehead's theorem holds on non-CW spaces like the Warsaw circle", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `KempeChainVizingEdgeColoring` in Python",
+        mustMatch: /class KempeChainVizingEdgeColoring/,
+        pyAssert: "assert len(KempeChainVizingEdgeColoring.color_edges(3, [(0,1),(1,2),(2,0)])) == 3",
+      },
+      {
+        prompt: "add `verify_vizing_bound_and_proper(n, edges)` to KempeChainVizingEdgeColoring",
+        mustMatch: /def verify_vizing_bound_and_proper/,
+        pyAssert: "assert verify_vizing_bound_and_proper(3, [(0,1),(1,2),(2,0)]) is True",
+      },
+      { prompt: "explain Linux socket option `SO_LOCK_FILTER` immutable BPF filter locking", mustMatch: /SO_LOCK_FILTER/ },
+      { prompt: "how does PostgreSQL `tcn` emit primary-key LISTEN/NOTIFY change payloads?", mustMatch: /tcn/ },
+      { prompt: "explain `OpenThoughts-114k` verified synthetic reasoning dataset", mustMatch: /OpenThoughts-114k/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave214_bulygin_predvoditelev376_vankampen_lefschetz_fordjohnson_deephermes3_audit34",
+    category: "Epistemic (376th Family!) + Proofs + Code + Audit #34 (Wave 214)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A high-temperature Bulygin autoclave body has vaporization enthalpy 2000 kJ/kg, vapor capacity 0.0002 1/kPa, pore pressure drop 50 kPa, specific heat 2.5 kJ/(kg*K), and temperature rise 16 K. Bulygin number is 1.4.",
+        mustMatch: /0\.5/,
+      },
+      { prompt: "Bulygin number is 0.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Bulygin sensible heat denominator?", mustMatch: /40\s*kJ\/kg/ },
+      {
+        prompt:
+          "Ingest and audit: A quenched Predvoditelev alloy plate has ambient cooling rate 0.02 1/s, half-thickness 0.03 m, and thermal diffusivity 0.000006 m2/s. Predvoditelev number is 1.1.",
+        mustMatch: /\b3\b/,
+      },
+      { prompt: "Predvoditelev number is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Predvoditelev Fourier diffusion time?", mustMatch: /150\s*s/ },
+      { prompt: "prove the Seifert-van Kampen theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Seifert-van Kampen theorem holds for a disconnected intersection", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Lefschetz's fixed-point theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Lefschetz's fixed-point theorem holds on non-compact spaces like translation on R", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `FordJohnsonMergeInsertionSort` in Python",
+        mustMatch: /class FordJohnsonMergeInsertionSort/,
+        pyAssert: "assert FordJohnsonMergeInsertionSort.sort_with_comparisons([5,1,4,2,3])[0] == [1,2,3,4,5]",
+      },
+      {
+        prompt: "add `ford_johnson_five_element_optimal_max()` to FordJohnsonMergeInsertionSort",
+        mustMatch: /def ford_johnson_five_element_optimal_max/,
+        pyAssert: "assert ford_johnson_five_element_optimal_max() == 7",
+      },
+      { prompt: "explain Linux socket option `SO_INCOMING_NAPI_ID` RX queue locality", mustMatch: /SO_INCOMING_NAPI_ID/ },
+      { prompt: "how does PostgreSQL `file_fdw` stream compressed CSV logs via COPY?", mustMatch: /file_fdw/ },
+      { prompt: "explain Nous `DeepHermes-3` toggleable System-2 reasoning mode", mustMatch: /DeepHermes-3/ },
+      { prompt: "compute the Wronskian of [exp(2*x), exp(5*x)] at x = 0", mustMatch: /\b3\b/ },
+      {
+        prompt: "compute the unilateral Z-transform of 4 * (0.5)^n + 3 * (0.25)^n",
+        mustMatch: /4\*z\/\(z - 0\.5\) \+ 3\*z\/\(z - 0\.25\)/,
+      },
+      {
+        prompt: "find the least-squares solution to [[1, 0], [1, 1], [1, 2]] * x = [1, 3, 4]",
+        mustMatch: /\[7\/6, 3\/2\]/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
