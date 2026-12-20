@@ -19457,6 +19457,42 @@ const SESSIONS = [
         prompt: "find the exact longest strictly increasing subsequence and Dilworth dual chain decomposition of sequence [10, 9, 2, 5, 3, 7, 101, 18]",
         mustMatch: /\*\*4\*\*/,
       },
+      {
+        prompt:
+          "Ingest and audit: A wetting Washburn porous ceramic wick has capillary diffusivity coefficient 9 mm2/s and imbibition duration 16 s. Washburn capillary penetration is 18.",
+        mustMatch: /\b12\b/,
+      },
+      { prompt: "Washburn capillary penetration is 12", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Washburn squared penetration product?", mustMatch: /\*\*144 mm2\*\*/ },
+      { prompt: "prove Plotkin's high-distance binary code bound", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Plotkin's bound proves no binary code of distance d < n/2 has exponentially many codewords", mustMatch: /FALSIFIED/ },
+      { prompt: "prove MacWilliams's dual-code weight-enumerator identity", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove MacWilliams's identity proves identical weight enumerators imply codes are monomially equivalent", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `BchSyndromeBerlekampWelch` in Python",
+        mustMatch: /class BchSyndromeBerlekampWelch/,
+        pyAssert: "pts = [(x, (5 + 9 * x) % 257) for x in range(1, 5)]; pts[2] = (3, 200); assert BchSyndromeBerlekampWelch.decode_poly(pts, k=2, e=1) == [5, 9]",
+      },
+      {
+        prompt: "add `verify_berlekamp_welch_corrupted_reed_solomon_repair()` to BchSyndromeBerlekampWelch",
+        mustMatch: /def verify_berlekamp_welch_corrupted_reed_solomon_repair/,
+        pyAssert: "assert verify_berlekamp_welch_corrupted_reed_solomon_repair() is True",
+      },
+      { prompt: "how does Linux `tcp_no_ssthresh_metrics_save` keep RTT while dropping lowered ssthresh?", mustMatch: /tcp_no_ssthresh_metrics_save/ },
+      { prompt: "how does PostgreSQL `log_recovery_conflict_waits` surface Hot Standby replay stalls?", mustMatch: /log_recovery_conflict_waits/ },
+      { prompt: "how does `bd3_lm` Block Discrete Denoising Diffusion enable KV-caching in diffusion LMs?", mustMatch: /BD3-LM/ },
+      {
+        prompt: "find the exact maximum-weight non-overlapping schedule of intervals [[1, 3, 50], [2, 5, 20], [3, 6, 70], [4, 7, 60]]",
+        mustMatch: /\*\*120\*\*/,
+      },
+      {
+        prompt: 'compute the exact Levenshtein edit distance between strings "exponential" and "polynomial"',
+        mustMatch: /\*\*6\*\*/,
+      },
+      {
+        prompt: "find the exact minimum directed feedback vertex set to make directed adjacency matrix [[0, 1, 0, 0], [0, 0, 1, 1], [1, 0, 0, 0], [0, 1, 0, 0]] acyclic",
+        mustMatch: /\*\*1\*\*/,
+      },
     ],
   },
 ];

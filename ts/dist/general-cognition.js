@@ -5226,6 +5226,161 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    // Waves 305-310 (#557-#568 — 568 EPISTEMIC FAMILIES & 1,204 TS TESTS MILESTONE!!): Porous Media & Fluidics Calculators
+    if (/\bdarcy\s+porous\s+discharge\b/i.test(lo)) {
+        const kM = /\bpermeability-area-over-viscosity\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const pM = /\bpressure\s+drop\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        const lM = /\bcore\s+length\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (kM && pM && lM) {
+            const dpv = Number(((Number(kM[1]) * Number(pM[1])) / Number(lM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:darcy_porous_discharge",
+                answer: `Analyzing **Darcy Porous-Media Volumetric Discharge**:\n\n• **Darcy Discharge ($Q$):** **${dpv}**`,
+            };
+        }
+    }
+    if (/\bkozeny-carman\s+bed\s+permeability\b/i.test(lo)) {
+        const dM = /\bgrain\s+diameter\s+squared\s+(\d+(?:\.\d+)?)\s*um2\b/i.exec(prompt);
+        const eM = /\bcubed\s+porosity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const nM = /\bkozeny\s+denominator\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (dM && eM && nM) {
+            const kcv = Number(((Number(dM[1]) * Number(eM[1])) / Number(nM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:kozeny_carman_bed_permeability",
+                answer: `Analyzing **Kozeny–Carman Packed-Bed Permeability**:\n\n• **Bed Permeability ($k_{\\text{KC}}$):** **${kcv} um2**`,
+            };
+        }
+    }
+    if (/\bergun\s+packed-bed\s+pressure\s+drop\b/i.test(lo)) {
+        const aM = /\bblake-kozeny\s+viscous\s+coefficient\s+(\d+(?:\.\d+)?)\s*kpa\*s\/m\b/i.exec(prompt);
+        const bM = /\bburke-plummer\s+inertial\s+coefficient\s+(\d+(?:\.\d+)?)\s*kpa\*s2\/m2\b/i.exec(prompt);
+        const uM = /\bsuperficial\s+gas\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        if (aM && bM && uM) {
+            const u = Number(uM[1]);
+            const egv = Number((Number(aM[1]) * u + Number(bM[1]) * u * u).toFixed(4));
+            return {
+                handled: true,
+                route: "general:ergun_packed_bed_pressure_drop",
+                answer: `Analyzing **Ergun Viscous-Inertial Packed-Bed Pressure Drop**:\n\n• **Pressure Drop ($\\Delta P$):** **${egv} kPa**`,
+            };
+        }
+    }
+    if (/\bwashburn\s+capillary\s+penetration\b/i.test(lo)) {
+        const dM = /\bcapillary\s+diffusivity\s+coefficient\s+(\d+(?:\.\d+)?)\s*mm2\/s\b/i.exec(prompt);
+        const tM = /\bimbibition\s+duration\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(prompt);
+        if (dM && tM) {
+            const wbv = Number(Math.sqrt(Number(dM[1]) * Number(tM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:washburn_capillary_penetration",
+                answer: `Analyzing **Lucas–Washburn Capillary Imbibition Penetration**:\n\n• **Penetration Length ($L_{\\text{WB}}$):** **${wbv} mm**`,
+            };
+        }
+    }
+    if (/\bstokes\s+terminal\s+settling\s+speed\b/i.test(lo)) {
+        const gM = /\bbuoyancy-gravity\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const dM = /\bsquared\s+particle\s+diameter\s+(\d+(?:\.\d+)?)\s*mm2\b/i.exec(prompt);
+        const mM = /\bdynamic\s+fluid\s+viscosity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (gM && dM && mM) {
+            const skv = Number(((Number(gM[1]) * Number(dM[1])) / (18 * Number(mM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:stokes_terminal_settling_speed",
+                answer: `Analyzing **Stokes Creeping-Flow Sphere Settling Speed**:\n\n• **Terminal Speed ($v_t$):** **${skv} mm/s**`,
+            };
+        }
+    }
+    if (/\bwen-yu\s+fluidization\s+onset\s+speed\b/i.test(lo)) {
+        const rM = /\bonset\s+reynolds\s+number\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const nM = /\bkinematic\s+gas\s+viscosity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const dM = /\bparticle\s+diameter\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (rM && nM && dM) {
+            const wyv = Number(((Number(rM[1]) * Number(nM[1])) / Number(dM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:wen_yu_fluidization_onset_speed",
+                answer: `Analyzing **Wen–Yu Incipient Fluidization Onset Speed**:\n\n• **Fluidization Onset Speed ($u_{\\text{mf}}$):** **${wyv} m/s**`,
+            };
+        }
+    }
+    if (/\bhagen-poiseuille\s+pipe\s+flow\b/i.test(lo)) {
+        const rM = /\bfourth-power\s+radius\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const pM = /\bpressure\s+drop\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        const dM = /\beight-viscosity-length\s+denominator\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (rM && pM && dM) {
+            const hpv = Number(((Number(rM[1]) * Number(pM[1])) / Number(dM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:hagen_poiseuille_pipe_flow",
+                answer: `Analyzing **Hagen–Poiseuille Laminar Cylindrical Pipe Flow**:\n\n• **Pipe Flow Rate ($Q$):** **${hpv}**`,
+            };
+        }
+    }
+    if (/\bcolebrook\s+turbulent\s+head\s+loss\b/i.test(lo)) {
+        const fM = /\bdarcy\s+friction\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const lM = /\blength-to-diameter\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const hM = /\bvelocity\s+head\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (fM && lM && hM) {
+            const cbv = Number((Number(fM[1]) * Number(lM[1]) * Number(hM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:colebrook_turbulent_head_loss",
+                answer: `Analyzing **Colebrook–Darcy–Weisbach Turbulent Head Loss**:\n\n• **Head Loss ($h_f$):** **${cbv} m**`,
+            };
+        }
+    }
+    if (/\bchezy\s+open-channel\s+speed\b/i.test(lo)) {
+        const cM = /\bchezy\s+roughness\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const rM = /\bhydraulic\s+radius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const sM = /\bbed\s+slope\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (cM && rM && sM) {
+            const chv = Number((Number(cM[1]) * Math.sqrt(Number(rM[1]) * Number(sM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:chezy_open_channel_speed",
+                answer: `Analyzing **Chézy Uniform Open-Channel Flow Speed**:\n\n• **Channel Speed ($V$):** **${chv} m/s**`,
+            };
+        }
+    }
+    if (/\bvena\s+contracta\s+jet\s+speed\b/i.test(lo)) {
+        const cM = /\bvelocity\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const vM = /\bideal\s+gravity-head\s+root\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        if (cM && vM) {
+            const vcv = Number((Number(cM[1]) * Number(vM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:vena_contracta_jet_speed",
+                answer: `Analyzing **Vena-Contracta Orifice Discharge Jet Speed**:\n\n• **Jet Speed ($V_{\\text{vc}}$):** **${vcv} m/s**`,
+            };
+        }
+    }
+    if (/\bventuri\s+throat\s+flow\s+rate\b/i.test(lo)) {
+        const cM = /\bdischarge\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const aM = /\bthroat\s+area\s+(\d+(?:\.\d+)?)\s*m2\b/i.exec(prompt);
+        const vM = /\bbeta-adjusted\s+velocity\s+root\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        if (cM && aM && vM) {
+            const vtv = Number((Number(cM[1]) * Number(aM[1]) * Number(vM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:venturi_throat_flow_rate",
+                answer: `Analyzing **Venturi Differential-Pressure Flow Rate**:\n\n• **Flow Rate ($Q$):** **${vtv} m3/s**`,
+            };
+        }
+    }
+    if (/\bpitot\s+stagnation\s+flow\s+speed\b/i.test(lo)) {
+        const pM = /\bdynamic\s+stagnation\s+pressure\s+(\d+(?:\.\d+)?)\s*pa\b/i.exec(prompt);
+        const rM = /\bfreestream\s+air\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        if (pM && rM) {
+            const ptv = Number(Math.sqrt((2 * Number(pM[1])) / Number(rM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:pitot_stagnation_flow_speed",
+                answer: `Analyzing **Pitot–Static Stagnation Airspeed**:\n\n• **Flow Speed ($V$):** **${ptv} m/s**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

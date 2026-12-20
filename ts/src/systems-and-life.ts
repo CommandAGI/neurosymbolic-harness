@@ -9012,6 +9012,304 @@ function trySolveLongestIncreasingSubsequenceDilworth(prompt: string): GeneralCo
   };
 }
 
+function trySolveWeightedIntervalScheduling(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    /\b(?:prove|theorem|python|implement|def|class|write)\b/i.test(lo) ||
+    !(
+      /\bweighted\s+interval\s+scheduling\b/i.test(lo) ||
+      (/\bnon[-\s]*overlapping\b/i.test(lo) && /\b(?:intervals?|jobs?|schedule)\b/i.test(lo))
+    )
+  ) {
+    return null;
+  }
+  const matM =
+    /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?){2}\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?){2}\s*\])+)\s*\]/.exec(
+      prompt,
+    );
+  if (!matM) return null;
+  const raw = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm, idx) => {
+    const [s, e, w] = rm[1].split(",").map((v) => Number(v.trim()));
+    return { idx, s, e, w };
+  });
+  const n = raw.length;
+  if (n < 1 || n > 200) return null;
+  if (raw.some((it) => !Number.isFinite(it.s) || !Number.isFinite(it.e) || !Number.isFinite(it.w) || it.e <= it.s || it.w < 0)) {
+    return null;
+  }
+
+  const jobs = [...raw].sort((a, b) => a.e - b.e || a.s - b.s);
+  const p = new Array<number>(n).fill(-1);
+  for (let j = 0; j < n; j++) {
+    let loIdx = 0;
+    let hiIdx = j - 1;
+    let best = -1;
+    while (loIdx <= hiIdx) {
+      const mid = (loIdx + hiIdx) >> 1;
+      if (jobs[mid].e <= jobs[j].s) {
+        best = mid;
+        loIdx = mid + 1;
+      } else {
+        hiIdx = mid - 1;
+      }
+    }
+    p[j] = best;
+  }
+
+  const dp = new Array<number>(n + 1).fill(0);
+  for (let j = 1; j <= n; j++) {
+    const incl = jobs[j - 1].w + dp[p[j - 1] + 1];
+    dp[j] = Math.max(dp[j - 1], incl);
+  }
+
+  const chosen: typeof raw = [];
+  let cur = n;
+  while (cur > 0) {
+    const job = jobs[cur - 1];
+    const incl = job.w + dp[p[cur - 1] + 1];
+    if (incl >= dp[cur - 1]) {
+      chosen.push(job);
+      cur = p[cur - 1] + 1;
+    } else {
+      cur--;
+    }
+  }
+  chosen.reverse();
+
+  // Fail-closed non-overlap + weight sum + exhaustive 2^n cross-check (for n <= 18)
+  const sumW = chosen.reduce((acc, it) => acc + it.w, 0);
+  if (Math.abs(sumW - dp[n]) > 1e-9) return null;
+  for (let i = 1; i < chosen.length; i++) {
+    if (chosen[i - 1].e > chosen[i].s) return null;
+  }
+  if (n <= 18) {
+    const totalMasks = 1 << n;
+    for (let mask = 0; mask < totalMasks; mask++) {
+      const sub: typeof raw = [];
+      let w = 0;
+      for (let i = 0; i < n; i++) {
+        if ((mask & (1 << i)) !== 0) {
+          sub.push(jobs[i]);
+          w += jobs[i].w;
+        }
+      }
+      if (w <= sumW + 1e-9) continue;
+      let valid = true;
+      for (let i = 1; i < sub.length; i++) {
+        if (sub[i - 1].e > sub[i].s) {
+          valid = false;
+          break;
+        }
+      }
+      if (valid) return null; // Fail-closed if suboptimal!
+    }
+  }
+
+  const wDisp = Number.isInteger(sumW) ? `${sumW}` : sumW.toFixed(4);
+  const schedDisp = chosen.map((it) => `[${it.s}, ${it.e}, w=${it.w}]`).join(", ");
+  return {
+    handled: true,
+    route: "math:weighted_interval_scheduling",
+    answer:
+      `**Exact Weighted Interval Scheduling** ($n = ${n}$ intervals, $O(n \\log n)$ Bellman DP):\n\n` +
+      `• **Maximum Compatible Weight:** **${wDisp}**\n` +
+      `• **Optimal Non-Overlapping Schedule ($${chosen.length}$ intervals):** **\`[${schedDisp}]\`**\n` +
+      `• **Optimality Certificate:** Pairwise non-overlap ($e_i \\le s_{i+1}$) verified` +
+      (n <= 18 ? ` and cross-checked optimal across all $${1 << n}$ subsets` : ""),
+  };
+}
+
+function trySolveExactLevenshteinEditDistance(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    /\b(?:prove|theorem|python|implement|def|class|write)\b/i.test(lo) ||
+    !/\b(?:levenshtein|edit\s+distance)\b/i.test(lo)
+  ) {
+    return null;
+  }
+  const quoted = [...prompt.matchAll(/"([^"]*)"|'([^']*)'/g)].map((m) => m[1] ?? m[2] ?? "");
+  if (quoted.length < 2) return null;
+  const s1 = quoted[0];
+  const s2 = quoted[1];
+  const n = s1.length;
+  const m = s2.length;
+  if (n > 200 || m > 200) return null;
+
+  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = 0; i <= n; i++) dp[i][0] = i;
+  for (let j = 0; j <= m; j++) dp[0][j] = j;
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      const cost = s1[i - 1] === s2[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+
+  // Reconstruct exact edit script and replay-verify s1 -> s2!
+  type EditOp = { kind: "match" | "sub" | "del" | "ins"; a?: string; b?: string };
+  const ops: EditOp[] = [];
+  let i = n;
+  let j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && dp[i][j] === dp[i - 1][j - 1] + (s1[i - 1] === s2[j - 1] ? 0 : 1)) {
+      if (s1[i - 1] === s2[j - 1]) ops.push({ kind: "match", a: s1[i - 1], b: s2[j - 1] });
+      else ops.push({ kind: "sub", a: s1[i - 1], b: s2[j - 1] });
+      i--;
+      j--;
+    } else if (i > 0 && dp[i][j] === dp[i - 1][j] + 1) {
+      ops.push({ kind: "del", a: s1[i - 1] });
+      i--;
+    } else {
+      ops.push({ kind: "ins", b: s2[j - 1] });
+      j--;
+    }
+  }
+  ops.reverse();
+
+  // Fail-closed character-by-character replay verification!
+  let srcPos = 0;
+  const built: string[] = [];
+  let editCount = 0;
+  for (const op of ops) {
+    if (op.kind === "match") {
+      if (s1[srcPos] !== op.a) return null;
+      built.push(op.a!);
+      srcPos++;
+    } else if (op.kind === "sub") {
+      if (s1[srcPos] !== op.a) return null;
+      built.push(op.b!);
+      srcPos++;
+      editCount++;
+    } else if (op.kind === "del") {
+      if (s1[srcPos] !== op.a) return null;
+      srcPos++;
+      editCount++;
+    } else {
+      built.push(op.b!);
+      editCount++;
+    }
+  }
+  if (srcPos !== n || built.join("") !== s2 || editCount !== dp[n][m]) return null;
+
+  const nonMatchOps = ops
+    .filter((o) => o.kind !== "match")
+    .map((o) => (o.kind === "sub" ? `sub('${o.a}'->'${o.b}')` : o.kind === "del" ? `del('${o.a}')` : `ins('${o.b}')`))
+    .join(", ");
+
+  return {
+    handled: true,
+    route: "math:edit_distance_levenshtein",
+    answer:
+      `**Exact Levenshtein Edit Distance & Replay-Verified Script** (\`"${s1}"\` $\\to$ \`"${s2}"\`):\n\n` +
+      `• **Minimum Edit Distance:** **${editCount}**\n` +
+      `• **Optimal Edit Operations ($${editCount}$):** \`[${nonMatchOps}]\`\n` +
+      `• **Replay Certificate:** Deterministic edit-script replay transformed \`"${s1}"\` $\\to$ \`"${s2}"\` in exactly **${editCount}** operations`,
+  };
+}
+
+function trySolveDirectedFeedbackVertexSet(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    /\b(?:prove|theorem|python|implement|def|class|write)\b/i.test(lo) ||
+    !/\bfeedback\s+vertex\s+set\b/i.test(lo)
+  ) {
+    return null;
+  }
+  const matM =
+    /\[\s*(\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(
+      prompt,
+    );
+  if (!matM) return null;
+  const adj = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) =>
+    rm[1].split(",").map((v) => Number(v.trim())),
+  );
+  const n = adj.length;
+  if (n < 1 || n > 16) return null;
+  if (adj.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v) || v < 0))) return null;
+
+  // Kahn's topological sort returning explicit topological order if G[V \ removedMask] is a DAG, or null if cyclic
+  const kahnTopoIfDag = (removedMask: number): number[] | null => {
+    const alive: number[] = [];
+    for (let i = 0; i < n; i++) {
+      if ((removedMask & (1 << i)) === 0) {
+        if (adj[i][i] > 0) return null; // Self-loop on surviving vertex = cycle!
+        alive.push(i);
+      }
+    }
+    const indeg = new Map<number, number>();
+    for (const u of alive) indeg.set(u, 0);
+    for (const u of alive) {
+      for (const v of alive) {
+        if (adj[u][v] > 0) indeg.set(v, (indeg.get(v) ?? 0) + 1);
+      }
+    }
+    const q: number[] = alive.filter((u) => indeg.get(u) === 0);
+    const topo: number[] = [];
+    while (q.length > 0) {
+      const u = q.shift()!;
+      topo.push(u);
+      for (const v of alive) {
+        if (adj[u][v] > 0) {
+          const nd = (indeg.get(v) ?? 0) - 1;
+          indeg.set(v, nd);
+          if (nd === 0) q.push(v);
+        }
+      }
+    }
+    return topo.length === alive.length ? topo : null;
+  };
+
+  const popcount = (x: number): number => {
+    let c = 0;
+    let v = x;
+    while (v) {
+      v &= v - 1;
+      c++;
+    }
+    return c;
+  };
+
+  let bestSize = n + 1;
+  let bestMask = (1 << n) - 1;
+  let bestTopo: number[] = [];
+  const totalMasks = 1 << n;
+
+  for (let mask = 0; mask < totalMasks; mask++) {
+    const sz = popcount(mask);
+    if (sz >= bestSize) continue;
+    const topo = kahnTopoIfDag(mask);
+    if (topo !== null) {
+      bestSize = sz;
+      bestMask = mask;
+      bestTopo = topo;
+      if (bestSize === 0) break;
+    }
+  }
+  if (bestSize > n) return null;
+
+  const fvs: number[] = [];
+  for (let i = 0; i < n; i++) if ((bestMask & (1 << i)) !== 0) fvs.push(i);
+
+  // Fail-closed forward-edge DAG position verification on G[V \ F*]
+  const pos = new Map<number, number>();
+  bestTopo.forEach((u, idx) => pos.set(u, idx));
+  for (const u of bestTopo) {
+    for (const v of bestTopo) {
+      if (adj[u][v] > 0 && (pos.get(u) ?? 0) >= (pos.get(v) ?? 0)) return null;
+    }
+  }
+
+  return {
+    handled: true,
+    route: "math:directed_feedback_vertex_set",
+    answer:
+      `**Exact Minimum Directed Feedback Vertex Set** ($${n}$-vertex digraph):\n\n` +
+      `• **Minimum Feedback Vertex Set Size ($|F^*|$):** **${bestSize}** — vertices: **\`[${fvs.join(", ")}]\`**\n` +
+      `• **Residual DAG Topological Ordering ($V \\setminus F^*$):** \`[${bestTopo.join(" -> ")}]\`\n` +
+      `• **Acyclicity & Optimality Certificate:** Every residual directed edge goes strictly forward in topological order; exhaustive check proved no $(${bestSize - 1})$-vertex cut breaks all directed cycles`,
+  };
+}
+
 function trySolveOverdeterminedLeastSquares(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
   if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
@@ -9828,6 +10126,12 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   if (steinerHit) return steinerHit;
   const lisDilworthHit = trySolveLongestIncreasingSubsequenceDilworth(prompt);
   if (lisDilworthHit) return lisDilworthHit;
+  const wisHit = trySolveWeightedIntervalScheduling(prompt);
+  if (wisHit) return wisHit;
+  const levHit = trySolveExactLevenshteinEditDistance(prompt);
+  if (levHit) return levHit;
+  const dfvsHit = trySolveDirectedFeedbackVertexSet(prompt);
+  if (dfvsHit) return dfvsHit;
   const careHit = trySolveContinuousAlgebraicRiccati(prompt);
   if (careHit) return careHit;
   const dareHit = trySolveDiscreteAlgebraicRiccati(prompt);

@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 556 structural families (Wave 304 — WAVE 300, 556 EPISTEMIC FAMILIES, 105k SFT & Critic v75!!)
-                variant = (i // 2) % 552
+                # Genuinely understood across 568 structural families (Wave 310 — 568 EPISTEMIC FAMILIES, 107.3k SFT, 1,204 TS TESTS & Critic v76!!)
+                variant = (i // 2) % 564
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1654,6 +1654,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w299_ok[variant - 539]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 551 <= variant <= 562:
+                    w305_ok = [
+                        "A saturated Darcy sandstone aquifer core has permeability-area-over-viscosity factor 0.05, pressure drop 120 kPa, and core length 1.5 m. Darcy porous discharge is 4.",
+                        "A monodisperse Kozeny-Carman glass-bead column has grain diameter squared 36 um2, cubed porosity 0.08, and Kozeny denominator 1.44. Kozeny-Carman bed permeability is 2.",
+                        "A catalytic Ergun fixed-bed reactor has Blake-Kozeny viscous coefficient 120 kPa*s/m, Burke-Plummer inertial coefficient 80 kPa*s2/m2, and superficial gas speed 0.5 m/s. Ergun packed-bed pressure drop is 80.",
+                        "A wetting Washburn porous ceramic wick has capillary diffusivity coefficient 9 mm2/s and imbibition duration 16 s. Washburn capillary penetration is 12.",
+                        "A sedimenting Stokes silica microsphere has buoyancy-gravity factor 1800, squared particle diameter 0.04 mm2, and dynamic fluid viscosity 2. Stokes terminal settling speed is 2.",
+                        "A bubbling Wen-Yu fluidized catalyst bed has onset Reynolds number 1.5, kinematic gas viscosity 0.02, and particle diameter 0.5. Wen-Yu fluidization onset speed is 0.06.",
+                        "A microfluidic Hagen-Poiseuille glass capillary has fourth-power radius factor 18, pressure drop 45 kPa, and eight-viscosity-length denominator 90. Hagen-Poiseuille pipe flow is 9.",
+                        "A turbulent Colebrook industrial steel pipeline has Darcy friction factor 0.02, length-to-diameter ratio 500, and velocity head 1.4 m. Colebrook turbulent head loss is 14.",
+                        "A trapezoidal Chezy irrigation flume has Chezy roughness coefficient 50, hydraulic radius 1.6 m, and bed slope 0.001. Chezy open-channel speed is 2.",
+                        "A sharp-edged Vena-contracta discharge nozzle has velocity coefficient 0.98 and ideal gravity-head root 10 m/s. Vena contracta jet speed is 9.8.",
+                        "A calibrated Venturi inline flowmeter has discharge coefficient 0.96, throat area 0.05 m2, and beta-adjusted velocity root 12.5 m/s. Venturi throat flow rate is 0.6.",
+                        "An aircraft Pitot-static airspeed probe has dynamic stagnation pressure 2250 Pa and freestream air density 1.25 kg/m3. Pitot stagnation flow speed is 60.",
+                    ]
+                    txt = w305_ok[variant - 551]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1749,8 +1766,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 556 physical/conservation/bound laws (Wave 304 — WAVE 300, 556 Families & Critic v75!!)
-                sub = (i // 8) % 548
+                # Quantitative inconsistency across 568 physical/conservation/bound laws (Wave 310 — 568 Families & Critic v76!!)
+                sub = (i // 8) % 560
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2671,6 +2688,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A notched Neuber structural aluminum lug has theoretical stress concentration factor 3 and nominal elastic stress 120 MPa. Neuber notch hyperbola product is 165000.",
                     ]
                     txt = w299_bad[sub - 535]
+                elif 547 <= sub <= 558:
+                    w305_bad = [
+                        "A saturated Darcy sandstone aquifer core has permeability-area-over-viscosity factor 0.05, pressure drop 120 kPa, and core length 1.5 m. Darcy porous discharge is 6.5.",
+                        "A monodisperse Kozeny-Carman glass-bead column has grain diameter squared 36 um2, cubed porosity 0.08, and Kozeny denominator 1.44. Kozeny-Carman bed permeability is 3.8.",
+                        "A catalytic Ergun fixed-bed reactor has Blake-Kozeny viscous coefficient 120 kPa*s/m, Burke-Plummer inertial coefficient 80 kPa*s2/m2, and superficial gas speed 0.5 m/s. Ergun packed-bed pressure drop is 115.",
+                        "A wetting Washburn porous ceramic wick has capillary diffusivity coefficient 9 mm2/s and imbibition duration 16 s. Washburn capillary penetration is 18.",
+                        "A sedimenting Stokes silica microsphere has buoyancy-gravity factor 1800, squared particle diameter 0.04 mm2, and dynamic fluid viscosity 2. Stokes terminal settling speed is 3.5.",
+                        "A bubbling Wen-Yu fluidized catalyst bed has onset Reynolds number 1.5, kinematic gas viscosity 0.02, and particle diameter 0.5. Wen-Yu fluidization onset speed is 0.14.",
+                        "A microfluidic Hagen-Poiseuille glass capillary has fourth-power radius factor 18, pressure drop 45 kPa, and eight-viscosity-length denominator 90. Hagen-Poiseuille pipe flow is 14.",
+                        "A turbulent Colebrook industrial steel pipeline has Darcy friction factor 0.02, length-to-diameter ratio 500, and velocity head 1.4 m. Colebrook turbulent head loss is 21.",
+                        "A trapezoidal Chezy irrigation flume has Chezy roughness coefficient 50, hydraulic radius 1.6 m, and bed slope 0.001. Chezy open-channel speed is 3.5.",
+                        "A sharp-edged Vena-contracta discharge nozzle has velocity coefficient 0.98 and ideal gravity-head root 10 m/s. Vena contracta jet speed is 12.5.",
+                        "A calibrated Venturi inline flowmeter has discharge coefficient 0.96, throat area 0.05 m2, and beta-adjusted velocity root 12.5 m/s. Venturi throat flow rate is 0.92.",
+                        "An aircraft Pitot-static airspeed probe has dynamic stagnation pressure 2250 Pa and freestream air density 1.25 kg/m3. Pitot stagnation flow speed is 82.",
+                    ]
+                    txt = w305_bad[sub - 547]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2692,7 +2725,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 27000), build_split(val_concepts, 6750)
+    return build_split(train_concepts, 27600), build_split(val_concepts, 6900)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

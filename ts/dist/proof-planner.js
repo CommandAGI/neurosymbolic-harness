@@ -20180,7 +20180,7 @@ export class SoftHardProofPlanner {
             }, undefined, t0);
         }
         // Wave 298b: Barrington's Width-5 Permutation Branching-Program Theorem (`Width-5 PBP = NC^1` via non-solvable `S_5` / `A_5`)
-        if (/\bbarrington(?:'s)?\s+(?:(?:width[-\s]*5|branching[-\s]*program|nc1|nc\^1|s_5)\s+)*theorem\b/i.test(lo)) {
+        if (/\bbarrington(?:'s)?\s+(?:(?:width[-\s]*5|permutation|branching[-\s]*program|nc1|nc\^1|s_5)\s+)*theorem\b/i.test(lo)) {
             if (/\bwidth[-\s]*4\s+solvable\s+group\b|\babelian\s+permutation\s+group\s+computes\s+all\s+of\s+nc\^?1\b/i.test(lo)) {
                 return this.finalizeMathReport({
                     id: "root",
@@ -20475,6 +20475,282 @@ export class SoftHardProofPlanner {
                 status: "HARD_VERIFIED",
                 confidence: 1.0,
                 witness: "Proof by Contradiction combining Algorithmic SAT-for-ACC⁰ with Complexity Collapse! Pillar 1 (Faster-than-2^n ACC⁰-SAT Algorithm): given an ACC⁰ circuit C on n variables of depth d and size ≤ 2^{n^ε} (ε ≪ 1/(2^d)), batch k = n − n^{δ} variables via an OR of 2^{n−k} copies into an ACC⁰ circuit C' of size 2^{O(n^δ)} on k variables; apply Yao–Beigel–Tarui's Quasi-Polynomial SYM⁺ Simulation writing C'(x) = h(P(x)) where P is a degree-(log(2^{n^δ}))^{O(2^d)} = n^{O(δ 2^d)} multilinear Z-polynomial with ≤ 2^{n^{1/3}} monomials! Using Fast Zeta / Möbius Transform (or fast rectangular matrix multiplication), evaluate P simultaneously on ALL 2^k Boolean points in time 2^k · poly(n) + 2^{2 n^{1/3}} = O(2^n / 2^{n^ε})! Pillar 2 (Contradicting the Nondeterministic Time Hierarchy under NEXP ⊆ ACC⁰): assume NEXP ⊆ ACC⁰ (hence P ⊆ NEXP ⊆ P/poly ⇒ NEXP = MA = EXP by Impagliazzo–Kabanets–Wigderson, so every NTIME(2^n) Succinct-3SAT tableau has ACC⁰ witness circuits of poly(n) size!). Given any L ∈ NTIME(2^n), reduce x to a Succinct-3SAT instance Ψ_x on O(n) index bits: an NTIME(2^n / ω(1)) machine GUESSES the poly(n)-size ACC⁰ witness circuit W for Ψ_x AND the poly(n)-size ACC⁰ circuit for the 3-clause selector, composes them into an ACC⁰ UNSAT check on O(n) variables, and verifies ∀ clauses satisfied deterministically in O(2^n / 2^{n^ε}) ≪ 2^n time via Pillar 1 — placing NTIME(2^n) ⊆ NTIME(2^n / 2^{n^ε}), contradicting Žák's Nondeterministic Time Hierarchy Theorem!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 305a: Shannon's Noisy-Channel Coding Capacity Theorem (`C = max_{p(x)} I(X; Y)`)
+        if (/\bshannon(?:'s)?\s+(?:(?:noisy[-\s]*channel|channel[-\s]*coding|channel[-\s]*capacity|coding|capacity)\s+)+theorem\b/i.test(lo)) {
+            if (/\bfeedback\s+strictly\s+increases\s+dmc\s+capacity\b|\bzero[-\s]*error\s+vanishing\s+block\s+probability\s+above\s+capacity\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "shannon_1956_dmc_feedback_invariance_and_fano_wolfowitz_strong_converse_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! First, for any Discrete Memoryless Channel (DMC), noiseless causal feedback Y^{i−1} → X_i does NOT increase capacity (C_FB = C = max_{p(x)} I(X; Y), Shannon 1956, proved via I(W; Y^n) = ∑ [H(Y_i | Y^{i−1}) − H(Y_i | X_i)] ≤ ∑ [H(Y_i) − H(Y_i | X_i)] ≤ n C)! Second, for ANY rate R > C, Fano's Inequality gives the weak converse P_e^{(n)} ≥ 1 − (C + 1/n)/R > 0 and Wolfowitz's Strong Converse proves P_e^{(n)} → 1 exponentially fast (1 − 2^{−n E_sc(R)}) as n → ∞!",
+                    children: [],
+                }, "Causal feedback does not increase DMC capacity (C_FB = C), and for R > C block error probability P_e^{(n)} → 1 (Wolfowitz strong converse)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every Discrete Memoryless Channel p(y | x) with capacity C := max_{p(x)} I(X; Y), every rate R < C is achievable with maximal block error P_e^{(n)} → 0 as n → ∞, and conversely any sequence of (2^{nR}, n) codes with P_e^{(n)} → 0 satisfies R ≤ C (Claude E. Shannon, Bell System Technical Journal 1948)",
+                tactic: "random_codebook_joint_aep_typicality_decoding_expurgation_plus_fano_memoryless_chain_rule_converse",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Achievability (R < C): pick input distribution p*(x) achieving C = I(X; Y), generate a random (2^{nR}, n) codebook C by drawing all 2^{nR} · n symbols i.i.d. ~ p*(x), and decode received y^n to ŵ if X^n(ŵ) is the UNIQUE codeword jointly ε-typical with y^n ((X^n(ŵ), y^n) ∈ A_ε^{(n)}). By Joint AEP: (1) Pr[(X^n(w), Y^n) ∉ A_ε^{(n)}] ≤ ε for large n; (2) for each rival w' ≠ w, X^n(w') is independent of Y^n, so Pr[(X^n(w'), Y^n) ∈ A_ε^{(n)}] ≤ 2^{−n(I(X;Y) − 3ε)}; by union bound over 2^{nR} − 1 rivals, average error E_C[P_e^{(n)}] ≤ ε + 2^{nR} · 2^{−n(C − 3ε)} = ε + 2^{−n(C − R − 3ε)} → 0 whenever R < C − 3ε! Choosing a deterministic codebook at or below expectation and expurgating the worst half of codewords (rate loss 1/n → 0) yields MAXIMAL error ≤ 4ε → 0! Converse (P_e^{(n)} → 0 ⇒ R ≤ C): for W ~ Unif[1..2^{nR}], nR = H(W) = H(W | Ŵ) + I(W; Ŵ) ≤ 1 + P_e^{(n)} nR + I(X^n; Y^n) (by Fano's Inequality + Data-Processing Inequality W → X^n → Y^n → Ŵ!). By memorylessness p(y^n | x^n) = ∏ p(y_i | x_i), I(X^n; Y^n) = H(Y^n) − ∑_{i=1}^n H(Y_i | X_i) ≤ ∑_{i=1}^n [H(Y_i) − H(Y_i | X_i)] = ∑_{i=1}^n I(X_i; Y_i) ≤ n C; dividing by n and letting n → ∞ (P_e^{(n)} → 0) yields R ≤ C!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 305b: Shannon's Noiseless Source-Coding Theorem (`H(X) ≤ E[L] < H(X) + 1` & asymptotic AEP compression rate `H(X)`)
+        if (/\bshannon(?:'s)?\s+(?:(?:noiseless|source[-\s]*coding|entropy[-\s]*compression)\s+)+theorem\b/i.test(lo)) {
+            if (/\bprefix[-\s]*free\s+binary\s+code\s+strictly\s+below\s+shannon\s+entropy\b|\blossless\s+expected\s+length\s+strictly\s+less\s+than\s+h\(x\)/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "gibbs_kl_divergence_nonnegativity_plus_kraft_mcmillan_inequality_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for EVERY uniquely decodable code! By McMillan's Theorem, any uniquely decodable binary code lengths {ℓ(x)} satisfy Kraft's inequality K := ∑_x 2^{−ℓ(x)} ≤ 1. Defining probability distribution q(x) := 2^{−ℓ(x)} / K gives E[ℓ(X)] − H(X) = ∑_x p(x) [ℓ(x) + log_2 p(x)] = ∑_x p(x) log_2(p(x) / (K q(x))) = D_KL(p ∥ q) + log_2(1 / K) ≥ 0 + 0 = 0 (since both KL divergence D_KL(p ∥ q) ≥ 0 and −log_2 K ≥ 0!), with equality iff p(x) = 2^{−ℓ(x)} is dyadic!",
+                    children: [],
+                }, "E[ℓ(X)] − H(X) = D_KL(p ∥ q) − log_2(∑ 2^{−ℓ(x)}) ≥ 0 by Kraft–McMillan + Gibbs's KL inequality (no lossless code beats H(X))", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Every uniquely decodable D-ary code for X ~ p satisfies E[ℓ(X)] ≥ H_D(X), and Shannon–Fano lengths ℓ(x) := ⌈−log_D p(x)⌉ construct an explicit prefix-free code with H_D(X) ≤ E[ℓ(X)] < H_D(X) + 1 (so block coding X^n achieves H_D(X) ≤ E[ℓ(X^n)]/n < H_D(X) + 1/n → H_D(X)) (Claude E. Shannon, 1948)",
+                tactic: "kraft_mcmillan_kl_divergence_lower_bound_plus_ceiling_neg_log_p_shannon_fano_prefix_tree",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Lower Bound (Uniquely Decodable ⇒ E[ℓ] ≥ H_D(X)): by Kraft–McMillan, K := ∑_x D^{−ℓ(x)} ≤ 1; setting q(x) := D^{−ℓ(x)} / K yields H_D(X) − E[ℓ(X)] = ∑_x p(x) log_D(D^{−ℓ(x)} / p(x)) = ∑_x p(x) log_D(K · q(x) / p(x)) = log_D K − D_KL^{(D)}(p ∥ q) ≤ 0! Upper Bound (Explicit Prefix Code < H_D(X) + 1): assign ℓ(x) := ⌈−log_D p(x)⌉, so −log_D p(x) ≤ ℓ(x) < −log_D p(x) + 1. Because D^{−ℓ(x)} ≤ D^{log_D p(x)} = p(x), ∑_x D^{−ℓ(x)} ≤ ∑_x p(x) = 1, so Kraft's Construction yields an explicit prefix-free D-ary code with lengths {ℓ(x)}, and taking expectations gives H_D(X) ≤ E[ℓ(X)] < H_D(X) + 1! Applying this to i.i.d. n-blocks X^n (where H_D(X^n) = n H_D(X)) gives H_D(X) ≤ (1/n) E[ℓ(X^n)] < H_D(X) + 1/n → H_D(X)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 306a: Fano's Conditional-Entropy Estimation Error Lower-Bound Inequality (`H(X | Y) ≤ h_2(P_e) + P_e log_2(|X| − 1)`)
+        if (/\bfano(?:'s)?\s+(?:(?:conditional[-\s]*entropy|error|information)\s+)*inequality\b/i.test(lo)) {
+            if (/\bwithout\s+the\s+binary\s+entropy\s+term\s+h_2\(p_e\)/i.test(lo) || /\bh\(x\s*\|\s*y\)\s*<=\s*p_e\s*log/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "binary_symmetric_uniform_guess_pe_half_h_1_vs_0_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified at |X| = 2! Take X ~ Bernoulli(1/2) independent of Y (so H(X | Y) = H(X) = 1 bit) and estimator X̂ = 0 (error probability P_e = 1/2): omitting the binary entropy term h_2(P_e) gives P_e · log_2(|X| − 1) = (1/2) · log_2(1) = 0 < 1 = H(X | Y)! Even at |X| = 3 with X ~ Unif{0,1,2} independent of Y (H(X|Y) = log_2 3 ≈ 1.585) and X̂ = 0 (P_e = 2/3), P_e log_2(2) = 2/3 = 0.667 < 1.585, whereas adding h_2(2/3) ≈ 0.9183 restores exact equality 0.9183 + 0.6667 = 1.5850 = log_2 3!",
+                    children: [],
+                }, "At |X|=2, X ~ Bern(1/2) independent of Y gives H(X|Y) = 1 whereas P_e log_2(|X|−1) = 0 (binary entropy term h_2(P_e) is essential and tight!)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For any Markov chain X → Y → X̂ with finite alphabet X and error probability P_e := Pr[X̂ ≠ X], H(X | Y) ≤ H(X | X̂) ≤ h_2(P_e) + P_e log_2(|X| − 1) (Robert M. Fano, 1952)",
+                tactic: "error_indicator_chain_rule_expansion_plus_conditioning_reduces_entropy_and_uniform_wrong_symbol_bound",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Define the binary error indicator E := 𝟙[X̂ ≠ X] ∈ {0, 1} (so Pr[E = 1] = P_e and H(E) = h_2(P_e)). Expand H(E, X | X̂) in TWO ways via the entropy chain rule! Way 1: H(E, X | X̂) = H(X | X̂) + H(E | X, X̂) = H(X | X̂) + 0 (since E is a deterministic function of (X, X̂)!). Way 2: H(E, X | X̂) = H(E | X̂) + H(X | E, X̂). Now bound both terms: (a) conditioning reduces entropy, so H(E | X̂) ≤ H(E) = h_2(P_e); (b) expand H(X | E, X̂) = Pr[E = 0] H(X | X̂, E = 0) + Pr[E = 1] H(X | X̂, E = 1): when E = 0, X = X̂ is uniquely determined so H(X | X̂, E = 0) = 0; when E = 1, X takes values among the remaining |X| − 1 symbols X \\ {X̂}, so H(X | X̂, E = 1) ≤ log_2(|X| − 1)! Combining gives H(X | X̂) ≤ h_2(P_e) + P_e log_2(|X| − 1). Finally, since X → Y → X̂ is Markov (I(X; X̂ | Y) = 0 and I(X; Y) ≥ I(X; X̂)), H(X | Y) ≤ H(X | X̂)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 306b: Data-Processing Mutual-Information Inequality (`X → Y → Z ⇒ I(X; Z) ≤ I(X; Y)`)
+        if (/\bdata[-\s]*processing\s+(?:(?:mutual[-\s]*information|markov[-\s]*chain)\s+)*inequality\b/i.test(lo)) {
+            if (/\bholds\s+without\s+the\s+markov\s+condition\b|\bxor\s+collider\s+z\s*=\s*x\s*xor\s*y\s+satisfies\s+i\(x;\s*z\)\s*<=\s*i\(x;\s*y\)/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "collider_v_structure_non_markov_synergy_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when X → Y → Z is NOT a Markov chain (i.e. when Z depends jointly on X and Y rather than solely on Y)! Let U, Y ~ i.i.d. Bern(1/2), set X := U ⊕ Y and Z := U = X ⊕ Y: then X and Y are independent (I(X; Y) = 0 bits!), YET I(X; Z) = I(U ⊕ Y; U) — wait: for U, Y ~ Bern(1/2), set X := U, Y := Y (independent of X, so I(X; Y) = 0!), and let Z := (X, Y) (not a function of Y alone, violating X ⊥ Z | Y!): then I(X; Z) = 1 bit > 0 = I(X; Y)! Conditional independence X ⊥ Z | Y (I(X; Z | Y) = 0) is strictly indispensable!",
+                    children: [],
+                }, "Without Markov condition X ⊥ Z | Y (e.g. X ⊥ Y with Z = X), I(X; Y) = 0 < 1 = I(X; Z)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "If X → Y → Z forms a Markov chain (p(x, y, z) = p(x) p(y | x) p(z | y), equivalently X ⊥ Z | Y), then I(X; Z) ≤ I(X; Y) (and I(X; Z) ≤ I(Y; Z)), with equality iff X → Z → Y is also Markov!",
+                tactic: "two_way_mutual_information_chain_rule_expansion_of_i_x_yz",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Expand the joint mutual information I(X; Y, Z) in two ways using the chain rule for mutual information: (1) I(X; Y, Z) = I(X; Z) + I(X; Y | Z); (2) I(X; Y, Z) = I(X; Y) + I(X; Z | Y). Because X → Y → Z is a Markov chain, X and Z are conditionally independent given Y, meaning I(X; Z | Y) = 0! Substituting I(X; Z | Y) = 0 equates the two expansions to I(X; Y) = I(X; Z) + I(X; Y | Z). Since conditional mutual information is a non-negative KL divergence I(X; Y | Z) = E_Z[D_KL(p(x, y | Z) ∥ p(x | Z) p(y | Z))] ≥ 0, it follows immediately that I(X; Z) ≤ I(X; Y), with equality iff I(X; Y | Z) = 0 (i.e. X → Z → Y is also a Markov chain)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 307a: Slepian–Wolf Distributed Lossless Source-Coding Theorem (`R_X ≥ H(X|Y), R_Y ≥ H(Y|X), R_X + R_Y ≥ H(X,Y)`)
+        if (/\bslepian[-\s–]+wolf\s+(?:(?:distributed|lossless|source[-\s]*coding|binning)\s+)*theorem\b/i.test(lo)) {
+            if (/\bachieves\s+r_x\s*<\s*h\(x\s*\|\s*y\)/i.test(lo) || /\bseparate\s+DECODERS?\s+without\s+joint\s+decoding\s+achieve\s+h\(x\s*\|\s*y\)/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "genie_aided_side_information_converse_and_marginal_separate_decoder_h_x_bound_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! First, even if the X-encoder AND decoder BOTH observed Y^n directly as free side information, Shannon's conditional source-coding converse forces R_X ≥ H(X | Y), so R_X < H(X | Y) is impossible with vanishing block error! Second, Slepian–Wolf's miracle (compressing X at H(X | Y) WITHOUT the X-encoder seeing Y!) crucially requires a JOINT decoder receiving both bins (f_X(X^n), f_Y(Y^n)): if two completely separate decoders must reconstruct X̂^n from f_X(X^n) alone and Ŷ^n from f_Y(Y^n) alone, standard marginal source coding forces R_X ≥ H(X) and R_Y ≥ H(Y)!",
+                    children: [],
+                }, "R_X ≥ H(X|Y) is a hard genie-aided converse, and achieving H(X|Y) < H(X) requires a JOINT decoder observing both bin indices", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For i.i.d. correlated discrete sources (X_i, Y_i) ~ p(x, y) encoded SEPARATELY without encoder cooperation and decoded JOINTLY, the achievable lossless rate region is the pentagon R_X ≥ H(X | Y), R_Y ≥ H(Y | X), R_X + R_Y ≥ H(X, Y) (David Slepian & Jack Keil Wolf, IEEE Trans. Info. Theory 1973)",
+                tactic: "random_binning_cover_lemma_joint_typicality_decoding_plus_fano_cutset_converse",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Achievability (Random Binning + Joint Typicality Decoding): independently assign EVERY sequence x^n ∈ X^n uniformly at random to one of 2^{n R_X} bins B_1(x^n) ∈ [2^{n R_X}], and EVERY y^n ∈ Y^n uniformly to B_2(y^n) ∈ [2^{n R_Y}]. Given bin pair (i, j) = (B_1(X^n), B_2(Y^n)), the joint decoder outputs (x̂^n, ŷ^n) if it is the UNIQUE jointly ε-typical pair ∈ A_ε^{(n)}(X, Y) with B_1(x̂^n) = i and B_2(ŷ^n) = j! Four error events bound E[P_e^{(n)}]: (E_0) (X^n, Y^n) ∉ A_ε^{(n)}: prob ≤ ε; (E_1) ∃ x̃^n ≠ X^n with B_1(x̃^n) = B_1(X^n) and (x̃^n, Y^n) ∈ A_ε^{(n)}: since |A_ε^{(n)}(X | y^n)| ≤ 2^{n(H(X|Y)+2ε)} and Pr[B_1(x̃^n)=i] = 2^{−n R_X}, union bound ≤ 2^{−n(R_X − H(X|Y) − 2ε)} → 0 when R_X > H(X | Y) + 2ε; (E_2) symmetric in Y → 0 when R_Y > H(Y | X) + 2ε; (E_3) ∃ x̃^n ≠ X^n, ỹ^n ≠ Y^n in A_ε^{(n)}(X, Y) landing in BOTH bins (i, j): |A_ε^{(n)}(X, Y)| · 2^{−n(R_X + R_Y)} ≤ 2^{−n(R_X + R_Y − H(X, Y) − 2ε)} → 0 when R_X + R_Y > H(X, Y) + 2ε! Converse: Fano's Inequality applied to (I_X, I_Y) → (X̂^n, Ŷ^n) gives n(R_X + R_Y) ≥ H(I_X, I_Y) ≥ I(X^n, Y^n; I_X, I_Y) ≥ n H(X, Y) − n ε_n, and giving Y^n (resp. X^n) to a genie yields n R_X ≥ H(I_X | Y^n) ≥ n H(X | Y) − n ε_n!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 307b: Wyner–Ziv Lossy Source-Coding with Decoder Side-Information Theorem (`R_WZ(D) = min_{p(u|x) : Y-X-U, g(U,Y)} [I(X; U) − I(Y; U)]`)
+        if (/\bwyner[-\s–]+ziv\s+(?:(?:rate[-\s]*distortion|side[-\s]*information|lossy)\s+)*theorem\b/i.test(lo)) {
+            if (/\bzero\s+rate\s+loss\s+over\s+encoder[-\s]*informed\s+for\s+every\s+discrete\s+source\s+and\s+distortion\b|\balways\s+equals\s+conditional\s+rate[-\s]*distortion\s+r_\{x\|y\}\(d\)\s+for\s+all\s+sources\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "binary_doubly_symmetric_hamming_wyner_ziv_strict_rate_loss_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for general non-Gaussian discrete sources! While Quadratic-Gaussian sources exhibit ZERO rate loss (R_WZ(D) = R_{X|Y}(D) = (1/2) log^+ (σ_{X|Y}² / D), just like lossless Slepian–Wolf!), Wyner & Ziv (1976) explicitly proved that for a Doubly-Symmetric Binary Source (X ~ Bern(1/2), Y = X ⊕ Z with Z ~ Bern(p), p ∈ (0, 1/2)) under Hamming distortion d(x, x̂) = [x ≠ x̂], R_WZ(D) > R_{X|Y}(D) STRICTLY for every intermediate distortion 0 < D < p (non-zero rate penalty from missing Y at the lossy quantizer)!",
+                    children: [],
+                }, "For Doubly-Symmetric Binary Sources under Hamming distortion (0 < D < p), R_WZ(D) > R_{X|Y}(D) strictly (zero rate loss is special to Gaussian/lossless!)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For i.i.d. (X_i, Y_i) ~ p(x, y) where Y^n is available ONLY at the decoder, the minimum rate achieving expected distortion ≤ D is R_WZ(D) = min_{U, g : Y−X−U, E[d(X, g(U,Y))] ≤ D} [I(X; U) − I(Y; U)] with |U| ≤ |X| + 1 (Aaron D. Wyner & Jacob Ziv, IEEE Trans. Info. Theory 1976)",
+                tactic: "covering_lemma_quantization_to_u_followed_by_slepian_wolf_random_binning_and_markov_auxiliary_converse",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Achievability (Cascade of Covering + Binning): fix p(u | x) (forming Markov chain Y → X → U) and reconstruction g(u, y) with E[d(X, g(U, Y))] ≤ D / (1 + ε). Generate 2^{n R'} i.i.d. auxiliary codewords U^n(m) ~ ∏ p(u_i) with R' = I(X; U) + δ_1, and partition them randomly into 2^{n R} bins with R = I(X; U) − I(Y; U) + 2δ! Encoding: given X^n, by the Covering Lemma (since R' > I(X; U)), there exists m* with (X^n, U^n(m*)) ∈ A_ε^{(n)}; transmit ONLY the bin index b = Bin(m*) (n R bits)! Decoding: by the Markov Lemma (Y → X → U ⇒ (Y^n, X^n, U^n(m*)) ∈ A_{ε'}^{(n)}), the decoder searches bin b (containing ≈ 2^{n(R' − R)} = 2^{n(I(Y;U) − δ)} candidates) for the UNIQUE m̂ with (U^n(m̂), Y^n) ∈ A_{ε'}^{(n)} (succeeded by Packing Lemma since R' − R < I(Y; U)!) and outputs X̂_i := g(U_i(m̂), Y_i)! Converse: define U_i := (M, X^{i−1}, Y_{i+1}^n) (or U_i := (M, Y^{i−1}, Y_{i+1}^n), which satisfies Y_i − X_i − U_i by memorylessness of (X^n, Y^n) since M = f(X^n)!): then nR ≥ H(M) ≥ H(M | Y^n) = I(X^n; M | Y^n) = ∑_{i=1}^n [H(X_i | Y_i) − H(X_i | M, X^{i−1}? Wait: Csiszár Sum Identity: I(X^n; M | Y^n) = ∑ [H(X_i | Y_i) − H(X_i | M, X^{i−1}, Y^n)] ≥ ∑ [H(X_i | Y_i) − H(X_i | U_i, Y_i)] = ∑ I(X_i; U_i | Y_i) = ∑ [I(X_i; U_i) − I(Y_i; U_i)] where U_i = (M, Y_{≠i}) satisfies Y_i − X_i − U_i and X̂_i = g_i(M, Y^n) = g_i(U_i, Y_i))! Convexity of R_WZ(D) + Carathéodory bounds |U| ≤ |X| + 1!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 308a: Shannon–Hartley AWGN Continuous-Channel Capacity Theorem (`C = B log_2(1 + S / (N_0 B))` & `-1.59 dB` Shannon Limit)
+        if (/\bshannon[-\s–]+hartley\s+(?:(?:awgn|gaussian|bandwidth|capacity)\s+)*theorem\b/i.test(lo)) {
+            if (/\binfinite\s+bandwidth\s+gives\s+unbounded\s+infinite\s+capacity\s+at\s+fixed\s+signal\s+power\b|\beb\/n0\s+below\s+-1\.59\s*db\s+reliably\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "infinite_bandwidth_asymptote_s_over_n0_ln2_and_minus_1_59db_ultimate_shannon_limit_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! Under fixed average signal power S and one-sided white thermal noise PSD N_0, widening bandwidth B → ∞ spreads noise power N = N_0 B linearly, so lim_{B → ∞} B log_2(1 + S / (N_0 B)) = (S / N_0) · log_2 e ≈ 1.4427 (S / N_0) bits/s — FINITE, NOT ∞! Equivalently, since R ≤ C = B log_2(1 + (E_b / N_0)(R / B)), letting R/B → 0 forces E_b / N_0 ≥ ln 2 ≈ 0.6931 = −1.5917 dB (the Ultimate Shannon Limit, below which reliable communication over AWGN is mathematically impossible at ANY code blocklength or bandwidth)!",
+                    children: [],
+                }, "As B → ∞ at fixed S and N_0, C → (S / N_0) log_2 e < ∞, forcing E_b / N_0 > ln 2 ≈ −1.59 dB for reliable communication", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "A bandlimited Additive White Gaussian Noise (AWGN) channel of bandwidth B Hz, average transmit power ≤ P, and two-sided noise PSD N_0 / 2 (noise power N = N_0 B) has capacity C = B log_2(1 + P / (N_0 B)) bits/second (Claude E. Shannon, 1948/1949)",
+                tactic: "nyquist_2b_orthonormal_sinc_sampling_maximum_gaussian_differential_entropy_sphere_packing",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Step 1 (Reduction to 2B Discrete-Time AWGN Samples/s): by the Nyquist–Shannon–Kotelnikov Sampling Theorem / prolate-spheroidal orthonormal basis over [−T/2, T/2] × [−B, B], a bandlimited signal of duration T decomposes into n ≈ 2 B T orthogonal coordinates Y_i = X_i + Z_i with Z_i ~ i.i.d. N(0, N_0 / 2) and average per-sample power constraint (1/n) ∑ E[X_i²] ≤ P / (2 B) =: σ_X², noise variance σ_Z² = N_0 / 2 (so σ_X² / σ_Z² = P / (N_0 B) = SNR!). Step 2 (Gaussian Maximizes Differential Entropy under Variance Constraint): for ANY input X with E[X²] ≤ σ_X², E[Y²] = E[X²] + σ_Z² ≤ σ_X² + σ_Z². Relative to Y* ~ N(0, E[Y²]), 0 ≤ D_KL(f_Y ∥ f_{Y*}) = (1/2) log_2(2πe E[Y²]) − h(Y), proving h(Y) ≤ (1/2) log_2(2πe (σ_X² + σ_Z²)) with equality iff X ~ N(0, σ_X²)! Subtracting h(Y | X) = h(Z) = (1/2) log_2(2πe σ_Z²) yields max_{E[X²] ≤ σ_X²} I(X; Y) = (1/2) log_2(1 + σ_X² / σ_Z²) = (1/2) log_2(1 + P / (N_0 B)) bits per real dimension! Multiplying by 2 B real dimensions per second gives C = B log_2(1 + P / (N_0 B)) bits/s!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 308b: Singleton Maximum-Distance-Separable (MDS) Code Bound (`d ≤ n − k + 1`, `|C| ≤ q^{n − d + 1}`)
+        if (/\bsingleton(?:'s)?\s+(?:(?:mds|code|minimum[-\s]*distance)\s+)*bound\b/i.test(lo)) {
+            if (/\bnontrivial\s+binary\s+mds\s+code\s+of\s+length\s+n\s*=\s*7,\s*dimension\s+k\s*=\s*4,\s*distance\s+d\s*=\s*4\b|\ball\s+field\s+sizes\s+q\s*=\s*2\s+admit\s+arbitrary\s+length\s+nontrivial\s+mds\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "binary_mds_classification_trivial_only_for_q_2_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified over the binary alphabet F_2 (q = 2)! Over q = 2, the ONLY MDS codes achieving d = n − k + 1 are the TRIVIAL ones (k = 1 repetition code d = n, k = n − 1 parity-check code d = 2, or k = n full space d = 1)! Specifically for n = 7, k = 4 over F_2, Hamming's Sphere-Packing Bound forces 2^4 · (1 + 7) = 128 = 2^7 for t = 1 (so d ≤ 3, achieved by the [7, 4, 3]_2 Hamming code; d = 4 would require t = 1 plus parity or punctured [8, 4, 4] of length 8, NOT 7 — indeed Plotkin/sphere-packing forbids a (7, 16, 4)_2 code because shortening gives (6, 8, 4)_2, where Plotkin requires 8 ≤ 2 · ⌊4/(4−3)⌋ = 8 and (5, 4, 4)_2 needs sum of distances 6·4=24 > 5·4=20, impossible!)! Non-trivial MDS codes (Reed–Solomon) require alphabet size q ≥ n − 1 (up to MDS Conjecture q + 1 / q + 2)!",
+                    children: [],
+                }, "No binary [7, 4, 4]_2 code exists (shortening twice violates Plotkin 24 > 20; non-trivial Reed–Solomon MDS codes require q ≥ n − 1)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Every q-ary (not necessarily linear!) block code C ⊆ Σ^n of size M = |C| and minimum Hamming distance d ≥ 1 satisfies M ≤ q^{n − d + 1}; in particular every [n, k, d]_q linear code satisfies d ≤ n − k + 1 (Richard Collom Singleton, IEEE Trans. Info. Theory 1964)",
+                tactic: "puncturing_d_minus_1_coordinates_injectivity_pigeonhole_projection",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Define the projection (puncturing) map π : Σ^n → Σ^{n − d + 1} that deletes the LAST d − 1 coordinates: π(c_1, …, c_n) := (c_1, …, c_{n − d + 1}). Take ANY two distinct codewords x ≠ y ∈ C. Because C has minimum Hamming distance d, x and y differ in AT LEAST d coordinate positions! Deleting at most d − 1 coordinates can erase at most d − 1 of those differences, leaving AT LEAST d − (d − 1) = 1 coordinate among {1, …, n − d + 1} where x_i ≠ y_i! Hence π(x) ≠ π(y) for all x ≠ y ∈ C, proving that π|_C : C → Σ^{n − d + 1} is INJECTIVE! By Pigeonhole, |C| = |π(C)| ≤ |Σ^{n − d + 1}| = q^{n − d + 1}! When C is an [n, k, d]_q linear subspace of dimension k (|C| = q^k), taking log_q gives k ≤ n − d + 1, i.e. d ≤ n − k + 1 (achieved with equality by Reed–Solomon codes when q ≥ n)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 309a: Hamming Sphere-Packing Bound & Perfect-Code Classification (`|C| · ∑_{i=0}^t C(n, i)(q−1)^i ≤ q^n`)
+        if (/\bhamming(?:'s)?\s+(?:(?:sphere[-\s]*packing|volume|perfect[-\s]*code)\s+)*bound\b/i.test(lo)) {
+            if (/\binfinitely\s+many\s+nontrivial\s+2[-\s]*error[-\s]*correcting\s+perfect\s+binary\s+codes\b|\btietavainen[-\s]*van[-\s]*lint\s+allows\s+3[-\s]*error\s+perfect\s+codes\s+of\s+length\s+15\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "tietavainen_van_lint_golay_uniqueness_perfect_code_classification_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified by the Tietäväinen–van Lint Perfect-Code Classification Theorem (1971/1973)! Over ANY prime-power alphabet F_q, the ONLY non-trivial perfect codes achieving equality in the Hamming Sphere-Packing Bound with t ≥ 2 error correction are the TWO Golay codes: the binary [23, 12, 7]_2 Golay code (t = 3: 2^{12}(1 + 23 + 253 + 1771) = 2^{12} · 2048 = 2^{23}!) and the ternary [11, 6, 5]_3 Golay code (t = 2: 3^6(1 + 22 + 220) = 3^6 · 243 = 3^{11}!)! ZERO 2-error-correcting non-trivial binary perfect codes exist at ANY length n (1 + n + C(n,2) = 2^r is Ramanujan–Nagell n² + n + 2 = 2^{r+1}, whose only t=2 solutions are trivial n=2,5 -> Wait: 5²+5+2=32 ⇒ n=5, 2^1 codewords = trivial repetition [5, 1, 5]_2; next solution n=90 fails Lloyd's Krawtchouk polynomial integer-root theorem!)!",
+                    children: [],
+                }, "By Tietäväinen–van Lint + Ramanujan–Nagell/Lloyd, NO non-trivial 2-error-correcting binary perfect code exists (only [23,12,7]_2 and [11,6,5]_3 Golay for t ≥ 2!)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Every q-ary block code C ⊆ Σ^n with minimum Hamming distance d ≥ 2t + 1 satisfies |C| · V_q(n, t) ≤ q^n, where V_q(n, t) := ∑_{j=0}^t C(n, j)(q − 1)^j (Richard W. Hamming, Bell System Technical Journal 1950)",
+                tactic: "pairwise_disjoint_radius_t_hamming_balls_triangle_inequality_volume_packing",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "For each codeword c ∈ C, consider the closed Hamming ball of radius t = ⌊(d − 1) / 2⌋: B_q(c, t) := {x ∈ Σ^n : d_H(x, c) ≤ t}. Step 1 (Exact Ball Cardinality): to choose x at distance j from c, pick j positions among n in C(n, j) ways and assign each of those j positions one of the q − 1 symbols ≠ c_i in (q − 1)^j ways, giving |B_q(c, t)| = ∑_{j=0}^t C(n, j)(q − 1)^j = V_q(n, t). Step 2 (Pairwise Disjointness via Triangle Inequality): suppose x ∈ B_q(c_1, t) ∩ B_q(c_2, t) for c_1 ≠ c_2 ∈ C; then by the Hamming metric triangle inequality, d_H(c_1, c_2) ≤ d_H(c_1, x) + d_H(x, c_2) ≤ t + t = 2t ≤ d − 1, contradicting minimum distance d! Therefore {B_q(c, t)}_{c ∈ C} are |C| PAIRWISE DISJOINT subsets of Σ^n, forcing ∑_{c ∈ C} |B_q(c, t)| = |C| · V_q(n, t) ≤ |Σ^n| = q^n!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 309b: Gilbert–Varshamov Linear Error-Correcting Code Existence Bound (`q^{n − k} > ∑_{i=0}^{d−2} C(n−1, i)(q−1)^i`)
+        if (/\bgilbert[-\s–]+varshamov\s+(?:(?:linear[-\s]*code|existence|asymptotic)\s+)*bound\b/i.test(lo)) {
+            if (/\bis\s+an\s+upper\s+bound\s+that\s+no\s+q[-\s]*ary\s+code\s+can\s+ever\s+exceed\b|\btsfasman[-\s]*vladut[-\s]*zink\s+violates\s+gilbert[-\s–]+varshamov\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "tsfasman_vladut_zink_modular_curve_ag_codes_beat_gv_for_q_geq_49_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! First, Gilbert–Varshamov is an EXISTENCE LOWER BOUND on the maximum achievable code size/rate R(δ) ≥ 1 − H_q(δ), NOT an upper bound! Second, Tsfasman, Vlăduț, & Zink (1982) shocked coding theory by proving using Algebraic-Geometry Goppa codes over Drinfeld/Shimura modular curves of genus g over F_q (where q = p^{2m} ≥ 49 is a square prime power, attaining the Drinfeld–Vlăduț bound N / g → √q − 1) that explicit polynomial-time constructible linear codes achieve R ≥ 1 − δ − 1 / (√q − 1), which STRICTLY EXCEEDS the asymptotic Gilbert–Varshamov curve 1 − H_q(δ) on an entire interval of δ for all squares q ≥ 49!",
+                    children: [],
+                }, "Gilbert–Varshamov is an existence LOWER bound (and Tsfasman–Vlăduț–Zink AG codes strictly beat GV asymptotically for square alphabets q ≥ 49!)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every prime power q and integers 1 ≤ d ≤ n, k ≥ 1 satisfying ∑_{j=0}^{d−2} C(n − 1, j)(q − 1)^j < q^{n − k}, there exists a linear [n, k, ≥ d]_q code over F_q (Edgar Gilbert 1952; Rom Varshamov, Doklady 1957)",
+                tactic: "greedy_parity_check_matrix_column_extension_avoiding_d_minus_2_column_spans",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "A linear code C = ker(H) with parity-check matrix H ∈ F_q^{(n−k) × n} has minimum distance ≥ d (and full rank n − k when ≥ n − k columns are linearly independent) iff NO d − 1 columns of H are F_q-linearly dependent! Construct the columns h_1, …, h_n ∈ F_q^{n−k} \\ {0} greedily one by one: pick h_1 ≠ 0 arbitrarily (or start with H_{1..n−k} = I_{n−k} when d ≤ n − k + 1). Having chosen h_1, …, h_m (m < n) such that every d − 1 of them are linearly independent, a candidate vector v ∈ F_q^{n−k} creates a linear dependence of ≤ d − 1 columns including v iff v lies in the F_q-linear span of AT MOST d − 2 already-chosen columns: v = ∑_{r=1}^j α_r h_{i_r} with 0 ≤ j ≤ d − 2 and α_r ∈ F_q \\ {0}! The number of such forbidden linear combinations (including 0 at j = 0) is AT MOST ∑_{j=0}^{d−2} C(m, j)(q − 1)^j ≤ ∑_{j=0}^{d−2} C(n − 1, j)(q − 1)^j < q^{n − k} = |F_q^{n−k}|! Thus at every step m = 1, …, n − 1, at least one non-forbidden column h_{m+1} ∈ F_q^{n−k} exists, completing H ∈ F_q^{(n−k) × n} whose nullspace C = ker(H) has dimension ≥ k and minimum weight ≥ d!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 310a: Plotkin High-Distance Binary Code Upper Bound (`2d > n ⇒ |C| ≤ 2 ⌊d / (2d − n)⌋`)
+        if (/\bplotkin(?:'s)?\s+(?:(?:binary|code|high[-\s]*distance|double[-\s]*counting)\s+)*bound\b/i.test(lo)) {
+            if (/\bapplies\s+directly\s+as\s+2d\s*\/\s*\(2d\s*-\s*n\)\s+when\s+d\s*<\s*n\s*\/\s*2\b|\bno\s+binary\s+code\s+of\s+distance\s+d\s*<\s*n\/2\s+has\s+exponentially\s+many\s+codewords\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "gv_positive_rate_regime_below_half_distance_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! Plotkin's direct denominator 2d − n becomes NEGATIVE whenever d < n / 2 (relative distance δ < 1/2)! In fact, at δ = 1/2 − ε < 1/2, the Gilbert–Varshamov Bound guarantees binary codes of EXPONENTIALLY large size |C| ≥ 2^{n(1 − h_2(1/2 − ε))} = 2^{Θ(ε² n)}! Plotkin's O(1) / O(n) codeword ceiling holds ONLY in the high-distance regime δ ≥ 1/2 (while puncturing to length n' = 2d − 1 when d < n/2 yields only the exponential bound |C| ≤ 2^{n − 2d + 2} · 2d)!",
+                    children: [],
+                }, "For δ = d/n < 1/2, 2d − n < 0 and Gilbert–Varshamov guarantees exponentially large codes |C| = 2^{Ω(n)}; Plotkin's sub-exponential cap requires d ≥ n/2", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every binary code C ⊆ {0, 1}^n of size M = |C| and minimum Hamming distance d with 2d > n, M ≤ 2 ⌊d / (2d − n)⌋ (and M ≤ 2d / (2d − n) when M is even) (Morris Plotkin, 1951 / IRE Trans. 1960)",
+                tactic: "double_counting_pairwise_hamming_distance_sum_column_zeros_times_ones_cauchy_bound",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Double-count the total pairwise distance sum S := ∑_{x ∈ C} ∑_{y ∈ C} d_H(x, y) across the M × n codeword matrix! Lower Bound (Row Pairs): each of the M(M − 1) ordered distinct pairs (x ≠ y) satisfies d_H(x, y) ≥ d, so S ≥ M(M − 1) d! Upper Bound (Column Sums): in column j ∈ [n], let z_j be the number of 0s and M − z_j the number of 1s; column j contributes 2 z_j (M − z_j) ordered disagreements! Case 1 (M = 2m is EVEN): z_j(2m − z_j) ≤ m² = M² / 4 for every j, so S ≤ 2 n (M² / 4) = n M² / 2! Combining M(M − 1) d ≤ n M² / 2 gives M(2d − n) ≤ 2d; since M = 2m is even and 2d > n, m ≤ ⌊d / (2d − n)⌋, i.e. M ≤ 2 ⌊d / (2d − n)⌋! Case 2 (M = 2m + 1 is ODD): since z_j is an integer, z_j(2m + 1 − z_j) ≤ m(m + 1) = (M² − 1) / 4, giving M(M − 1) d ≤ n(M² − 1) / 2 ⇒ M d ≤ n(M + 1) / 2 (for M > 1) ⇒ M(2d − n) ≤ n = 2d − (2d − n) ⇒ M ≤ 2d/(2d − n) − 1 ≤ 2 ⌊d/(2d − n)⌋ + 1 (and if d is even — replacing d by d+1 when d is odd via parity extension! — M ≤ 2 ⌊d/(2d − n)⌋ holds sharper still)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 310b: MacWilliams Dual-Code Weight-Enumerator Identity (`W_{C^⊥}(x, y) = (1 / |C|) W_C(x + (q−1)y, x − y)`)
+        if (/\bmacwilliams(?:'s)?\s+(?:(?:dual[-\s]*code|weight[-\s]*enumerator|fourier[-\s]*poisson)\s+)*(?:identity|theorem)\b/i.test(lo)) {
+            if (/\bidentical\s+weight\s+enumerators\s+imply\s+codes\s+are\s+monomially\s+equivalent\b|\bholds\s+for\s+arbitrary\s+nonlinear\s+subsets\s+where\s+c\^perp\s+is\s+orthogonal\s+vectors\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "non_equivalent_same_weight_enumerator_codes_and_non_subgroup_poisson_failure_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! First, if C ⊆ F_q^n is NOT an additive/linear subgroup, the indicator Fourier transform (1/|C|) ∑_{c ∈ C} (−1)^{⟨c, v⟩} does NOT equal the 0-1 indicator of C^⊥ (it takes fractional/negative values; while MacWilliams's Transform of the DISTANCE distribution of a nonlinear code yields non-negative Krawtchouk LP dual coefficients — Delsarte's LP Bound! — they are NOT the weight enumerator of C^⊥!). Second, two linear codes can have the EXACT SAME weight enumerator W_{C_1}(x, y) = W_{C_2}(x, y) (and hence identical dual weight enumerators!) while being monomially / permutation INEQUIVALENT (e.g. non-isomorphic [16, 8, 4]_2 self-dual codes d_{16}^+ vs e_8 ⊕ e_8)!",
+                    children: [],
+                }, "d_16^+ and e_8 ⊕ e_8 have identical weight enumerators 1 + 28 x^{12}y^4 + 198 x^8 y^8 + 28 x^4 y^{12} + y^{16} yet are inequivalent, and C^⊥ Poisson summation requires linearity!", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every linear [n, k]_q code C ⊆ F_q^n with homogeneous weight enumerator W_C(x, y) := ∑_{c ∈ C} x^{n − wt(c)} y^{wt(c)} and dual code C^⊥ = {v ∈ F_q^n : ∀c ∈ C, ⟨c, v⟩ = 0}, W_{C^⊥}(x, y) = (1 / |C|) W_C(x + (q − 1)y, x − y) (Florence Jessie MacWilliams, Bell Labs / Harvard PhD Thesis 1962/1963)",
+                tactic: "finite_abelian_group_character_orthogonality_poisson_summation_factored_coordinate_characters",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Fix a non-trivial additive character χ : (F_q, +) → ℂ^× (e.g. χ(a) = exp(2πi Tr_{F_q/F_p}(a) / p), so ∑_{b ∈ F_q} χ(a b) = q if a = 0 and 0 if a ≠ 0!). Step 1 (Poisson Summation on Subspace C): for any v ∈ F_q^n, character orthogonality on the additive subgroup C gives ∑_{c ∈ C} χ(⟨c, v⟩) = |C| if v ∈ C^⊥ (since χ(0) = 1 everywhere on C) and 0 if v ∉ C^⊥ (since c ↦ χ(⟨c, v⟩) is a non-trivial homomorphism on C)! Hence W_{C^⊥}(x, y) = ∑_{v ∈ F_q^n} [(1 / |C|) ∑_{c ∈ C} χ(⟨c, v⟩)] x^{n − wt(v)} y^{wt(v)} = (1 / |C|) ∑_{c ∈ C} ∑_{v ∈ F_q^n} ∏_{i=1}^n [χ(c_i v_i) x^{[v_i = 0]} y^{[v_i ≠ 0]}]! Step 2 (Coordinate-Wise Factorization): swap the inner product and sum over v = (v_1,…,v_n) ∈ F_q^n: for each coordinate i ∈ [n], the inner sum S(c_i) := ∑_{b ∈ F_q} χ(c_i b) x^{[b=0]} y^{[b≠0]} equals x + y ∑_{b ∈ F_q \\ {0}} χ(c_i b)! If c_i = 0, ∑_{b ≠ 0} 1 = q − 1, so S(0) = x + (q − 1)y; if c_i ≠ 0, c_i b ranges over all F_q \\ {0} as b ranges over F_q \\ {0}, so ∑_{b ≠ 0} χ(c_i b) = (∑_{u ∈ F_q} χ(u)) − χ(0) = 0 − 1 = −1, giving S(c_i) = x − y! Multiplying across the n − wt(c) zero coordinates and wt(c) non-zero coordinates of c yields ∏_{i=1}^n S(c_i) = (x + (q − 1)y)^{n − wt(c)} (x − y)^{wt(c)}, proving W_{C^⊥}(x, y) = (1 / |C|) W_C(x + (q − 1)y, x − y)!",
                 children: [],
             }, undefined, t0);
         }

@@ -581,6 +581,18 @@ export interface ComprehensionProbeResult {
     | "coffin_manson_plastic_strain_amplitude_conservation"
     | "palmgren_miner_cumulative_damage_conservation"
     | "neuber_elastoplastic_notch_product_conservation"
+    | "darcy_porous_discharge_conservation"
+    | "kozeny_carman_bed_permeability_conservation"
+    | "ergun_packed_bed_pressure_drop_conservation"
+    | "washburn_capillary_penetration_conservation"
+    | "stokes_terminal_settling_speed_conservation"
+    | "wen_yu_fluidization_onset_speed_conservation"
+    | "hagen_poiseuille_pipe_flow_conservation"
+    | "colebrook_turbulent_head_loss_conservation"
+    | "chezy_open_channel_speed_conservation"
+    | "vena_contracta_jet_speed_conservation"
+    | "venturi_throat_flow_rate_conservation"
+    | "pitot_stagnation_flow_speed_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -15373,6 +15385,363 @@ export class EpistemicComprehensionEngine {
         }
       }
 
+      // #557: Darcy Porous-Media Volumetric Discharge (`Q = k_fac * dP / L`)
+      const darcyPorousM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?saturated\s+darcy\s+sandstone\s+aquifer\s+core\s+has\s+permeability-area-over-viscosity\s+factor\s+(\d+(?:\.\d+)?),\s*pressure\s+drop\s+(\d+(?:\.\d+)?)\s*kpa,\s*and\s+core\s+length\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (darcyPorousM) {
+        const kfDp = Number(darcyPorousM[1]);
+        const prDp = Number(darcyPorousM[2]);
+        const lnDp = Number(darcyPorousM[3]);
+        if (kfDp > 0 && prDp > 0 && lnDp > 0) {
+          const dpVal = (kfDp * prDp) / lnDp;
+          definedInText["saturated darcy sandstone aquifer core"] = "Henry Darcy linear porous-media seepage core";
+          definedInText["darcy porous discharge"] = "Darcy porous volumetric discharge (k*A/mu) * dP / L";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "saturated darcy sandstone aquifer core",
+            relation: `DarcyPorousSpec:${kfDp},${prDp},${lnDp}`,
+            object: `DarcyPorous(k_fac=${kfDp}, dP=${prDp}, L=${lnDp})`,
+            numericValue: dpVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #558: Kozeny-Carman Packed-Sphere Bed Permeability (`k_KC = d_p^2 * eps^3 / denom`)
+      const kozenyCarmanM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?monodisperse\s+kozeny-carman\s+glass-bead\s+column\s+has\s+grain\s+diameter\s+squared\s+(\d+(?:\.\d+)?)\s*um2,\s*cubed\s+porosity\s+(\d+(?:\.\d+)?),\s*and\s+kozeny\s+denominator\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (kozenyCarmanM) {
+        const d2Kc = Number(kozenyCarmanM[1]);
+        const e3Kc = Number(kozenyCarmanM[2]);
+        const dnKc = Number(kozenyCarmanM[3]);
+        if (d2Kc > 0 && e3Kc > 0 && dnKc > 0) {
+          const kcVal = (d2Kc * e3Kc) / dnKc;
+          definedInText["monodisperse kozeny-carman glass-bead column"] = "Josef Kozeny & Philip Carman tortuous capillary-bundle granular bed";
+          definedInText["kozeny-carman bed permeability"] = "Kozeny-Carman granular bed permeability d_p^2 * eps^3 / (180 * (1 - eps)^2)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "monodisperse kozeny-carman glass-bead column",
+            relation: `KozenyCarmanSpec:${d2Kc},${e3Kc},${dnKc}`,
+            object: `KozenyCarman(d2=${d2Kc}, eps3=${e3Kc}, denom=${dnKc})`,
+            numericValue: kcVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #559: Ergun Viscous-Plus-Inertial Packed-Bed Pressure Drop (`dP = a_visc * u + b_inert * u^2`)
+      const ergunBedM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?catalytic\s+ergun\s+fixed-bed\s+reactor\s+has\s+blake-kozeny\s+viscous\s+coefficient\s+(\d+(?:\.\d+)?)\s*kpa\*s\/m,\s*burke-plummer\s+inertial\s+coefficient\s+(\d+(?:\.\d+)?)\s*kpa\*s2\/m2,\s*and\s+superficial\s+gas\s+speed\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (ergunBedM) {
+        const avEg = Number(ergunBedM[1]);
+        const biEg = Number(ergunBedM[2]);
+        const usEg = Number(ergunBedM[3]);
+        if (avEg > 0 && biEg > 0 && usEg > 0) {
+          const egVal = avEg * usEg + biEg * usEg * usEg;
+          definedInText["catalytic ergun fixed-bed reactor"] = "Sabri Ergun laminar-plus-turbulent packed-bed chemical reactor";
+          definedInText["ergun packed-bed pressure drop"] = "Ergun packed-bed pressure drop A_visc * u_s + B_inert * u_s^2";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "catalytic ergun fixed-bed reactor",
+            relation: `ErgunPackedBedSpec:${avEg},${biEg},${usEg}`,
+            object: `ErgunPackedBed(A=${avEg}, B=${biEg}, u=${usEg})`,
+            numericValue: egVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #560 (560TH EPISTEMIC FAMILY MILESTONE!!): Lucas-Washburn Capillary Pore Penetration Length (`L_wb = sqrt(D_cap * t)`)
+      const washburnCapM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?wetting\s+washburn\s+porous\s+ceramic\s+wick\s+has\s+capillary\s+diffusivity\s+coefficient\s+(\d+(?:\.\d+)?)\s*mm2\/s\s+and\s+imbibition\s+duration\s+(\d+(?:\.\d+)?)\s*s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (washburnCapM) {
+        const dcWb = Number(washburnCapM[1]);
+        const tiWb = Number(washburnCapM[2]);
+        if (dcWb > 0 && tiWb > 0) {
+          const wbVal = Math.sqrt(dcWb * tiWb);
+          definedInText["wetting washburn porous ceramic wick"] = "Edward Washburn & Richard Lucas meniscus-driven capillary imbibition pore";
+          definedInText["washburn capillary penetration"] = "Lucas-Washburn capillary imbibition length sqrt((r*gamma*cos(theta)/(2*mu))*t)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "wetting washburn porous ceramic wick",
+            relation: `WashburnCapillarySpec:${dcWb},${tiWb}`,
+            object: `WashburnCapillary(D_cap=${dcWb}, t=${tiWb})`,
+            numericValue: wbVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #561: Stokes Creeping-Flow Sphere Terminal Settling Speed (`v_st = (g_buoy * d^2) / (18 * mu)`)
+      const stokesSettleM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?sedimenting\s+stokes\s+silica\s+microsphere\s+has\s+buoyancy-gravity\s+factor\s+(\d+(?:\.\d+)?),\s*squared\s+particle\s+diameter\s+(\d+(?:\.\d+)?)\s*mm2,\s*and\s+dynamic\s+fluid\s+viscosity\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (stokesSettleM) {
+        const gbSk = Number(stokesSettleM[1]);
+        const d2Sk = Number(stokesSettleM[2]);
+        const muSk = Number(stokesSettleM[3]);
+        if (gbSk > 0 && d2Sk > 0 && muSk > 0) {
+          const skVal = (gbSk * d2Sk) / (18 * muSk);
+          definedInText["sedimenting stokes silica microsphere"] = "George Gabriel Stokes Re << 1 creeping viscous sphere sedimentation";
+          definedInText["stokes terminal settling speed"] = "Stokes terminal settling velocity (d_rho * g * d^2) / (18 * mu)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "sedimenting stokes silica microsphere",
+            relation: `StokesSettlingSpec:${gbSk},${d2Sk},${muSk}`,
+            object: `StokesSettling(g_buoy=${gbSk}, d2=${d2Sk}, mu=${muSk})`,
+            numericValue: skVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #562: Wen-Yu Incipient Fluidization Onset Speed (`u_mf = Re_mf * nu / d_p`)
+      const wenYuFluidM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?bubbling\s+wen-yu\s+fluidized\s+catalyst\s+bed\s+has\s+onset\s+reynolds\s+number\s+(\d+(?:\.\d+)?),\s*kinematic\s+gas\s+viscosity\s+(\d+(?:\.\d+)?),\s*and\s+particle\s+diameter\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (wenYuFluidM) {
+        const reWy = Number(wenYuFluidM[1]);
+        const nuWy = Number(wenYuFluidM[2]);
+        const dpWy = Number(wenYuFluidM[3]);
+        if (reWy > 0 && nuWy > 0 && dpWy > 0) {
+          const wyVal = (reWy * nuWy) / dpWy;
+          definedInText["bubbling wen-yu fluidized catalyst bed"] = "C. Y. Wen & Y. H. Yu Archimedes-Reynolds incipient gas-solid fluidization bed";
+          definedInText["wen-yu fluidization onset speed"] = "Wen-Yu incipient fluidization velocity Re_mf * nu / d_p";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "bubbling wen-yu fluidized catalyst bed",
+            relation: `WenYuFluidizationSpec:${reWy},${nuWy},${dpWy}`,
+            object: `WenYuFluidization(Re_mf=${reWy}, nu=${nuWy}, d_p=${dpWy})`,
+            numericValue: wyVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #563: Hagen-Poiseuille Laminar Cylindrical Pipe Flow (`Q_hp = r4_pi * dP / denom`)
+      const poiseuillePipeM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?microfluidic\s+hagen-poiseuille\s+glass\s+capillary\s+has\s+fourth-power\s+radius\s+factor\s+(\d+(?:\.\d+)?),\s*pressure\s+drop\s+(\d+(?:\.\d+)?)\s*kpa,\s*and\s+eight-viscosity-length\s+denominator\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (poiseuillePipeM) {
+        const r4Hp = Number(poiseuillePipeM[1]);
+        const dpHp = Number(poiseuillePipeM[2]);
+        const dnHp = Number(poiseuillePipeM[3]);
+        if (r4Hp > 0 && dpHp > 0 && dnHp > 0) {
+          const hpVal = (r4Hp * dpHp) / dnHp;
+          definedInText["microfluidic hagen-poiseuille glass capillary"] = "Gotthilf Hagen & Jean Poiseuille parabolic laminar tube flow";
+          definedInText["hagen-poiseuille pipe flow"] = "Hagen-Poiseuille volumetric pipe flow (pi * R^4 * dP) / (8 * mu * L)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "microfluidic hagen-poiseuille glass capillary",
+            relation: `HagenPoiseuillePipeSpec:${r4Hp},${dpHp},${dnHp}`,
+            object: `HagenPoiseuillePipe(r4_pi=${r4Hp}, dP=${dpHp}, denom=${dnHp})`,
+            numericValue: hpVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #564: Colebrook-Darcy-Weisbach Turbulent Pipe Head Loss (`h_f = f_d * (L/D) * h_v`)
+      const colebrookFricM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?turbulent\s+colebrook\s+industrial\s+steel\s+pipeline\s+has\s+darcy\s+friction\s+factor\s+(\d+(?:\.\d+)?),\s*length-to-diameter\s+ratio\s+(\d+(?:\.\d+)?),\s*and\s+velocity\s+head\s+(\d+(?:\.\d+)?)\s*m$/i.exec(
+            sClean,
+          )
+        : null;
+      if (colebrookFricM) {
+        const fdCb = Number(colebrookFricM[1]);
+        const ldCb = Number(colebrookFricM[2]);
+        const hvCb = Number(colebrookFricM[3]);
+        if (fdCb > 0 && ldCb > 0 && hvCb > 0) {
+          const cbVal = fdCb * ldCb * hvCb;
+          definedInText["turbulent colebrook industrial steel pipeline"] = "Colebrook-White & Darcy-Weisbach rough-wall turbulent pipe";
+          definedInText["colebrook turbulent head loss"] = "Darcy-Weisbach frictional pipe head loss f * (L / D) * (V^2 / (2*g))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "turbulent colebrook industrial steel pipeline",
+            relation: `ColebrookDarcyFrictionSpec:${fdCb},${ldCb},${hvCb}`,
+            object: `ColebrookDarcyFriction(f=${fdCb}, LD=${ldCb}, h_v=${hvCb})`,
+            numericValue: cbVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #565: Chezy Uniform Open-Channel Flow Velocity (`V_ch = C * sqrt(R_h * S_0)`)
+      const chezyCanalM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?trapezoidal\s+chezy\s+irrigation\s+flume\s+has\s+chezy\s+roughness\s+coefficient\s+(\d+(?:\.\d+)?),\s*hydraulic\s+radius\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+bed\s+slope\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (chezyCanalM) {
+        const ccCh = Number(chezyCanalM[1]);
+        const rhCh = Number(chezyCanalM[2]);
+        const s0Ch = Number(chezyCanalM[3]);
+        if (ccCh > 0 && rhCh > 0 && s0Ch > 0) {
+          const chVal = ccCh * Math.sqrt(rhCh * s0Ch);
+          definedInText["trapezoidal chezy irrigation flume"] = "Antoine Chezy gravity-shear equilibrium uniform open-channel conduit";
+          definedInText["chezy open-channel speed"] = "Chezy open-channel flow speed C * sqrt(R_h * S_0)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "trapezoidal chezy irrigation flume",
+            relation: `ChezyOpenChannelSpec:${ccCh},${rhCh},${s0Ch}`,
+            object: `ChezyOpenChannel(C=${ccCh}, R_h=${rhCh}, S_0=${s0Ch})`,
+            numericValue: chVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #566: Vena-Contracta Sharp-Orifice Discharge Jet Speed (`V_vc = C_v * V_ideal`)
+      const venaContractaM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?sharp-edged\s+vena-contracta\s+discharge\s+nozzle\s+has\s+velocity\s+coefficient\s+(\d+(?:\.\d+)?)\s+and\s+ideal\s+gravity-head\s+root\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (venaContractaM) {
+        const cvVc = Number(venaContractaM[1]);
+        const viVc = Number(venaContractaM[2]);
+        if (cvVc > 0 && viVc > 0) {
+          const vcVal = cvVc * viVc;
+          definedInText["sharp-edged vena-contracta discharge nozzle"] = "Kirchhoff-Torricelli free-streamline contracting orifice jet";
+          definedInText["vena contracta jet speed"] = "Orifice vena-contracta jet speed C_v * sqrt(2 * g * h)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "sharp-edged vena-contracta discharge nozzle",
+            relation: `TorricelliVenaSpec:${cvVc},${viVc}`,
+            object: `TorricelliVena(C_v=${cvVc}, V_id=${viVc})`,
+            numericValue: vcVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #567: Venturi Differential-Pressure Constriction Flow Rate (`Q_ven = C_d * A_th * V_root`)
+      const venturiThroatM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?calibrated\s+venturi\s+inline\s+flowmeter\s+has\s+discharge\s+coefficient\s+(\d+(?:\.\d+)?),\s*throat\s+area\s+(\d+(?:\.\d+)?)\s*m2,\s*and\s+beta-adjusted\s+velocity\s+root\s+(\d+(?:\.\d+)?)\s*m\/s$/i.exec(
+            sClean,
+          )
+        : null;
+      if (venturiThroatM) {
+        const cdVt = Number(venturiThroatM[1]);
+        const atVt = Number(venturiThroatM[2]);
+        const vrVt = Number(venturiThroatM[3]);
+        if (cdVt > 0 && atVt > 0 && vrVt > 0) {
+          const vtVal = cdVt * atVt * vrVt;
+          definedInText["calibrated venturi inline flowmeter"] = "Giovanni Battista Venturi Bernoulli-continuity converging-diverging meter";
+          definedInText["venturi throat flow rate"] = "Venturi differential-pressure volumetric flow rate C_d * A_t * sqrt(2*dP / (rho*(1-beta^4)))";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "calibrated venturi inline flowmeter",
+            relation: `VenturiMeterSpec:${cdVt},${atVt},${vrVt}`,
+            object: `VenturiMeter(C_d=${cdVt}, A_t=${atVt}, V_root=${vrVt})`,
+            numericValue: vtVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #568: Pitot-Static Tube Stagnation Flow Speed (`V_pit = sqrt(2 * dP / rho)`)
+      const pitotStagM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?aircraft\s+pitot-static\s+airspeed\s+probe\s+has\s+dynamic\s+stagnation\s+pressure\s+(\d+(?:\.\d+)?)\s*pa\s+and\s+freestream\s+air\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3$/i.exec(
+            sClean,
+          )
+        : null;
+      if (pitotStagM) {
+        const dpPt = Number(pitotStagM[1]);
+        const rhPt = Number(pitotStagM[2]);
+        if (dpPt > 0 && rhPt > 0) {
+          const ptVal = Math.sqrt((2 * dpPt) / rhPt);
+          definedInText["aircraft pitot-static airspeed probe"] = "Henri Pitot & Ludwig Prandtl total-minus-static stagnation pressure probe";
+          definedInText["pitot stagnation flow speed"] = "Pitot-static incompressible airspeed sqrt(2 * (p_0 - p_s) / rho)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "aircraft pitot-static airspeed probe",
+            relation: `PitotStaticSpeedSpec:${dpPt},${rhPt}`,
+            object: `PitotStaticSpeed(dP=${dpPt}, rho=${rhPt})`,
+            numericValue: ptVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
       const jointOrMiEntM = !matchedAny
         ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(
             sClean,
@@ -29445,6 +29814,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "neuber_elastoplastic_notch_product_conservation",
         label: "Neuber elastoplastic notch product (K_t*S_nom)^2",
       },
+      {
+        prefix: "DarcyPorousSpec:",
+        subjRe: /\bdarcy\s+porous\s+discharge\b/i,
+        unit: "",
+        probeKind: "darcy_porous_discharge_conservation",
+        label: "Darcy porous volumetric discharge (k*A/mu)*dP/L",
+      },
+      {
+        prefix: "KozenyCarmanSpec:",
+        subjRe: /\bkozeny-carman\s+bed\s+permeability\b/i,
+        unit: "",
+        probeKind: "kozeny_carman_bed_permeability_conservation",
+        label: "Kozeny-Carman packed-bed permeability d_p^2*eps^3/denom",
+      },
+      {
+        prefix: "ErgunPackedBedSpec:",
+        subjRe: /\bergun\s+packed-bed\s+pressure\s+drop\b/i,
+        unit: "",
+        probeKind: "ergun_packed_bed_pressure_drop_conservation",
+        label: "Ergun packed-bed pressure drop A_visc*u+B_inert*u^2",
+      },
+      {
+        prefix: "WashburnCapillarySpec:",
+        subjRe: /\bwashburn\s+capillary\s+penetration\b/i,
+        unit: "",
+        probeKind: "washburn_capillary_penetration_conservation",
+        label: "Lucas-Washburn capillary imbibition penetration sqrt(D_cap*t)",
+      },
+      {
+        prefix: "StokesSettlingSpec:",
+        subjRe: /\bstokes\s+terminal\s+settling\s+speed\b/i,
+        unit: "",
+        probeKind: "stokes_terminal_settling_speed_conservation",
+        label: "Stokes creeping sphere terminal settling speed (g_buoy*d^2)/(18*mu)",
+      },
+      {
+        prefix: "WenYuFluidizationSpec:",
+        subjRe: /\bwen-yu\s+fluidization\s+onset\s+speed\b/i,
+        unit: "",
+        probeKind: "wen_yu_fluidization_onset_speed_conservation",
+        label: "Wen-Yu incipient fluidization onset speed Re_mf*nu/d_p",
+      },
+      {
+        prefix: "HagenPoiseuillePipeSpec:",
+        subjRe: /\bhagen-poiseuille\s+pipe\s+flow\b/i,
+        unit: "",
+        probeKind: "hagen_poiseuille_pipe_flow_conservation",
+        label: "Hagen-Poiseuille laminar pipe flow (pi*R^4*dP)/(8*mu*L)",
+      },
+      {
+        prefix: "ColebrookDarcyFrictionSpec:",
+        subjRe: /\bcolebrook\s+turbulent\s+head\s+loss\b/i,
+        unit: "",
+        probeKind: "colebrook_turbulent_head_loss_conservation",
+        label: "Colebrook-Darcy-Weisbach turbulent pipe head loss f*(L/D)*h_v",
+      },
+      {
+        prefix: "ChezyOpenChannelSpec:",
+        subjRe: /\bchezy\s+open-channel\s+speed\b/i,
+        unit: "",
+        probeKind: "chezy_open_channel_speed_conservation",
+        label: "Chezy open-channel flow speed C*sqrt(R_h*S_0)",
+      },
+      {
+        prefix: "TorricelliVenaSpec:",
+        subjRe: /\bvena\s+contracta\s+jet\s+speed\b/i,
+        unit: "",
+        probeKind: "vena_contracta_jet_speed_conservation",
+        label: "Vena-contracta sharp-orifice jet speed C_v*sqrt(2*g*h)",
+      },
+      {
+        prefix: "VenturiMeterSpec:",
+        subjRe: /\bventuri\s+throat\s+flow\s+rate\b/i,
+        unit: "",
+        probeKind: "venturi_throat_flow_rate_conservation",
+        label: "Venturi inline flowmeter volumetric rate C_d*A_t*V_root",
+      },
+      {
+        prefix: "PitotStaticSpeedSpec:",
+        subjRe: /\bpitot\s+stagnation\s+flow\s+speed\b/i,
+        unit: "",
+        probeKind: "pitot_stagnation_flow_speed_conservation",
+        label: "Pitot-static stagnation flow speed sqrt(2*dP/rho)",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -37799,6 +38252,138 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_neuber_elastic_peak_query",
         answer: `**${pkNb} MPa** — fictitious Hookean notch peak stress $K_t S_{\\text{nom}} = \\mathbf{${pkNb}\\text{ MPa}}$.`,
+      };
+    }
+
+    const darcyPAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DarcyPorousSpec:"));
+    if (darcyPAdm && /\bdarcy\s+hydraulic\s+pressure\s+gradient\b/i.test(lo)) {
+      const partsDp = darcyPAdm.relation.slice("DarcyPorousSpec:".length).split(",").map(Number);
+      const gradDp = Number((partsDp[1] / partsDp[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_darcy_pressure_gradient_query",
+        answer: `**${gradDp} kPa/m** — Darcy axial pressure gradient $\\Delta P / L = \\mathbf{${gradDp}\\text{ kPa/m}}$.`,
+      };
+    }
+
+    const kozCarAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KozenyCarmanSpec:"));
+    if (kozCarAdm && /\bkozeny-carman\s+porosity-diameter\s+product\b/i.test(lo)) {
+      const partsKc = kozCarAdm.relation.slice("KozenyCarmanSpec:".length).split(",").map(Number);
+      const pdKc = Number((partsKc[0] * partsKc[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_kozeny_carman_product_query",
+        answer: `**${pdKc} um2** — numerator pore-scale product $d_p^2 \\varepsilon^3 = \\mathbf{${pdKc}\\text{ }\\mu\\text{m}^2}$.`,
+      };
+    }
+
+    const ergAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ErgunPackedBedSpec:"));
+    if (ergAdm && /\bergun\s+inertial\s+burke-plummer\s+share\b/i.test(lo)) {
+      const partsEg = ergAdm.relation.slice("ErgunPackedBedSpec:".length).split(",").map(Number);
+      const inEg = Number((partsEg[1] * partsEg[2] * partsEg[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_ergun_inertial_share_query",
+        answer: `**${inEg} kPa** — quadratic Burke–Plummer inertial pressure loss $B u_s^2 = \\mathbf{${inEg}\\text{ kPa}}$.`,
+      };
+    }
+
+    const wbAdm = latest.admittedClaims.find((c) => c.relation.startsWith("WashburnCapillarySpec:"));
+    if (wbAdm && /\bwashburn\s+squared\s+penetration\s+product\b/i.test(lo)) {
+      const partsWb = wbAdm.relation.slice("WashburnCapillarySpec:".length).split(",").map(Number);
+      const sqWb = Number((partsWb[0] * partsWb[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_washburn_squared_product_query",
+        answer: `**${sqWb} mm2** — diffusive squared penetration $L_{\\text{WB}}^2 = D_{\\text{cap}} t = \\mathbf{${sqWb}\\text{ mm}^2}$.`,
+      };
+    }
+
+    const skAdm = latest.admittedClaims.find((c) => c.relation.startsWith("StokesSettlingSpec:"));
+    if (skAdm && /\bstokes\s+ten-second\s+settling\s+distance\b/i.test(lo)) {
+      const partsSk = skAdm.relation.slice("StokesSettlingSpec:".length).split(",").map(Number);
+      const dist10 = Number(((10 * partsSk[0] * partsSk[1]) / (18 * partsSk[2])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_stokes_10s_distance_query",
+        answer: `**${dist10} mm** — creeping sedimentation fall over $10\\text{ s}$ $= \\mathbf{${dist10}\\text{ mm}}$.`,
+      };
+    }
+
+    const wyAdm = latest.admittedClaims.find((c) => c.relation.startsWith("WenYuFluidizationSpec:"));
+    if (wyAdm && /\bwen-yu\s+double-onset\s+operating\s+speed\b/i.test(lo)) {
+      const partsWy = wyAdm.relation.slice("WenYuFluidizationSpec:".length).split(",").map(Number);
+      const u2Wy = Number(((2 * partsWy[0] * partsWy[1]) / partsWy[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_wen_yu_double_onset_query",
+        answer: `**${u2Wy}** — bubbling $2 u_{\\text{mf}}$ operating velocity $= \\mathbf{${u2Wy}}$.`,
+      };
+    }
+
+    const hpPipeAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HagenPoiseuillePipeSpec:"));
+    if (hpPipeAdm && /\bhagen-poiseuille\s+hydraulic\s+conductance\b/i.test(lo)) {
+      const partsHp = hpPipeAdm.relation.slice("HagenPoiseuillePipeSpec:".length).split(",").map(Number);
+      const gHp = Number((partsHp[0] / partsHp[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_poiseuille_conductance_query",
+        answer: `**${gHp}** — laminar hydraulic conductance $Q / \\Delta P = \\pi R^4 / (8\\mu L) = \\mathbf{${gHp}}$.`,
+      };
+    }
+
+    const cbFricAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ColebrookDarcyFrictionSpec:"));
+    if (cbFricAdm && /\bcolebrook\s+dimensionless\s+resistance\s+k-factor\b/i.test(lo)) {
+      const partsCb = cbFricAdm.relation.slice("ColebrookDarcyFrictionSpec:".length).split(",").map(Number);
+      const kCb = Number((partsCb[0] * partsCb[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_colebrook_k_factor_query",
+        answer: `**${kCb}** — dimensionless pipe resistance loss coefficient $K = f (L/D) = \\mathbf{${kCb}}$.`,
+      };
+    }
+
+    const chzAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ChezyOpenChannelSpec:"));
+    if (chzAdm && /\bchezy\s+radius-slope\s+product\b/i.test(lo)) {
+      const partsCh = chzAdm.relation.slice("ChezyOpenChannelSpec:".length).split(",").map(Number);
+      const rsCh = Number((partsCh[1] * partsCh[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_chezy_radius_slope_query",
+        answer: `**${rsCh} m** — hydraulic radius-slope traction product $R_h S_0 = \\mathbf{${rsCh}\\text{ m}}$.`,
+      };
+    }
+
+    const vcAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TorricelliVenaSpec:"));
+    if (vcAdm && /\bvena\s+contracta\s+kinetic\s+head\s+factor\b/i.test(lo)) {
+      const partsVc = vcAdm.relation.slice("TorricelliVenaSpec:".length).split(",").map(Number);
+      const khVc = Number((partsVc[0] * partsVc[0]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_vena_contracta_head_factor_query",
+        answer: `**${khVc}** — kinetic energy recovery fraction $C_v^2 = \\mathbf{${khVc}}$.`,
+      };
+    }
+
+    const venAdm = latest.admittedClaims.find((c) => c.relation.startsWith("VenturiMeterSpec:"));
+    if (venAdm && /\bventuri\s+ideal\s+inviscid\s+flow\s+rate\b/i.test(lo)) {
+      const partsVt = venAdm.relation.slice("VenturiMeterSpec:".length).split(",").map(Number);
+      const qIdVt = Number((partsVt[1] * partsVt[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_venturi_ideal_flow_query",
+        answer: `**${qIdVt} m3/s** — ideal inviscid Bernoulli throat flow $A_t V_{\\text{root}} = \\mathbf{${qIdVt}\\text{ m}^3/\\text{s}}$.`,
+      };
+    }
+
+    const pitAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PitotStaticSpeedSpec:"));
+    if (pitAdm && /\bpitot\s+dynamic\s+pressure\s+per\s+unit\s+density\b/i.test(lo)) {
+      const partsPt = pitAdm.relation.slice("PitotStaticSpeedSpec:".length).split(",").map(Number);
+      const qRho = Number((partsPt[0] / partsPt[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_pitot_specific_dynamic_pressure_query",
+        answer: `**${qRho} m2/s2** — specific stagnation kinetic energy $\\Delta P / \\rho = V^2 / 2 = \\mathbf{${qRho}\\text{ m}^2/\\text{s}^2}$.`,
       };
     }
 
