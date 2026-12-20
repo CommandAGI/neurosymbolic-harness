@@ -230,10 +230,15 @@ export function groundAffordancesAndRoles(
   }
 
   // 8. Multi-Criteria Venture / Project Triage ("triage between a robotics sim company and a bci wearable")
-  const triageBetweenM =
-    /\b(?:triage|choose|choosing|decide|deciding|prioritize|pick|torn|focus)\b[\s\S]{0,35}?\bbetween\s+([^,.?!;]+?)\s+(?:and|vs\.?|versus|or)\s+([^,.?!;]+?)(?:[,.?!;]|$)/i.exec(
-      prompt
+  const isThirdPersonMechanismQuestion =
+    /^\s*(?:how|why|when)\s+(?:does|do)\s+(?!i\b|we\b|you\b|one\b|a\s+(?:founder|team|startup|company|engineer)\b|founders?\b|teams?\b|startups?\b)/i.test(
+      prompt,
     );
+  const triageBetweenM = !isThirdPersonMechanismQuestion
+    ? /\b(?:triage|choose|choosing|decide|deciding|prioritize|pick|torn|focus)\b[\s\S]{0,35}?\bbetween\s+([^,.?!;]+?)\s+(?:and|vs\.?|versus|or)\s+([^,.?!;]+?)(?:[,.?!;]|$)/i.exec(
+        prompt,
+      )
+    : null;
   if (triageBetweenM) {
     signals.push("decision.triage");
     bindings.option_a = triageBetweenM[1].replace(/^(?:a|an|the|my|our)\s+/i, "").trim();

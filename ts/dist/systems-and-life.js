@@ -5974,8 +5974,11 @@ function trySolveMarkovStationaryDistribution(prompt) {
 }
 function trySolveContinuousLyapunovEquation(prompt) {
     const lo = prompt.toLowerCase();
-    if (/\b(?:prove|theorem)\b/i.test(lo) || !/\blyapunov\s+equation\b/i.test(lo))
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        !/\blyapunov\s+equation\b/i.test(lo) ||
+        /\bdiscrete(?:[-\s]+time)?\b|\bstein(?:'s)?\s+(?:matrix\s+)?equation\b|\ba\^t\s*\*?\s*p\s*\*?\s*a\s*-\s*p\b|\ba\s*\*?\s*p\s*\*?\s*a\^t\s*-\s*p\b/i.test(prompt)) {
         return null;
+    }
     const allMats = [
         ...prompt.matchAll(/\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/g),
     ].map((mm) => [...mm[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim()))));
@@ -6391,6 +6394,434 @@ function trySolveContinuousAlgebraicRiccati(prompt) {
             `• **Stabilizing Riccati Matrix ($P \\succ 0$):** **\`${pDisp}\`**\n` +
             `• **Optimal LQR Feedback Gain ($K = R^{-1} B^\\top P$):** **\`${kDisp}\`**\n` +
             `• **CARE Residual Verification:** $\\|A^\\top P + P A - P B R^{-1} B^\\top P + Q\\|_F = ${careErr.toExponential(2)}$`,
+    };
+}
+function trySolveDiscreteLyapunovEquation(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        !((/\bdiscrete(?:[-\s]+time)?\b/i.test(lo) && /\blyapunov\b/i.test(lo)) ||
+            /\bstein(?:'s)?\s+(?:matrix\s+)?equation\b/i.test(lo) ||
+            /\ba\^t\s*\*?\s*p\s*\*?\s*a\s*-\s*p\s*=/i.test(prompt) ||
+            /\ba\s*\*?\s*p\s*\*?\s*a\^t\s*-\s*p\s*=/i.test(prompt))) {
+        return null;
+    }
+    const allMats = [
+        ...prompt.matchAll(/\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/g),
+    ].map((mm) => [...mm[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim()))));
+    if (allMats.length < 1)
+        return null;
+    const A = allMats[0];
+    const n = A.length;
+    if (n < 2 || n > 6 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))))
+        return null;
+    const Q = allMats.length >= 2 && allMats[1].length === n && allMats[1].every((r) => r.length === n)
+        ? allMats[1]
+        : Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => (i === j ? 1 : 0)));
+    // Controllability convention: A P A^T - P = -Q vs standard Schur stability convention: A^T P A - P = -Q
+    const isControllability = /\ba\s*\*?\s*p\s*\*?\s*a\^t\s*-\s*p\b/i.test(prompt);
+    const dim = n * n;
+    const K = Array.from({ length: dim }, () => new Array(dim).fill(0));
+    const rhs = new Array(dim).fill(0);
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            const rowIdx = i * n + j;
+            rhs[rowIdx] = -Q[i][j];
+            K[rowIdx][rowIdx] -= 1;
+            for (let k = 0; k < n; k++) {
+                for (let l = 0; l < n; l++) {
+                    if (isControllability) {
+                        // (A P A^T)_ij = sum_{k,l} A_ik P_kl A_jl
+                        K[rowIdx][k * n + l] += A[i][k] * A[j][l];
+                    }
+                    else {
+                        // (A^T P A)_ij = sum_{k,l} A_ki P_kl A_lj
+                        K[rowIdx][k * n + l] += A[k][i] * A[l][j];
+                    }
+                }
+            }
+        }
+    }
+    const vecP = solveDenseLinearSystem(K, rhs);
+    if (!vecP) {
+        return {
+            handled: true,
+            route: "math:discrete_lyapunov_singular",
+            answer: `**Singular Discrete-Time Stein / Lyapunov Operator** — $A$ has eigenvalues satisfying $\\lambda_i \\lambda_j = 1$, so $${isControllability ? "A P A^\\top - P = -Q" : "A^\\top P A - P = -Q"}$ does not admit a unique solution.`,
+        };
+    }
+    const P = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => vecP[i * n + j]));
+    // Fail-closed Frobenius residual verification ||A^T P A - P + Q||_F
+    let resSq = 0;
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            let lhs = -P[i][j];
+            for (let k = 0; k < n; k++) {
+                for (let l = 0; l < n; l++) {
+                    lhs += isControllability ? A[i][k] * P[k][l] * A[j][l] : A[k][i] * P[k][l] * A[l][j];
+                }
+            }
+            const d = lhs + Q[i][j];
+            resSq += d * d;
+        }
+    }
+    const frobErr = Math.sqrt(resSq);
+    if (frobErr > 1e-8)
+        return null;
+    // Cholesky SPD certificate for discrete Schur stability (rho(A) < 1)
+    let isSpd = true;
+    const L = Array.from({ length: n }, () => new Array(n).fill(0));
+    for (let i = 0; i < n && isSpd; i++) {
+        for (let j = 0; j <= i; j++) {
+            let s = 0.5 * (P[i][j] + P[j][i]);
+            for (let k = 0; k < j; k++)
+                s -= L[i][k] * L[j][k];
+            if (i === j) {
+                if (s <= 1e-10) {
+                    isSpd = false;
+                    break;
+                }
+                L[i][i] = Math.sqrt(s);
+            }
+            else {
+                L[i][j] = s / L[j][j];
+            }
+        }
+    }
+    const pDisp = `[${P.map((row) => `[${row.map(formatNumOrRational).join(", ")}]`).join(", ")}]`;
+    const eqLabel = isControllability ? "A P A^\\top - P = -Q" : "A^\\top P A - P = -Q";
+    return {
+        handled: true,
+        route: "math:discrete_lyapunov_equation",
+        answer: `**Discrete-Time Stein / Lyapunov Matrix Equation Solution** ($${eqLabel}$):\n\n` +
+            `• **$P =$** **\`${pDisp}\`**\n` +
+            `• **Schur Stability Certificate:** **${isSpd ? "SPD ($P \\succ 0$) — $A$ is globally asymptotically Schur stable ($\\rho(A) < 1, \\; \\Delta V(x) = -x^\\top Q x < 0$)" : "Not positive definite ($P \\not\\succ 0$) — $A$ is NOT Schur stable ($\\rho(A) \\ge 1$)"}**\n` +
+            `• **Frobenius Residual Verification:** $\\|${isControllability ? "A P A^\\top" : "A^\\top P A"} - P + Q\\|_F = ${frobErr.toExponential(2)}$`,
+    };
+}
+function trySolveHungarianAssignment(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        !/\b(?:assignment\s+problem|hungarian\s+(?:algorithm|method)|kuhn[-\s–]+munkres|(?:minimum[-\s]+cost|min[-\s]+cost|maximum[-\s]+weight|max[-\s]+weight|maximum[-\s]+profit|optimal)\s+(?:bipartite\s+)?assignment)\b/i.test(lo)) {
+        return null;
+    }
+    const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const rawC = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const m = rawC.length;
+    const n = rawC[0]?.length ?? 0;
+    if (m < 2 || n < 2 || m > 12 || n > 12 || rawC.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v)))) {
+        return null;
+    }
+    const isMax = /\b(?:maximum|max[-\s]+weight|max[-\s]+profit|maximize)\b/i.test(lo) && !/\b(?:minimum|min[-\s]+cost|minimize)\b/i.test(lo);
+    const N = Math.max(m, n);
+    const maxEntry = Math.max(...rawC.flat());
+    const minEntry = Math.min(...rawC.flat());
+    const shift = isMax ? maxEntry : minEntry < 0 ? -minEntry : 0;
+    // Build N x N non-negative minimization matrix W (1-indexed for Kuhn-Munkres potential algorithm)
+    const W = Array.from({ length: N + 1 }, () => new Array(N + 1).fill(0));
+    for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+            W[i][j] = isMax ? shift - rawC[i - 1][j - 1] : rawC[i - 1][j - 1] + shift;
+        }
+    }
+    // Exact O(N^3) Kuhn-Munkres shortest augmenting path algorithm with 1-indexed potentials u, v
+    const u = new Array(N + 1).fill(0);
+    const v = new Array(N + 1).fill(0);
+    const p = new Array(N + 1).fill(0);
+    const way = new Array(N + 1).fill(0);
+    for (let i = 1; i <= N; i++) {
+        p[0] = i;
+        let j0 = 0;
+        const minv = new Array(N + 1).fill(Infinity);
+        const used = new Array(N + 1).fill(false);
+        do {
+            used[j0] = true;
+            const i0 = p[j0];
+            let delta = Infinity;
+            let j1 = 0;
+            for (let j = 1; j <= N; j++) {
+                if (!used[j]) {
+                    const cur = W[i0][j] - u[i0] - v[j];
+                    if (cur < minv[j]) {
+                        minv[j] = cur;
+                        way[j] = j0;
+                    }
+                    if (minv[j] < delta) {
+                        delta = minv[j];
+                        j1 = j;
+                    }
+                }
+            }
+            for (let j = 0; j <= N; j++) {
+                if (used[j]) {
+                    u[p[j]] += delta;
+                    v[j] -= delta;
+                }
+                else {
+                    minv[j] -= delta;
+                }
+            }
+            j0 = j1;
+        } while (p[j0] !== 0);
+        do {
+            const j1 = way[j0];
+            p[j0] = p[j1];
+            j0 = j1;
+        } while (j0 !== 0);
+    }
+    // Recover row -> col matching (1-indexed)
+    const rowMatch = new Array(N + 1).fill(0);
+    for (let j = 1; j <= N; j++) {
+        if (p[j] > 0)
+            rowMatch[p[j]] = j;
+    }
+    // Fail-closed Primal-Dual Complementary Slackness & Feasibility Check on W:
+    // For all 1 <= i, j <= N: u[i] + v[j] <= W[i][j] + eps, and sum(u[1..N]) + sum(v[1..N]) == sum_i W[i][rowMatch[i]]
+    let dualSum = 0;
+    let primalW = 0;
+    for (let i = 1; i <= N; i++) {
+        if (rowMatch[i] < 1 || rowMatch[i] > N)
+            return null;
+        dualSum += u[i] + v[i];
+        primalW += W[i][rowMatch[i]];
+        for (let j = 1; j <= N; j++) {
+            if (u[i] + v[j] > W[i][j] + 1e-8)
+                return null;
+        }
+    }
+    const dualityGap = Math.abs(primalW - dualSum);
+    if (dualityGap > 1e-7)
+        return null;
+    // Extract active pairs within original m x n matrix (selecting min(m, n) matched pairs)
+    const pairs = [];
+    for (let i = 1; i <= m; i++) {
+        const j = rowMatch[i];
+        if (j >= 1 && j <= n) {
+            pairs.push({ row: i - 1, col: j - 1, val: rawC[i - 1][j - 1] });
+        }
+    }
+    if (pairs.length !== Math.min(m, n))
+        return null;
+    const totalVal = pairs.reduce((acc, pr) => acc + pr.val, 0);
+    // Independent exact bitmask-DP cross-verification when max(m, n) <= 10
+    if (N <= 10 && m === n) {
+        const dp = new Array(1 << n).fill(isMax ? -Infinity : Infinity);
+        dp[0] = 0;
+        for (let mask = 0; mask < (1 << n) - 1; mask++) {
+            let r = 0;
+            for (let b = 0; b < n; b++)
+                if (mask & (1 << b))
+                    r++;
+            if (r >= m)
+                continue;
+            for (let c = 0; c < n; c++) {
+                if (!(mask & (1 << c))) {
+                    const cand = dp[mask] + rawC[r][c];
+                    const nxt = mask | (1 << c);
+                    if (isMax ? cand > dp[nxt] : cand < dp[nxt])
+                        dp[nxt] = cand;
+                }
+            }
+        }
+        if (Math.abs(dp[(1 << n) - 1] - totalVal) > 1e-7)
+            return null;
+    }
+    const pairDesc = pairs
+        .map((pr) => `$(${pr.row + 1} \\to ${pr.col + 1}: ${formatNumOrRational(pr.val)})$`)
+        .join(", ");
+    const permZeroBased = `[${pairs.map((pr) => pr.col).join(", ")}]`;
+    return {
+        handled: true,
+        route: "math:hungarian_assignment",
+        answer: `**Hungarian / Kuhn–Munkres Optimal Bipartite Assignment** (${isMax ? "Maximum-Weight" : "Minimum-Cost"}, $${m}\\times ${n}$):\n\n` +
+            `• **Optimal Total ${isMax ? "Weight" : "Cost"}:** **${formatNumOrRational(totalVal)}**\n` +
+            `• **Optimal Assignment (1-indexed rows $\\to$ cols):** ${pairDesc} *(0-indexed column permutation: \`${permZeroBased}\`)*\n` +
+            `• **Primal-Dual Optimality Certificate:** $\\sum (u_i + v_j) = \\sum w_{i, \\pi(i)}$ ($|\\text{gap}| = ${dualityGap.toExponential(2)}$${N <= 10 && m === n ? ", independently cross-verified via exact $2^n$ bitmask DP" : ""})`,
+    };
+}
+function gcdBigAbs(a, b) {
+    let x = a < 0n ? -a : a;
+    let y = b < 0n ? -b : b;
+    while (y !== 0n) {
+        const t = x % y;
+        x = y;
+        y = t;
+    }
+    return x === 0n ? 1n : x;
+}
+function normRat(n, d) {
+    if (d === 0n)
+        throw new Error("Division by zero in BigRat");
+    if (n === 0n)
+        return [0n, 1n];
+    const sign = d < 0n ? -1n : 1n;
+    const nn = n * sign;
+    const dd = d * sign;
+    const g = gcdBigAbs(nn, dd);
+    return [nn / g, dd / g];
+}
+function addRat(a, b) {
+    return normRat(a[0] * b[1] + b[0] * a[1], a[1] * b[1]);
+}
+function subRat(a, b) {
+    return normRat(a[0] * b[1] - b[0] * a[1], a[1] * b[1]);
+}
+function mulRat(a, b) {
+    return normRat(a[0] * b[0], a[1] * b[1]);
+}
+function divRat(a, b) {
+    return normRat(a[0] * b[1], a[1] * b[0]);
+}
+function parseExactRationalToken(tok) {
+    const s = tok.trim();
+    const fracM = /^([+-]?\d+)\s*\/\s*([+-]?\d+)$/.exec(s);
+    if (fracM) {
+        const d = BigInt(fracM[2]);
+        if (d === 0n)
+            return null;
+        return normRat(BigInt(fracM[1]), d);
+    }
+    const decM = /^([+-]?\d+)(?:\.(\d+))?$/.exec(s);
+    if (decM) {
+        const intPart = decM[1];
+        const fracPart = decM[2] ?? "";
+        const scale = 10n ** BigInt(fracPart.length);
+        const sign = intPart.startsWith("-") ? -1n : 1n;
+        const absInt = BigInt(intPart.replace(/^[+-]/, ""));
+        const absFrac = fracPart ? BigInt(fracPart) : 0n;
+        return normRat(sign * (absInt * scale + absFrac), scale);
+    }
+    return null;
+}
+function trySolvePolynomialInterpolation(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        !(/\b(?:interpolating\s+polynomial|polynomial\s+interpolation|lagrange\s+(?:interpolating\s+)?polynomial|newton(?:'s)?\s+(?:divided[-\s]+differences?|interpolating)\s+polynomial)\b/i.test(lo) ||
+            (/\bpolynomial\b/i.test(lo) && /\bpassing\s+through\b/i.test(lo)))) {
+        return null;
+    }
+    const pairRe = /\(\s*([+-]?\d+(?:\.\d+)?(?:\s*\/\s*[+-]?\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?(?:\s*\/\s*[+-]?\d+)?)\s*\)/g;
+    const rawPairs = [...prompt.matchAll(pairRe)];
+    if (rawPairs.length < 2 || rawPairs.length > 12)
+        return null;
+    const pts = [];
+    for (const pm of rawPairs) {
+        const xr = parseExactRationalToken(pm[1]);
+        const yr = parseExactRationalToken(pm[2]);
+        if (!xr || !yr)
+            return null;
+        const dup = pts.find((q) => q.x[0] === xr[0] && q.x[1] === xr[1]);
+        if (dup) {
+            if (dup.y[0] !== yr[0] || dup.y[1] !== yr[1]) {
+                return {
+                    handled: true,
+                    route: "math:polynomial_interpolation_invalid_nodes",
+                    answer: `**Inconsistent Interpolation Nodes** — duplicate abscissa $x = ${xr[1] === 1n ? xr[0].toString() : `${xr[0]}/${xr[1]}`}$ appears with conflicting ordinate values, so no polynomial $P(x)$ can pass through all given points.`,
+                };
+            }
+            continue;
+        }
+        pts.push({ x: xr, y: yr });
+    }
+    const k = pts.length;
+    if (k < 2)
+        return null;
+    // Exact BigInt-Rational Newton Divided Differences
+    const dd = Array.from({ length: k }, (_, i) => {
+        const row = Array.from({ length: k }, () => [0n, 1n]);
+        row[0] = pts[i].y;
+        return row;
+    });
+    for (let j = 1; j < k; j++) {
+        for (let i = 0; i < k - j; i++) {
+            const num = subRat(dd[i + 1][j - 1], dd[i][j - 1]);
+            const den = subRat(pts[i + j].x, pts[i].x);
+            if (den[0] === 0n)
+                return null;
+            dd[i][j] = divRat(num, den);
+        }
+    }
+    // Expand Newton form P(x) = sum_{j=0}^{k-1} dd[0][j] * prod_{m=0}^{j-1} (x - x_m) into standard monomial basis coeffs[0..k-1]
+    const coeffs = Array.from({ length: k }, () => [0n, 1n]);
+    let basisPoly = [[1n, 1n]]; // prod_{m=0}^{j-1} (x - x_m)
+    for (let j = 0; j < k; j++) {
+        const cj = dd[0][j];
+        for (let d = 0; d < basisPoly.length; d++) {
+            coeffs[d] = addRat(coeffs[d], mulRat(cj, basisPoly[d]));
+        }
+        if (j + 1 < k) {
+            const nxt = Array.from({ length: basisPoly.length + 1 }, () => [0n, 1n]);
+            const negXj = [-pts[j].x[0], pts[j].x[1]];
+            for (let d = 0; d < basisPoly.length; d++) {
+                nxt[d + 1] = addRat(nxt[d + 1], basisPoly[d]);
+                nxt[d] = addRat(nxt[d], mulRat(basisPoly[d], negXj));
+            }
+            basisPoly = nxt;
+        }
+    }
+    // Fail-closed exact rational evaluation check at every node: P(x_i) === y_i
+    const evalPoly = (xVal) => {
+        let acc = [0n, 1n];
+        for (let d = k - 1; d >= 0; d--) {
+            acc = addRat(mulRat(acc, xVal), coeffs[d]);
+        }
+        return acc;
+    };
+    for (const pt of pts) {
+        const val = evalPoly(pt.x);
+        if (val[0] !== pt.y[0] || val[1] !== pt.y[1])
+            return null;
+    }
+    // Format canonical descending polynomial string e.g. `(1/3)*x^3 + (5/3)*x + 1`
+    const terms = [];
+    let maxDeg = 0;
+    for (let d = k - 1; d >= 0; d--) {
+        const [num, den] = coeffs[d];
+        if (num === 0n)
+            continue;
+        if (d > maxDeg)
+            maxDeg = d;
+        const isNeg = num < 0n;
+        const absN = isNeg ? -num : num;
+        const xPart = d === 0 ? "" : d === 1 ? "x" : `x^${d}`;
+        let magStr = "";
+        if (d === 0) {
+            magStr = den === 1n ? absN.toString() : `${absN}/${den}`;
+        }
+        else if (den === 1n) {
+            magStr = absN === 1n ? xPart : `${absN}*${xPart}`;
+        }
+        else {
+            magStr = `(${absN}/${den})*${xPart}`;
+        }
+        if (terms.length === 0) {
+            terms.push(isNeg ? `-${magStr}` : magStr);
+        }
+        else {
+            terms.push(isNeg ? `- ${magStr}` : `+ ${magStr}`);
+        }
+    }
+    const polyStr = terms.length > 0 ? terms.join(" ") : "0";
+    const fmtRat = (r) => (r[1] === 1n ? r[0].toString() : `${r[0]}/${r[1]}`);
+    // Optional evaluation at a queried point `at x = c`
+    const evalAtM = /\b(?:at|for)\s+x\s*=\s*([+-]?\d+(?:\.\d+)?(?:\s*\/\s*[+-]?\d+)?)/i.exec(prompt);
+    let evalLine = "";
+    if (evalAtM) {
+        const qx = parseExactRationalToken(evalAtM[1]);
+        if (qx) {
+            const qy = evalPoly(qx);
+            evalLine = `\n• **Evaluated at $x = ${fmtRat(qx)}$:** **$P(${fmtRat(qx)}) = ${fmtRat(qy)}$**`;
+        }
+    }
+    const newtonTop = Array.from({ length: k }, (_, j) => fmtRat(dd[0][j])).join(", ");
+    return {
+        handled: true,
+        route: "math:polynomial_interpolation",
+        answer: `**Exact Rational Interpolating Polynomial** ($${k}$ distinct nodes, degree $${maxDeg}$):\n\n` +
+            `• **$P(x) =$** **\`${polyStr}\`**${evalLine}\n` +
+            `• **Newton Divided-Difference Coefficients ($f[x_0, \\dots, x_j]$):** \`[${newtonTop}]\`\n` +
+            `• **Exact Node Verification:** $\\max_{0 \\le i < ${k}} |P(x_i) - y_i| = 0$ (verified in exact rational arithmetic across all $${k}$ points)`,
     };
 }
 function trySolveOverdeterminedLeastSquares(prompt) {
@@ -7146,6 +7577,9 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const lyapHit = trySolveContinuousLyapunovEquation(prompt);
     if (lyapHit)
         return lyapHit;
+    const dlyapHit = trySolveDiscreteLyapunovEquation(prompt);
+    if (dlyapHit)
+        return dlyapHit;
     const sylvHit = trySolveSylvesterMatrixEquation(prompt);
     if (sylvHit)
         return sylvHit;
@@ -7155,6 +7589,12 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const careHit = trySolveContinuousAlgebraicRiccati(prompt);
     if (careHit)
         return careHit;
+    const hungarianHit = trySolveHungarianAssignment(prompt);
+    if (hungarianHit)
+        return hungarianHit;
+    const interpHit = trySolvePolynomialInterpolation(prompt);
+    if (interpHit)
+        return interpHit;
     const matNxNHit = trySolveMatrixNxNDetInvEig(prompt);
     if (matNxNHit)
         return matNxNHit;

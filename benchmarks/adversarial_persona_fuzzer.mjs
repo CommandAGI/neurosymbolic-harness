@@ -18790,6 +18790,240 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave263_huber_johnsoncook_mostow_thurstondehn_cgs_cagrad",
+    category: "Epistemic (#473-#474) + Proofs + Code (Wave 263)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A biaxial Huber titanium skin panel has longitudinal principal stress 80 MPa and transverse principal stress 30 MPa. Huber equivalent stress is 95.",
+        mustMatch: /70/,
+      },
+      { prompt: "Huber equivalent stress is 70", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Huber distortion invariant?", mustMatch: /4900 MPa\^2/ },
+      {
+        prompt:
+          "Ingest and audit: A high-rate Johnson-Cook armor plate has quasi-static flow stress 600 MPa, strain-rate sensitivity 0.05, logarithmic strain-rate ratio 4, and thermal softening factor 0.75. Johnson-Cook dynamic flow stress is 410.",
+        mustMatch: /540/,
+      },
+      { prompt: "Johnson-Cook dynamic flow stress is 540", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Johnson-Cook isothermal rate-hardened stress?", mustMatch: /720 MPa/ },
+      { prompt: "prove Mostow's strong rigidity theorem for closed hyperbolic n-manifolds (n >= 3)", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Mostow's strong rigidity theorem holds for closed hyperbolic surfaces (n = 2)", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Thurston's hyperbolic Dehn surgery theorem on 1-cusped hyperbolic 3-manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Thurston's hyperbolic Dehn surgery theorem increases hyperbolic volume Vol(M_{p/q}) > Vol(M)", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `SonneveldCgsSolver` in Python",
+        mustMatch: /class SonneveldCgsSolver/,
+        pyAssert: "x = SonneveldCgsSolver.solve([[3.0, 1.0], [-1.0, 2.0]], [5.0, 3.0])\nassert abs(x[0] - 1.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_cgs_nonsymmetric_residual_decay()` to SonneveldCgsSolver",
+        mustMatch: /def verify_cgs_nonsymmetric_residual_decay/,
+        pyAssert: "assert verify_cgs_nonsymmetric_residual_decay() is True",
+      },
+      { prompt: "how does Linux `tcp_early_retrans` recover tail losses on short flows?", mustMatch: /tcp_early_retrans/ },
+      { prompt: "how does PostgreSQL `hash_mem_multiplier` scale Hash Join work_mem?", mustMatch: /hash_mem_multiplier/ },
+      { prompt: "how does `CAGrad` guarantee Pareto-stationary multi-task descent?", mustMatch: /CAGrad/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave264_norton_larsonmiller_perelman_jsj_tfqmr_asam",
+    category: "Epistemic (#475-#476) + Proofs + Code (Wave 264)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A high-temperature Norton superalloy blade has creep prefactor 0.0002, applied tensile stress 10 MPa, and Norton stress exponent 3. Norton steady creep rate is 0.45.",
+        mustMatch: /0\.2/,
+      },
+      { prompt: "Norton steady creep rate is 0.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Norton doubled-stress creep rate?", mustMatch: /1\.6/ },
+      {
+        prompt:
+          "Ingest and audit: A creep-tested Larson-Miller turbine disk has absolute temperature 1000 K, log10 rupture life 4, and material constant 20. Larson-Miller rupture parameter is 31.",
+        mustMatch: /24/,
+      },
+      { prompt: "Larson-Miller rupture parameter is 24", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Larson-Miller rupture life?", mustMatch: /10000 h/ },
+      { prompt: "prove Perelman's Ricci flow geometrization theorem for simply-connected closed 3-manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Perelman's geometrization theorem implies every homology 3-sphere with H_1 = 0 is homeomorphic to S^3", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the JSJ torus decomposition theorem for closed orientable irreducible 3-manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the JSJ torus decomposition theorem is unique on reducible connected sums without Kneser-Milnor", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `FreundTfqmrSolver` in Python",
+        mustMatch: /class FreundTfqmrSolver/,
+        pyAssert: "x = FreundTfqmrSolver.solve([[4.0, 1.0], [-2.0, 3.0]], [6.0, 4.0])\nassert abs(x[0] - 1.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_tfqmr_smooth_quasi_minimal_convergence()` to FreundTfqmrSolver",
+        mustMatch: /def verify_tfqmr_smooth_quasi_minimal_convergence/,
+        pyAssert: "assert verify_tfqmr_smooth_quasi_minimal_convergence() is True",
+      },
+      { prompt: "how does Linux `page_lock_unfairness` prevent writer starvation on contended folios?", mustMatch: /page_lock_unfairness/ },
+      { prompt: "how does PostgreSQL `effective_io_concurrency` control bitmap heap prefetching?", mustMatch: /effective_io_concurrency/ },
+      { prompt: "how does `ASAM` make sharpness-aware perturbation scale-invariant?", mustMatch: /ASAM/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave265_monkmangrant_kachanov_furuta_taubesswgr_idrs_sophiag",
+    category: "Epistemic (#477-#478) + Proofs + Code (Wave 265)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A nickel-base Monkman-Grant boiler tube has ductility constant 180, steady creep rate 0.09 1/h, and rate exponent 0.5. Monkman-Grant rupture time is 320.",
+        mustMatch: /600/,
+      },
+      { prompt: "Monkman-Grant rupture time is 600", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Monkman-Grant accumulated creep strain?", mustMatch: /54/ },
+      {
+        prompt:
+          "Ingest and audit: A cavitated Kachanov steam header has nominal membrane stress 180 MPa and isotropic damage variable 0.25. Kachanov net effective stress is 195.",
+        mustMatch: /240/,
+      },
+      { prompt: "Kachanov net effective stress is 240", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Kachanov continuity integrity factor?", mustMatch: /0\.75/ },
+      { prompt: "prove Furuta's 10/8-theorem for smooth closed spin 4-manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Furuta's 10/8-theorem proves the 11/8-conjecture b_2 >= (11/8)|sigma|", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Taubes's SW = Gr equivalence theorem on closed symplectic 4-manifolds with b_2^+ > 1", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Taubes's SW = Gr theorem is chamber-independent when b_2^+ = 1", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `SonneveldIdrSSolver` in Python",
+        mustMatch: /class SonneveldIdrSSolver/,
+        pyAssert: "x = SonneveldIdrSSolver.solve([[4.0, 1.0], [-1.0, 3.0]], [6.0, 5.0])\nassert abs(x[0] - 1.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_idrs_finite_subspace_reduction()` to SonneveldIdrSSolver",
+        mustMatch: /def verify_idrs_finite_subspace_reduction/,
+        pyAssert: "assert verify_idrs_finite_subspace_reduction() is True",
+      },
+      { prompt: "how does Linux `sched_cfs_bandwidth_slice_us` reduce cgroup quota lock contention?", mustMatch: /sched_cfs_bandwidth_slice_us/ },
+      { prompt: "how does PostgreSQL `wal_writer_delay` bound asynchronous commit WAL flush windows?", mustMatch: /wal_writer_delay/ },
+      { prompt: "how does `IMTL-G` enforce equal unit-gradient projections across multi-task losses?", mustMatch: /IMTL-G/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave266_pariserdogan_gurson480_ozsvathszabo_khovanovunknot_sor_nashmtl",
+    category: "Epistemic (#479-#480 — 480TH FAMILY!!) + Proofs + Code (Wave 266)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A cracked Paris-Erdogan wing spar has growth coefficient 0.0005, stress-intensity range 10 MPa*sqrt_m, and Paris exponent 3. Paris-Erdogan crack growth rate is 0.85.",
+        mustMatch: /0\.5/,
+      },
+      { prompt: "Paris-Erdogan crack growth rate is 0.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Paris-Erdogan 1000-cycle crack advance?", mustMatch: /500 um/ },
+      {
+        prompt:
+          "Ingest and audit: A porous Gurson ductile weldment has matrix yield strength 500 MPa, Tvergaard interaction factor 1.5, void volume fraction 0.12, and triaxiality hyperbolic factor 1. Gurson porous yield stress is 470.",
+        mustMatch: /410/,
+      },
+      { prompt: "Gurson porous yield stress is 410", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Gurson yield loss?", mustMatch: /90 MPa/ },
+      { prompt: "prove the Ozsvath-Szabo knot Floer genus detection theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Ozsvath-Szabo knot Floer genus theorem implies Alexander polynomial Delta_K(t) = 1 detects the unknot", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Kronheimer-Mrowka Khovanov homology unknot detection theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Kronheimer-Mrowka Khovanov unknot theorem implies Jones polynomial V_L(t) detects all unlinks", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `SuccessiveOverRelaxationSor` in Python",
+        mustMatch: /class SuccessiveOverRelaxationSor/,
+        pyAssert: "x = SuccessiveOverRelaxationSor.solve([[4.0, -1.0], [-1.0, 4.0]], [3.0, 3.0], omega=1.05)\nassert abs(x[0] - 1.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_sor_optimal_omega_acceleration()` to SuccessiveOverRelaxationSor",
+        mustMatch: /def verify_sor_optimal_omega_acceleration/,
+        pyAssert: "assert verify_sor_optimal_omega_acceleration() is True",
+      },
+      { prompt: "how does Linux `extfrag_threshold` decide between memory compaction and page reclaim?", mustMatch: /extfrag_threshold/ },
+      { prompt: "how does PostgreSQL `autovacuum_work_mem` avoid multi-pass B-tree index vacuuming?", mustMatch: /autovacuum_work_mem/ },
+      { prompt: "how does `Nash-MTL` achieve scale-invariant multi-task gradient bargaining?", mustMatch: /Nash-MTL/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave267_neuber_peterson_rasmussen_papakyriakopoulos_jacobi_famo",
+    category: "Epistemic (#481-#482) + Proofs + Code (Wave 267)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A notched Neuber landing-gear lug has elastic concentration factor 3, nominal remote stress 200 MPa, and Young modulus 200000 MPa. Neuber local stress-strain product is 3.2.",
+        mustMatch: /1\.8/,
+      },
+      { prompt: "Neuber local stress-strain product is 1.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Neuber elastic peak stress?", mustMatch: /600 MPa/ },
+      {
+        prompt:
+          "Ingest and audit: A shouldered Peterson crankshaft fillet has geometric concentration factor 3.5 and notch sensitivity index 0.8. Peterson fatigue notch factor is 2.2.",
+        mustMatch: /3/,
+      },
+      { prompt: "Peterson fatigue notch factor is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Peterson plasticity relief margin?", mustMatch: /0\.5/ },
+      { prompt: "prove Rasmussen's s-invariant slice genus bound and the Milnor conjecture", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Rasmussen's s-invariant bound is an obstruction to topological locally-flat sliceness", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Papakyriakopoulos's loop theorem and Dehn's lemma for 3-manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Papakyriakopoulos's loop theorem holds for 2-disks in smooth 4-manifolds", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `JacobiCyclicSymmetricEigen` in Python",
+        mustMatch: /class JacobiCyclicSymmetricEigen/,
+        pyAssert: "w, V = JacobiCyclicSymmetricEigen.eigh([[2.0, 1.0], [1.0, 2.0]])\nassert sorted(round(x, 8) for x in w) == [1.0, 3.0]",
+      },
+      {
+        prompt: "add `verify_jacobi_orthogonality_and_spectrum()` to JacobiCyclicSymmetricEigen",
+        mustMatch: /def verify_jacobi_orthogonality_and_spectrum/,
+        pyAssert: "assert verify_jacobi_orthogonality_and_spectrum() is True",
+      },
+      { prompt: "how does Linux `vm.stat_interval` reduce kworker CPU jitter on nohz_full cores?", mustMatch: /stat_interval/ },
+      { prompt: "how does PostgreSQL `max_slot_wal_keep_size` prevent abandoned replication slots from filling pg_wal?", mustMatch: /max_slot_wal_keep_size/ },
+      { prompt: "how does `FAMO` achieve O(1) space and time adaptive multi-task gradient weighting?", mustMatch: /FAMO/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave268_lame_orowan484_stallings_agol_sinkhorn_mgda_audit43",
+    category: "Epistemic (#483-#484 — 90K+ SFT & 1,036 TS TESTS!!) + Proofs + Code + Audit #43 (Wave 268)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A pressurized Lame cannon barrel has internal bore pressure 60 MPa, inner radius 30 mm, and outer radius 50 mm. Lame inner hoop stress is 95.",
+        mustMatch: /127\.5/,
+      },
+      { prompt: "Lame inner hoop stress is 127.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Lame closed-end axial stress?", mustMatch: /33\.75 MPa/ },
+      {
+        prompt:
+          "Ingest and audit: An oxide-dispersed Orowan superalloy matrix has shear modulus 80000 MPa, Burgers vector 0.25 nm, and inter-particle spacing 100 nm. Orowan bypass shear stress is 125.",
+        mustMatch: /200/,
+      },
+      { prompt: "Orowan bypass shear stress is 200", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Orowan Taylor tensile strengthening?", mustMatch: /600 MPa/ },
+      { prompt: "prove Stallings's fibration theorem for compact irreducible 3-manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Stallings's fibration theorem holds without requiring ker(phi) to be finitely generated", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Agol's virtual fibering theorem for closed hyperbolic 3-manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Agol's virtual fibering theorem implies elliptic spherical 3-manifolds virtually fiber over S^1", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `SinkhornKnoppEntropicOt` in Python",
+        mustMatch: /class SinkhornKnoppEntropicOt/,
+        pyAssert: "P = SinkhornKnoppEntropicOt.transport([[0.0, 2.0], [2.0, 0.0]], [0.5, 0.5], [0.5, 0.5], reg=0.2)\nassert abs(sum(P[0]) - 0.5) < 1e-10",
+      },
+      {
+        prompt: "add `verify_sinkhorn_marginal_conservation()` to SinkhornKnoppEntropicOt",
+        mustMatch: /def verify_sinkhorn_marginal_conservation/,
+        pyAssert: "assert verify_sinkhorn_marginal_conservation() is True",
+      },
+      { prompt: "how does Linux `tcp_frto` detect spurious wireless RTO timeouts?", mustMatch: /tcp_frto/ },
+      { prompt: "how does PostgreSQL `track_commit_timestamp` support LWW logical replication conflict resolution?", mustMatch: /track_commit_timestamp/ },
+      { prompt: "how does `MGDA` find a common multi-objective Pareto descent direction via Frank-Wolfe?", mustMatch: /MGDA/ },
+      {
+        prompt: "solve the minimum-cost assignment problem for cost matrix [[9, 2, 7, 8], [6, 4, 3, 7], [5, 8, 1, 8], [7, 6, 9, 4]]",
+        mustMatch: /\b13\b/,
+      },
+      {
+        prompt: "solve the discrete-time Lyapunov equation A^T P A - P = -I for A = [[0.5, 0], [0.5, 0.5]]",
+        mustMatch: /56\/27/,
+      },
+      {
+        prompt: "find the interpolating polynomial passing through the points (0, 1), (1, 3), (2, 7), (3, 15)",
+        mustMatch: /\(1\/3\)\*x\^3 \+ \(5\/3\)\*x \+ 1/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

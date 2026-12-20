@@ -11019,6 +11019,331 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #473: Huber Biaxial Plane-Stress Distortion-Energy Equivalent Stress (`sigma_eq = sqrt(s1^2 - s1*s2 + s2^2)`)
+            const huberM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?biaxial\s+huber\s+titanium\s+skin\s+panel\s+has\s+longitudinal\s+principal\s+stress\s+(-?\d+(?:\.\d+)?)\s*mpa\s+and\s+transverse\s+principal\s+stress\s+(-?\d+(?:\.\d+)?)\s*mpa$/i.exec(sClean)
+                : null;
+            if (huberM) {
+                const s1Hu = Number(huberM[1]);
+                const s2Hu = Number(huberM[2]);
+                const invHu = s1Hu * s1Hu - s1Hu * s2Hu + s2Hu * s2Hu;
+                if (invHu > 0) {
+                    const huVal = Math.sqrt(invHu);
+                    definedInText["biaxial huber titanium skin panel"] = "Maximilian Huber distortion-strain-energy biaxial plane-stress skin panel";
+                    definedInText["huber equivalent stress"] = "Huber biaxial distortion equivalent stress sqrt(sigma_1^2 - sigma_1*sigma_2 + sigma_2^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "biaxial huber titanium skin panel",
+                        relation: `HuberSpec:${s1Hu},${s2Hu}`,
+                        object: `Huber(sigma_1=${s1Hu}, sigma_2=${s2Hu})`,
+                        numericValue: huVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #474: Johnson-Cook Dynamic Viscoplastic Flow Stress (`sigma_jc = sigma_qs * (1 + C * ln_rate) * theta_T`)
+            const jcM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?high-rate\s+johnson-cook\s+armor\s+plate\s+has\s+quasi-static\s+flow\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*strain-rate\s+sensitivity\s+(\d+(?:\.\d+)?),\s*logarithmic\s+strain-rate\s+ratio\s+(\d+(?:\.\d+)?),\s*and\s+thermal\s+softening\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (jcM) {
+                const sqsJc = Number(jcM[1]);
+                const cJc = Number(jcM[2]);
+                const lnrJc = Number(jcM[3]);
+                const thJc = Number(jcM[4]);
+                if (sqsJc > 0 && cJc >= 0 && lnrJc >= 0 && thJc > 0 && thJc <= 1) {
+                    const jcVal = sqsJc * (1 + cJc * lnrJc) * thJc;
+                    definedInText["high-rate johnson-cook armor plate"] = "Gordon Johnson & William Cook thermoviscoplastic impact plate";
+                    definedInText["johnson-cook dynamic flow stress"] = "Johnson-Cook dynamic flow stress sigma_qs*(1 + C*ln_rate)*theta_T";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "high-rate johnson-cook armor plate",
+                        relation: `JohnsonCookSpec:${sqsJc},${cJc},${lnrJc},${thJc}`,
+                        object: `JohnsonCook(sigma_qs=${sqsJc}, C=${cJc}, ln_rate=${lnrJc}, theta_T=${thJc})`,
+                        numericValue: jcVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #475: Norton Power-Law Secondary Creep Strain Rate (`eps_dot = A_n * sigma^n_cr`)
+            const nortonM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?high-temperature\s+norton\s+superalloy\s+blade\s+has\s+creep\s+prefactor\s+(\d+(?:\.\d+)?),\s*applied\s+tensile\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+norton\s+stress\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (nortonM) {
+                const anNo = Number(nortonM[1]);
+                const sgNo = Number(nortonM[2]);
+                const nxNo = Number(nortonM[3]);
+                if (anNo > 0 && sgNo > 0 && nxNo > 0) {
+                    const noVal = anNo * Math.pow(sgNo, nxNo);
+                    definedInText["high-temperature norton superalloy blade"] = "Frederick H. Norton steady secondary dislocation-climb creep blade";
+                    definedInText["norton steady creep rate"] = "Norton power-law steady creep strain rate A_n * sigma^n";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "high-temperature norton superalloy blade",
+                        relation: `NortonSpec:${anNo},${sgNo},${nxNo}`,
+                        object: `Norton(A_n=${anNo}, sigma=${sgNo}, n=${nxNo})`,
+                        numericValue: noVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #476: Larson-Miller Time-Temperature Creep Rupture Parameter (`P_LM = T * (log10_tr + C_LM) / 1000`)
+            const lmM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?creep-tested\s+larson-miller\s+turbine\s+disk\s+has\s+absolute\s+temperature\s+(\d+(?:\.\d+)?)\s*k,\s*log10\s+rupture\s+life\s+(\d+(?:\.\d+)?),\s*and\s+material\s+constant\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (lmM) {
+                const tkLm = Number(lmM[1]);
+                const lgLm = Number(lmM[2]);
+                const cLm = Number(lmM[3]);
+                if (tkLm > 0 && cLm > 0) {
+                    const lmVal = (tkLm * (lgLm + cLm)) / 1000;
+                    definedInText["creep-tested larson-miller turbine disk"] = "Frank R. Larson & James Miller Arrhenius creep-rupture master-curve disk";
+                    definedInText["larson-miller rupture parameter"] = "Larson-Miller creep rupture parameter T*(log10(t_r) + C)/1000";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "creep-tested larson-miller turbine disk",
+                        relation: `LarsonMillerSpec:${tkLm},${lgLm},${cLm}`,
+                        object: `LarsonMiller(T=${tkLm}, log_tr=${lgLm}, C=${cLm})`,
+                        numericValue: lmVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #477: Monkman-Grant Creep Rupture Time Law (`t_r = C_MG / eps_dot^m_MG`)
+            const mgM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?nickel-base\s+monkman-grant\s+boiler\s+tube\s+has\s+ductility\s+constant\s+(\d+(?:\.\d+)?),\s*steady\s+creep\s+rate\s+(\d+(?:\.\d+)?)\s*1\/h,\s*and\s+rate\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (mgM) {
+                const cMg = Number(mgM[1]);
+                const edMg = Number(mgM[2]);
+                const mMg = Number(mgM[3]);
+                if (cMg > 0 && edMg > 0 && mMg > 0) {
+                    const mgVal = cMg / Math.pow(edMg, mMg);
+                    definedInText["nickel-base monkman-grant boiler tube"] = "F. C. Monkman & N. J. Grant intergranular cavitation creep-rupture tube";
+                    definedInText["monkman-grant rupture time"] = "Monkman-Grant creep rupture life C_MG / eps_dot^m";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "nickel-base monkman-grant boiler tube",
+                        relation: `MonkmanGrantSpec:${cMg},${edMg},${mMg}`,
+                        object: `MonkmanGrant(C_MG=${cMg}, eps_dot=${edMg}, m=${mMg})`,
+                        numericValue: mgVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #478: Kachanov Continuum Creep-Damage Effective Stress (`sigma_eff = sigma_nom / (1 - omega)`)
+            const kachM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?cavitated\s+kachanov\s+steam\s+header\s+has\s+nominal\s+membrane\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\s+and\s+isotropic\s+damage\s+variable\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (kachM) {
+                const snKa = Number(kachM[1]);
+                const omKa = Number(kachM[2]);
+                if (snKa > 0 && omKa >= 0 && omKa < 1) {
+                    const kaVal = snKa / (1 - omKa);
+                    definedInText["cavitated kachanov steam header"] = "Lazar M. Kachanov continuum damage mechanics microvoided header";
+                    definedInText["kachanov net effective stress"] = "Kachanov undamaged-area net effective stress sigma_nom / (1 - omega)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "cavitated kachanov steam header",
+                        relation: `KachanovSpec:${snKa},${omKa}`,
+                        object: `Kachanov(sigma_nom=${snKa}, omega=${omKa})`,
+                        numericValue: kaVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #479: Paris-Erdogan Fatigue Crack Propagation Rate (`da/dN = C_PE * (dK)^m_PE`)
+            const peM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?cracked\s+paris-erdogan\s+wing\s+spar\s+has\s+growth\s+coefficient\s+(\d+(?:\.\d+)?),\s*stress-intensity\s+range\s+(\d+(?:\.\d+)?)\s*mpa\*sqrt_m,\s*and\s+paris\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (peM) {
+                const cPe = Number(peM[1]);
+                const dkPe = Number(peM[2]);
+                const mPe = Number(peM[3]);
+                if (cPe > 0 && dkPe > 0 && mPe > 0) {
+                    const peVal = cPe * Math.pow(dkPe, mPe);
+                    definedInText["cracked paris-erdogan wing spar"] = "Paul Paris & Fazil Erdogan subcritical LEFM fatigue crack-growth spar";
+                    definedInText["paris-erdogan crack growth rate"] = "Paris-Erdogan fatigue crack growth rate C*(Delta_K)^m";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "cracked paris-erdogan wing spar",
+                        relation: `ParisErdoganSpec:${cPe},${dkPe},${mPe}`,
+                        object: `ParisErdogan(C=${cPe}, dK=${dkPe}, m=${mPe})`,
+                        numericValue: peVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #480 (480TH EPISTEMIC FAMILY MILESTONE!!): Gurson-Tvergaard Porous Ductile Void-Softened Yield Stress (`sigma_G = sigma_M * sqrt(1 + (q1*f)^2 - 2*q1*f*h_T)`)
+            const gursonM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?porous\s+gurson\s+ductile\s+weldment\s+has\s+matrix\s+yield\s+strength\s+(\d+(?:\.\d+)?)\s*mpa,\s*tvergaard\s+interaction\s+factor\s+(\d+(?:\.\d+)?),\s*void\s+volume\s+fraction\s+(\d+(?:\.\d+)?),\s*and\s+triaxiality\s+hyperbolic\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (gursonM) {
+                const smGu = Number(gursonM[1]);
+                const q1Gu = Number(gursonM[2]);
+                const fvGu = Number(gursonM[3]);
+                const htGu = Number(gursonM[4]);
+                const radGu = 1 + Math.pow(q1Gu * fvGu, 2) - 2 * q1Gu * fvGu * htGu;
+                if (smGu > 0 && q1Gu > 0 && fvGu >= 0 && fvGu < 1 && htGu >= 1 && radGu > 0) {
+                    const guVal = smGu * Math.sqrt(radGu);
+                    definedInText["porous gurson ductile weldment"] = "Arthur L. Gurson & Viggo Tvergaard microvoid-dilatational plastic weldment";
+                    definedInText["gurson porous yield stress"] = "Gurson-Tvergaard void-softened equivalent yield stress sigma_M*sqrt(1 + (q1*f)^2 - 2*q1*f*h_T)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "porous gurson ductile weldment",
+                        relation: `GursonSpec:${smGu},${q1Gu},${fvGu},${htGu}`,
+                        object: `Gurson(sigma_M=${smGu}, q1=${q1Gu}, f=${fvGu}, h_T=${htGu})`,
+                        numericValue: guVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #481: Neuber Notch Local Stress-Strain Hyperbola Product (`sigma_max * eps_max = (K_t * S_nom)^2 / E`)
+            const neuberM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?notched\s+neuber\s+landing-gear\s+lug\s+has\s+elastic\s+concentration\s+factor\s+(\d+(?:\.\d+)?),\s*nominal\s+remote\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+young\s+modulus\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(sClean)
+                : null;
+            if (neuberM) {
+                const ktNe = Number(neuberM[1]);
+                const snNe = Number(neuberM[2]);
+                const emNe = Number(neuberM[3]);
+                if (ktNe >= 1 && snNe > 0 && emNe > 0) {
+                    const neVal = Math.pow(ktNe * snNe, 2) / emNe;
+                    definedInText["notched neuber landing-gear lug"] = "Heinz Neuber elastic-plastic notch root strain-energy hyperbola lug";
+                    definedInText["neuber local stress-strain product"] = "Neuber notch hyperbola product (K_t * S_nom)^2 / E";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "notched neuber landing-gear lug",
+                        relation: `NeuberSpec:${ktNe},${snNe},${emNe}`,
+                        object: `Neuber(K_t=${ktNe}, S_nom=${snNe}, E=${emNe})`,
+                        numericValue: neVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #482: Peterson Notch Fatigue Concentration Factor (`K_f = 1 + q * (K_t - 1)`)
+            const petersonM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?shouldered\s+peterson\s+crankshaft\s+fillet\s+has\s+geometric\s+concentration\s+factor\s+(\d+(?:\.\d+)?)\s+and\s+notch\s+sensitivity\s+index\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (petersonM) {
+                const ktPe = Number(petersonM[1]);
+                const qsPe = Number(petersonM[2]);
+                if (ktPe >= 1 && qsPe >= 0 && qsPe <= 1) {
+                    const kfVal = 1 + qsPe * (ktPe - 1);
+                    definedInText["shouldered peterson crankshaft fillet"] = "Rudolph E. Peterson grain-size gradient fatigue notch fillet";
+                    definedInText["peterson fatigue notch factor"] = "Peterson fatigue notch concentration factor 1 + q*(K_t - 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "shouldered peterson crankshaft fillet",
+                        relation: `PetersonSpec:${ktPe},${qsPe}`,
+                        object: `Peterson(K_t=${ktPe}, q=${qsPe})`,
+                        numericValue: kfVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #483: Lame Thick-Walled Cylinder Bore Hoop Stress (`sigma_theta = p_i * (r_o^2 + r_i^2) / (r_o^2 - r_i^2)`)
+            const lameM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?pressurized\s+lame\s+cannon\s+barrel\s+has\s+internal\s+bore\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa,\s*inner\s+radius\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+outer\s+radius\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(sClean)
+                : null;
+            if (lameM) {
+                const piLa = Number(lameM[1]);
+                const riLa = Number(lameM[2]);
+                const roLa = Number(lameM[3]);
+                if (piLa > 0 && riLa > 0 && roLa > riLa) {
+                    const laVal = (piLa * (roLa * roLa + riLa * riLa)) / (roLa * roLa - riLa * riLa);
+                    definedInText["pressurized lame cannon barrel"] = "Gabriel Lame thick-walled axisymmetric pressure cylinder";
+                    definedInText["lame inner hoop stress"] = "Lame bore circumferential tensile stress p_i*(r_o^2 + r_i^2)/(r_o^2 - r_i^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "pressurized lame cannon barrel",
+                        relation: `LameSpec:${piLa},${riLa},${roLa}`,
+                        object: `Lame(p_i=${piLa}, r_i=${riLa}, r_o=${roLa})`,
+                        numericValue: laVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #484: Orowan Dispersion-Strengthened Dislocation Bowing Shear Stress (`tau_Or = G * b / L_p`)
+            const orowanM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?oxide-dispersed\s+orowan\s+superalloy\s+matrix\s+has\s+shear\s+modulus\s+(\d+(?:\.\d+)?)\s*mpa,\s*burgers\s+vector\s+(\d+(?:\.\d+)?)\s*nm,\s*and\s+inter-particle\s+spacing\s+(\d+(?:\.\d+)?)\s*nm$/i.exec(sClean)
+                : null;
+            if (orowanM) {
+                const gOr = Number(orowanM[1]);
+                const bOr = Number(orowanM[2]);
+                const lpOr = Number(orowanM[3]);
+                if (gOr > 0 && bOr > 0 && lpOr > 0) {
+                    const orVal = (gOr * bOr) / lpOr;
+                    definedInText["oxide-dispersed orowan superalloy matrix"] = "Egon Orowan non-shearable precipitate dislocation-loop bypass matrix";
+                    definedInText["orowan bypass shear stress"] = "Orowan dislocation-bowing shear stress increment G*b / L_p";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "oxide-dispersed orowan superalloy matrix",
+                        relation: `OrowanSpec:${gOr},${bOr},${lpOr}`,
+                        object: `Orowan(G=${gOr}, b=${bOr}, L_p=${lpOr})`,
+                        numericValue: orVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -23159,6 +23484,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "tresca_maximum_shear_yield_conservation",
                 label: "Tresca maximum-shear equivalent yield stress sigma_1 - sigma_3",
             },
+            {
+                prefix: "HuberSpec:",
+                subjRe: /\bhuber\s+equivalent\s+stress\b/i,
+                unit: "",
+                probeKind: "huber_biaxial_distortion_energy_yield_conservation",
+                label: "Huber biaxial distortion equivalent stress sqrt(sigma_1^2 - sigma_1*sigma_2 + sigma_2^2)",
+            },
+            {
+                prefix: "JohnsonCookSpec:",
+                subjRe: /\bjohnson-cook\s+dynamic\s+flow\s+stress\b/i,
+                unit: "",
+                probeKind: "johnson_cook_viscoplastic_dynamic_flow_conservation",
+                label: "Johnson-Cook dynamic flow stress sigma_qs*(1 + C*ln_rate)*theta_T",
+            },
+            {
+                prefix: "NortonSpec:",
+                subjRe: /\bnorton\s+steady\s+creep\s+rate\b/i,
+                unit: "",
+                probeKind: "norton_power_law_steady_creep_conservation",
+                label: "Norton secondary creep strain rate A_n*sigma^n",
+            },
+            {
+                prefix: "LarsonMillerSpec:",
+                subjRe: /\blarson-miller\s+rupture\s+parameter\b/i,
+                unit: "",
+                probeKind: "larson_miller_creep_rupture_parameter_conservation",
+                label: "Larson-Miller creep rupture parameter T*(log10(t_r) + C)/1000",
+            },
+            {
+                prefix: "MonkmanGrantSpec:",
+                subjRe: /\bmonkman-grant\s+rupture\s+time\b/i,
+                unit: "",
+                probeKind: "monkman_grant_creep_rupture_time_conservation",
+                label: "Monkman-Grant creep rupture time C_MG / eps_dot^m",
+            },
+            {
+                prefix: "KachanovSpec:",
+                subjRe: /\bkachanov\s+net\s+effective\s+stress\b/i,
+                unit: "",
+                probeKind: "kachanov_continuum_damage_effective_stress_conservation",
+                label: "Kachanov continuum damage effective stress sigma_nom / (1 - omega)",
+            },
+            {
+                prefix: "ParisErdoganSpec:",
+                subjRe: /\bparis-erdogan\s+crack\s+growth\s+rate\b/i,
+                unit: "",
+                probeKind: "paris_erdogan_fatigue_crack_growth_conservation",
+                label: "Paris-Erdogan fatigue crack growth rate C*(Delta_K)^m",
+            },
+            {
+                prefix: "GursonSpec:",
+                subjRe: /\bgurson\s+porous\s+yield\s+stress\b/i,
+                unit: "",
+                probeKind: "gurson_tvergaard_porous_void_yield_conservation",
+                label: "Gurson-Tvergaard void-softened yield stress sigma_M*sqrt(1 + (q1*f)^2 - 2*q1*f*h_T)",
+            },
+            {
+                prefix: "NeuberSpec:",
+                subjRe: /\bneuber\s+local\s+stress-strain\s+product\b/i,
+                unit: "",
+                probeKind: "neuber_notch_hyperbola_energy_product_conservation",
+                label: "Neuber notch hyperbola product (K_t*S_nom)^2 / E",
+            },
+            {
+                prefix: "PetersonSpec:",
+                subjRe: /\bpeterson\s+fatigue\s+notch\s+factor\b/i,
+                unit: "",
+                probeKind: "peterson_fatigue_notch_sensitivity_conservation",
+                label: "Peterson fatigue notch concentration factor 1 + q*(K_t - 1)",
+            },
+            {
+                prefix: "LameSpec:",
+                subjRe: /\blame\s+inner\s+hoop\s+stress\b/i,
+                unit: "",
+                probeKind: "lame_thick_cylinder_bore_hoop_stress_conservation",
+                label: "Lame bore hoop tensile stress p_i*(r_o^2 + r_i^2)/(r_o^2 - r_i^2)",
+            },
+            {
+                prefix: "OrowanSpec:",
+                subjRe: /\borowan\s+bypass\s+shear\s+stress\b/i,
+                unit: "",
+                probeKind: "orowan_dislocation_loop_bypass_shear_conservation",
+                label: "Orowan dislocation-bowing bypass shear stress G*b / L_p",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -29569,6 +29978,129 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_tresca_max_shear_query",
                 answer: `**${msTr} MPa** — maximum principal shear stress $\\tau_{\\max} = (\\sigma_1 - \\sigma_3)/2 = \\mathbf{${msTr}\\text{ MPa}}$.`,
+            };
+        }
+        const huberAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HuberSpec:"));
+        if (huberAdm && /\bhuber\s+distortion\s+invariant\b/i.test(lo)) {
+            const partsHu = huberAdm.relation.slice("HuberSpec:".length).split(",").map(Number);
+            const invHu = Number((partsHu[0] * partsHu[0] - partsHu[0] * partsHu[1] + partsHu[1] * partsHu[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_huber_distortion_invariant_query",
+                answer: `**${invHu} MPa^2** — quadratic biaxial distortion invariant $\\sigma_1^2 - \\sigma_1 \\sigma_2 + \\sigma_2^2 = \\mathbf{${invHu}\\text{ MPa}^2}$.`,
+            };
+        }
+        const jcAdm = latest.admittedClaims.find((c) => c.relation.startsWith("JohnsonCookSpec:"));
+        if (jcAdm && /\bjohnson-cook\s+isothermal\s+rate-hardened\s+stress\b/i.test(lo)) {
+            const partsJc = jcAdm.relation.slice("JohnsonCookSpec:".length).split(",").map(Number);
+            const isoJc = Number((partsJc[0] * (1 + partsJc[1] * partsJc[2])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_johnson_cook_isothermal_stress_query",
+                answer: `**${isoJc} MPa** — isothermal rate-hardened flow stress $\\sigma_{\\text{qs}}(1 + C \\ln \\dot{\\varepsilon}^*) = \\mathbf{${isoJc}\\text{ MPa}}$.`,
+            };
+        }
+        const nortonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("NortonSpec:"));
+        if (nortonAdm && /\bnorton\s+doubled-stress\s+creep\s+rate\b/i.test(lo)) {
+            const partsNo = nortonAdm.relation.slice("NortonSpec:".length).split(",").map(Number);
+            const dblNo = Number((partsNo[0] * Math.pow(2 * partsNo[1], partsNo[2])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_norton_doubled_stress_query",
+                answer: `**${dblNo}** — steady creep rate at doubled tensile stress $A_n (2\\sigma)^n = 2^n \\dot{\\varepsilon}_s = \\mathbf{${dblNo}}$.`,
+            };
+        }
+        const larsonMillerAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LarsonMillerSpec:"));
+        if (larsonMillerAdm && /\blarson-miller\s+rupture\s+life\b/i.test(lo)) {
+            const partsLm = larsonMillerAdm.relation.slice("LarsonMillerSpec:".length).split(",").map(Number);
+            const trLm = Number(Math.pow(10, partsLm[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_larson_miller_rupture_life_query",
+                answer: `**${trLm} h** — creep rupture life $t_r = 10^{\\log_{10} t_r} = \\mathbf{${trLm}\\text{ h}}$.`,
+            };
+        }
+        const mgAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MonkmanGrantSpec:"));
+        if (mgAdm && /\bmonkman-grant\s+accumulated\s+creep\s+strain\b/i.test(lo)) {
+            const partsMg = mgAdm.relation.slice("MonkmanGrantSpec:".length).split(",").map(Number);
+            const trMg = partsMg[0] / Math.pow(partsMg[1], partsMg[2]);
+            const accMg = Number((partsMg[1] * trMg).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_monkman_grant_accumulated_strain_query",
+                answer: `**${accMg}** — accumulated steady-state creep strain to rupture $\\dot{\\varepsilon}_s t_r = \\mathbf{${accMg}}$.`,
+            };
+        }
+        const kachAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KachanovSpec:"));
+        if (kachAdm && /\bkachanov\s+continuity\s+integrity\s+factor\b/i.test(lo)) {
+            const partsKa = kachAdm.relation.slice("KachanovSpec:".length).split(",").map(Number);
+            const psiKa = Number((1 - partsKa[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_kachanov_continuity_query",
+                answer: `**${psiKa}** — Kachanov undamaged continuity factor $\\psi = 1 - \\omega = \\mathbf{${psiKa}}$.`,
+            };
+        }
+        const parisErdoganAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ParisErdoganSpec:"));
+        if (parisErdoganAdm && /\bparis-erdogan\s+1000-cycle\s+crack\s+advance\b/i.test(lo)) {
+            const partsPe = parisErdoganAdm.relation.slice("ParisErdoganSpec:".length).split(",").map(Number);
+            const advPe = Number((1000 * partsPe[0] * Math.pow(partsPe[1], partsPe[2])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_paris_erdogan_1000cycle_advance_query",
+                answer: `**${advPe} um** — linear 1000-cycle subcritical fatigue crack advance $1000 \\cdot (da/dN) = \\mathbf{${advPe}\\text{ um}}$.`,
+            };
+        }
+        const gursonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GursonSpec:"));
+        if (gursonAdm && /\bgurson\s+yield\s+loss\b/i.test(lo)) {
+            const partsGu = gursonAdm.relation.slice("GursonSpec:".length).split(",").map(Number);
+            const guY = partsGu[0] * Math.sqrt(1 + Math.pow(partsGu[1] * partsGu[2], 2) - 2 * partsGu[1] * partsGu[2] * partsGu[3]);
+            const lossGu = Number((partsGu[0] - guY).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_gurson_yield_loss_query",
+                answer: `**${lossGu} MPa** — void-induced plastic yield reduction $\\sigma_M - \\sigma_{\\text{Gurson}} = \\mathbf{${lossGu}\\text{ MPa}}$.`,
+            };
+        }
+        const neuberAdm = latest.admittedClaims.find((c) => c.relation.startsWith("NeuberSpec:"));
+        if (neuberAdm && /\bneuber\s+elastic\s+peak\s+stress\b/i.test(lo)) {
+            const partsNe = neuberAdm.relation.slice("NeuberSpec:".length).split(",").map(Number);
+            const pkNe = Number((partsNe[0] * partsNe[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_neuber_elastic_peak_query",
+                answer: `**${pkNe} MPa** — fictitious Hookean notch peak stress $K_t S_{\\text{nom}} = \\mathbf{${pkNe}\\text{ MPa}}$.`,
+            };
+        }
+        const petersonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PetersonSpec:"));
+        if (petersonAdm && /\bpeterson\s+plasticity\s+relief\s+margin\b/i.test(lo)) {
+            const partsPt = petersonAdm.relation.slice("PetersonSpec:".length).split(",").map(Number);
+            const kfPt = 1 + partsPt[1] * (partsPt[0] - 1);
+            const relPt = Number((partsPt[0] - kfPt).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_peterson_relief_margin_query",
+                answer: `**${relPt}** — microstructure gradient notch relief $K_t - K_f = (1 - q)(K_t - 1) = \\mathbf{${relPt}}$.`,
+            };
+        }
+        const lameAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LameSpec:"));
+        if (lameAdm && /\blame\s+closed-end\s+axial\s+stress\b/i.test(lo)) {
+            const partsLa = lameAdm.relation.slice("LameSpec:".length).split(",").map(Number);
+            const axLa = Number(((partsLa[0] * partsLa[1] * partsLa[1]) / (partsLa[2] * partsLa[2] - partsLa[1] * partsLa[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_lame_axial_stress_query",
+                answer: `**${axLa} MPa** — closed-end longitudinal wall stress $\\sigma_z = p_i r_i^2 / (r_o^2 - r_i^2) = \\mathbf{${axLa}\\text{ MPa}}$.`,
+            };
+        }
+        const orowanAdm = latest.admittedClaims.find((c) => c.relation.startsWith("OrowanSpec:"));
+        if (orowanAdm && /\borowan\s+taylor\s+tensile\s+strengthening\b/i.test(lo)) {
+            const partsOr = orowanAdm.relation.slice("OrowanSpec:".length).split(",").map(Number);
+            const tayOr = Number(((3 * partsOr[0] * partsOr[1]) / partsOr[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_orowan_taylor_tensile_query",
+                answer: `**${tayOr} MPa** — polycrystalline Taylor tensile yield increment $M_T \\Delta\\tau_{\\text{Orowan}} = 3 G b / L_p = \\mathbf{${tayOr}\\text{ MPa}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

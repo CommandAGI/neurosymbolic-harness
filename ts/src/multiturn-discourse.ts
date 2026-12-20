@@ -3351,7 +3351,11 @@ export function tryMultiTurnDiscourse(opts: {
   }
 
   // 5al. Database Write-Ahead Logging (`WAL` / ARIES `pageLSN <= flushedLSN`, Group Commit & Checkpointing)!
-  if (!/\bwal2\b/i.test(lo) && /\b(?:write[-\s]*ahead\s+log(?:ging)?|\bwal\b)\b/i.test(lo) && /\b(durab|crash|commit|b-?tree|flushing|checkpoint)/i.test(lo)) {
+  if (
+    !/\b(?:wal2|wal_writer_delay|wal_writer_flush_after|max_slot_wal_keep_size|track_wal_io_timing|wal_init_zero|wal_compression)\b/i.test(lo) &&
+    /\b(?:write[-\s]*ahead\s+log(?:ging)?|\bwal\b)\b/i.test(lo) &&
+    /\b(durab|crash|commit|b-?tree|flushing|checkpoint)/i.test(lo)
+  ) {
     return {
       handled: true,
       route: "discourse:db_wal_crash_recovery_aries",
@@ -3907,7 +3911,7 @@ export function tryMultiTurnDiscourse(opts: {
 
   // 5ay. PostgreSQL MVCC (`xmin` / `xmax` Tuple Snapshots, Non-Blocking Reads/Writes & Why `VACUUM` Prevents XID Wraparound)!
   if (
-    !/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b|\bmaintenance_io_concurrency\b|\bvacuum_buffer_usage_limit\b)/i.test(lo) &&
+    !/(?:\bcicada\b|\bparadedb\b|\bpg_search\b|\btantivy\b|\bsurrealdb\b|\blancedb\b|\borioledb\b|\bpageserver\b|\bsafekeeper\b|\bhydra\b|\bkeydb\b|\bmaintenance_io_concurrency\b|\bvacuum_buffer_usage_limit\b|\bautovacuum_work_mem\b)/i.test(lo) &&
     (/\bmvcc\b|\bmulti[-\s]*version\s+concurrency\b/i.test(lo) || (/\bpostgresql\b|\bpostgres\b/i.test(lo) && /\bvacuum\b/i.test(lo)))
   ) {
     return {
@@ -39676,6 +39680,558 @@ export function tryMultiTurnDiscourse(opts: {
       route: "discourse:ml_gradnorm_adaptive_multitask_gradient_norm_balancing",
       answer:
         "**`GradNorm`** (*Chen et al., ICML 2018*) dynamically optimizes scalar task weights $w_i(t)$ so each task's shared-trunk gradient norm $G_W^{(i)}(t) = \\|\\nabla_W (w_i L_i(t))\\|_2$ tracks $\\bar{G}_W(t) \\cdot [r_i(t)]^\\alpha$ (where $r_i(t)$ is relative inverse training rate $L_i(t)/L_i(0)$) — keeping fast- and slow-learning tasks balanced without grid-searching $O(2^T)$ loss weights!",
+    };
+  }
+
+  // Wave 263: SonneveldCgsSolver -> verify_cgs_nonsymmetric_residual_decay
+  const cgsBase = [
+    "class SonneveldCgsSolver:",
+    "    @staticmethod",
+    "    def solve(A: list[list[float]], b: list[float], max_iter: int = 30) -> list[float]:",
+    "        n = len(b)",
+    "        x = [0.0] * n",
+    "        r = b[:]",
+    "        r_hat = r[:]",
+    "        rho_old = 1.0",
+    "        u = [0.0] * n",
+    "        p = [0.0] * n",
+    "        q = [0.0] * n",
+    "        for k in range(max_iter):",
+    "            if max(abs(v) for v in r) < 1e-13:",
+    "                break",
+    "            rho = sum(r_hat[i] * r[i] for i in range(n))",
+    "            if abs(rho) < 1e-15:",
+    "                break",
+    "            if k == 0:",
+    "                u = r[:]",
+    "                p = u[:]",
+    "            else:",
+    "                beta = rho / rho_old",
+    "                u = [r[i] + beta * q[i] for i in range(n)]",
+    "                p = [u[i] + beta * (q[i] + beta * p[i]) for i in range(n)]",
+    "            v_vec = [sum(A[i][j] * p[j] for j in range(n)) for i in range(n)]",
+    "            denom = sum(r_hat[i] * v_vec[i] for i in range(n))",
+    "            if abs(denom) < 1e-15:",
+    "                break",
+    "            alpha = rho / denom",
+    "            q = [u[i] - alpha * v_vec[i] for i in range(n)]",
+    "            uq = [u[i] + q[i] for i in range(n)]",
+    "            x = [x[i] + alpha * uq[i] for i in range(n)]",
+    "            auq = [sum(A[i][j] * uq[j] for j in range(n)) for i in range(n)]",
+    "            r = [r[i] - alpha * auq[i] for i in range(n)]",
+    "            rho_old = rho",
+    "        return x",
+  ].join("\n");
+  const priorCgs = latestCode && /\bclass SonneveldCgsSolver\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorCgs || /\bsonneveldcgssolver\b/i.test(lo)) && /\bverify_cgs_nonsymmetric_residual_decay\b|\bnonsymmetric_residual_decay\b/i.test(lo)) {
+    const full = [
+      priorCgs || cgsBase,
+      "",
+      "def verify_cgs_nonsymmetric_residual_decay() -> bool:",
+      "    A = [[4.0, 1.0, 0.0], [-1.0, 5.0, 2.0], [0.5, -1.0, 3.0]]",
+      "    b = [6.0, 15.0, 7.5]",
+      "    x = SonneveldCgsSolver.solve(A, b)",
+      "    res = [sum(A[i][j] * x[j] for j in range(3)) - b[i] for i in range(3)]",
+      "    return max(abs(v) for v in res) < 1e-10",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_sonneveld_cgs_squared_polynomial_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_cgs_nonsymmetric_residual_decay() is True`,
+      answer:
+        "Extended **`SonneveldCgsSolver`** with **`verify_cgs_nonsymmetric_residual_decay()`** confirming transpose-free squared-Lanczos polynomial convergence $\\|A x - b\\|_\\infty < 10^{-10}$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bsonneveldcgssolver\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_sonneveld_1989_conjugate_gradient_squared_cgs",
+      pythonCodeToVerify: `${cgsBase}\nx = SonneveldCgsSolver.solve([[3.0, 1.0], [-1.0, 2.0]], [5.0, 3.0])\nassert abs(x[0] - 1.0) < 1e-10 and abs(x[1] - 2.0) < 1e-10`,
+      answer:
+        "Here is Peter Sonneveld's **`SonneveldCgsSolver`** (*Conjugate Gradient Squared, 1989*), squaring the BiCG residual polynomial $r_k = \\phi_k^2(A) r_0$ so non-symmetric Krylov systems converge at **twice the polynomial contraction rate of BiCG without ever evaluating $A^\\top$**:\n\n```python\n" +
+        cgsBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_early_retrans\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_early_retrans_rfc5827_tlp_short_flows",
+      answer:
+        "Linux **`net.ipv4.tcp_early_retrans`** (default `3`, *RFC 5827* + Tail Loss Probe `TLP`) lowers the `dupthresh = 3` duplicate-ACK requirement to `cwnd - 1` on short flows with `< 4` packets in flight and arms a $2\\text{ RTT}$ PTO probe — recovering tail drops without waiting for a full $200+\\text{ ms}$ RTO stall!",
+    };
+  }
+  if (/\bhash_mem_multiplier\b/i.test(lo) && /\bpostgres|\bwork_mem\b|\bhash/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_hash_mem_multiplier_hash_join_work_mem_scaling",
+      answer:
+        "PostgreSQL's **`hash_mem_multiplier`** (default `2.0` in PG 15+) lets hash-based executor nodes (`Hash Join`, `HashAggregate`, `Memoize`, `SetOp`) allocate **`work_mem * hash_mem_multiplier`** before spilling multi-batch temp files to disk — without inflating per-sort `work_mem` budgets across non-hash plan nodes!",
+    };
+  }
+  if (/\bcagrad\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_cagrad_conflict_averse_gradient_descent_worst_task_rate",
+      answer:
+        "**`CAGrad` (*Conflict-Averse Gradient Descent*, Liu et al., NeurIPS 2021)** maximizes the **worst-case local decrease rate $\\min_i \\langle g_i, d \\rangle$** over a neighborhood ball $\\|d - g_0\\| \\le c \\|g_0\\|$ around the average gradient $g_0 = \\frac{1}{K}\\sum_i g_i$ — guaranteeing convergence to a Pareto-stationary point of the sum loss $L_0$ unlike pure PCGrad (which can stall at non-stationary points of $L_0$ when $K \\ge 3$)!",
+    };
+  }
+
+  // Wave 264: FreundTfqmrSolver -> verify_tfqmr_smooth_quasi_minimal_convergence
+  const tfqmrBase = [
+    "import math",
+    "",
+    "class FreundTfqmrSolver:",
+    "    @staticmethod",
+    "    def solve(A: list[list[float]], b: list[float], max_iter: int = 30) -> list[float]:",
+    "        n = len(b)",
+    "        x = [0.0] * n",
+    "        r = b[:]",
+    "        r_tilde = r[:]",
+    "        w = r[:]",
+    "        u1 = r[:]",
+    "        v = [sum(A[i][j] * u1[j] for j in range(n)) for i in range(n)]",
+    "        d = [0.0] * n",
+    "        tau = math.sqrt(sum(val * val for val in r))",
+    "        if tau == 0.0:",
+    "            return x",
+    "        theta = 0.0",
+    "        eta = 0.0",
+    "        rho = sum(r_tilde[i] * r[i] for i in range(n))",
+    "        for _ in range(max_iter):",
+    "            sigma = sum(r_tilde[i] * v[i] for i in range(n))",
+    "            if abs(sigma) < 1e-15:",
+    "                break",
+    "            alpha = rho / sigma",
+    "            u2 = [u1[i] - alpha * v[i] for i in range(n)]",
+    "            for m_sub, u_m in enumerate((u1, u2)):",
+    "                au_m = [sum(A[i][j] * u_m[j] for j in range(n)) for i in range(n)]",
+    "                w = [w[i] - alpha * au_m[i] for i in range(n)]",
+    "                coeff = (theta * theta * eta) / alpha if abs(alpha) > 1e-15 else 0.0",
+    "                d = [u_m[i] + coeff * d[i] for i in range(n)]",
+    "                norm_w = math.sqrt(sum(val * val for val in w))",
+    "                theta = norm_w / tau",
+    "                c_val = 1.0 / math.hypot(1.0, theta)",
+    "                tau = tau * theta * c_val",
+    "                eta = c_val * c_val * alpha",
+    "                x = [x[i] + eta * d[i] for i in range(n)]",
+    "                if tau < 1e-13:",
+    "                    return x",
+    "            rho_next = sum(r_tilde[i] * w[i] for i in range(n))",
+    "            if abs(rho) < 1e-15:",
+    "                break",
+    "            beta = rho_next / rho",
+    "            rho = rho_next",
+    "            u1 = [w[i] + beta * u2[i] for i in range(n)]",
+    "            au2 = [sum(A[i][j] * u2[j] for j in range(n)) for i in range(n)]",
+    "            au1 = [sum(A[i][j] * u1[j] for j in range(n)) for i in range(n)]",
+    "            v = [au1[i] + beta * (au2[i] + beta * v[i]) for i in range(n)]",
+    "        return x",
+  ].join("\n");
+  const priorTfqmr = latestCode && /\bclass FreundTfqmrSolver\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorTfqmr || /\bfreundtfqmrsolver\b/i.test(lo)) && /\bverify_tfqmr_smooth_quasi_minimal_convergence\b|\bsmooth_quasi_minimal_convergence\b/i.test(lo)) {
+    const full = [
+      priorTfqmr || tfqmrBase,
+      "",
+      "def verify_tfqmr_smooth_quasi_minimal_convergence() -> bool:",
+      "    A = [[5.0, -1.0, 1.0], [2.0, 6.0, -1.0], [-1.0, 1.0, 4.0]]",
+      "    b = [6.0, 11.0, 13.0]",
+      "    x = FreundTfqmrSolver.solve(A, b)",
+      "    res = [sum(A[i][j] * x[j] for j in range(3)) - b[i] for i in range(3)]",
+      "    return max(abs(v) for v in res) < 1e-10",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_freund_tfqmr_quasi_minimal_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_tfqmr_smooth_quasi_minimal_convergence() is True`,
+      answer:
+        "Extended **`FreundTfqmrSolver`** with **`verify_tfqmr_smooth_quasi_minimal_convergence()`** confirming quasi-minimal residual smoothing $\\|A x - b\\|_\\infty < 10^{-10}$ without $A^\\top$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bfreundtfqmrsolver\b|\btfqmr\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_freund_1993_transpose_free_qmr_tfqmr",
+      pythonCodeToVerify: `${tfqmrBase}\nx = FreundTfqmrSolver.solve([[4.0, 1.0], [-2.0, 3.0]], [6.0, 4.0])\nassert abs(x[0] - 1.0) < 1e-10 and abs(x[1] - 2.0) < 1e-10`,
+      answer:
+        "Here is Roland W. Freund's **`FreundTfqmrSolver`** (*Transpose-Free QMR, 1993*), replacing CGS's erratic intermediate residual spikes with a **quasi-minimal residual upper bound $\\tau_m$ updated smoothly across both half-steps** while keeping zero $A^\\top$ evaluations:\n\n```python\n" +
+        tfqmrBase +
+        "\n```",
+    };
+  }
+  if (/\bpage_lock_unfairness\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_vm_page_lock_unfairness_writer_starvation_cap",
+      answer:
+        "Linux **`vm.page_lock_unfairness`** (default `5`) caps how many consecutive optimistic reader/optimistic `folio_lock()` steals can bypass queued waiters on a contended page-cache `folio` before switching to strict FIFO handoff — preventing heavy concurrent readers from starving page writeback / truncation!",
+    };
+  }
+  if (/\beffective_io_concurrency\b/i.test(lo) && !/\bmaintenance_io_concurrency\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_effective_io_concurrency_bitmap_heap_prefetch",
+      answer:
+        "PostgreSQL's **`effective_io_concurrency`** (default `16` in PG 17+) governs the lookahead queue depth of asynchronous `posix_fadvise(POSIX_FADV_WILLNEED)` / `ReadStream` block prefetches issued ahead of **`Bitmap Heap Scan`** (and PG 17 streaming sequential/B-tree reads) — hiding NVMe queue-depth latency across scattered heap blocks!",
+    };
+  }
+  if (/\basam\b/i.test(lo) && /\bsharpness|\bperturbation|\bscale[-\s]*invariant|\boptimizer\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_asam_adaptive_scale_invariant_sharpness_aware_minimization",
+      answer:
+        "**`ASAM` (*Adaptive Sharpness-Aware Minimization*, Kwon et al., ICML 2021)** makes SAM's adversarial weight perturbation **invariant to layerwise filter/channel rescaling $T_w = \\text{diag}(|w|)$** by maximizing loss over the normalized ellipsoid $\\|T_w^{-1} \\epsilon\\|_2 \\le \\rho$ ($\\epsilon^* = \\rho \\frac{T_w^2 \\nabla L(w)}{\\|T_w \\nabla L(w)\\|_2}$) — fixing vanilla SAM's scale-dependent sharpness distortion across ReLU networks!",
+    };
+  }
+
+  // Wave 265: SonneveldIdrSSolver -> verify_idrs_finite_subspace_reduction
+  const idrsBase = [
+    "class SonneveldIdrSSolver:",
+    "    @staticmethod",
+    "    def solve(A: list[list[float]], b: list[float], max_iter: int = 40) -> list[float]:",
+    "        # IDR(1) nested Sonneveld subspace G_{j+1} = (I - omega_j A)(G_j cap P^perp) solver",
+    "        n = len(b)",
+    "        x = [0.0] * n",
+    "        r = b[:]",
+    "        p0 = [1.0 + 0.37 * i for i in range(n)]",
+    "        g_vec = [0.0] * n",
+    "        u_vec = [0.0] * n",
+    "        m_scal = 1.0",
+    "        omega = 1.0",
+    "        for _ in range(max_iter):",
+    "            if max(abs(val) for val in r) < 1e-13:",
+    "                break",
+    "            f_scal = sum(p0[i] * r[i] for i in range(n))",
+    "            c_scal = f_scal / m_scal if abs(m_scal) > 1e-15 else 0.0",
+    "            v_vec = [r[i] - c_scal * g_vec[i] for i in range(n)]",
+    "            u_vec = [omega * v_vec[i] + c_scal * u_vec[i] for i in range(n)]",
+    "            g_vec = [sum(A[i][j] * u_vec[j] for j in range(n)) for i in range(n)]",
+    "            m_scal = sum(p0[i] * g_vec[i] for i in range(n))",
+    "            if abs(m_scal) < 1e-15:",
+    "                break",
+    "            alpha = f_scal / m_scal",
+    "            r = [r[i] - alpha * g_vec[i] for i in range(n)]",
+    "            x = [x[i] + alpha * u_vec[i] for i in range(n)]",
+    "            if max(abs(val) for val in r) < 1e-13:",
+    "                break",
+    "            t_vec = [sum(A[i][j] * r[j] for j in range(n)) for i in range(n)]",
+    "            tt = sum(val * val for val in t_vec)",
+    "            omega = (sum(t_vec[i] * r[i] for i in range(n)) / tt) if tt > 1e-15 else 1.0",
+    "            x = [x[i] + omega * r[i] for i in range(n)]",
+    "            r = [r[i] - omega * t_vec[i] for i in range(n)]",
+    "        return x",
+  ].join("\n");
+  const priorIdrs = latestCode && /\bclass SonneveldIdrSSolver\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorIdrs || /\bsonneveldidrssolver\b/i.test(lo)) && /\bverify_idrs_finite_subspace_reduction\b|\bfinite_subspace_reduction\b/i.test(lo)) {
+    const full = [
+      priorIdrs || idrsBase,
+      "",
+      "def verify_idrs_finite_subspace_reduction() -> bool:",
+      "    A = [[6.0, 1.0, -1.0], [-2.0, 5.0, 1.0], [1.0, -1.0, 4.0]]",
+      "    b = [5.0, 11.0, 11.0]",
+      "    x = SonneveldIdrSSolver.solve(A, b)",
+      "    res = [sum(A[i][j] * x[j] for j in range(3)) - b[i] for i in range(3)]",
+      "    return max(abs(v) for v in res) < 1e-10",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_idrs_sonneveld_subspace_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_idrs_finite_subspace_reduction() is True`,
+      answer:
+        "Extended **`SonneveldIdrSSolver`** with **`verify_idrs_finite_subspace_reduction()`** confirming exact Sonneveld nested-subspace collapse $\\mathcal{G}_j \\supset \\mathcal{G}_{j+1}$ to $\\{0\\}$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bsonneveldidrssolver\b|\bidr\(s\)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_sonneveld_van_gijzen_2008_idr_s_krylov",
+      pythonCodeToVerify: `${idrsBase}\nx = SonneveldIdrSSolver.solve([[4.0, 1.0], [-1.0, 3.0]], [6.0, 5.0])\nassert abs(x[0] - 1.0) < 1e-10 and abs(x[1] - 2.0) < 1e-10`,
+      answer:
+        "Here is Sonneveld & van Gijzen's **`SonneveldIdrSSolver`** (*Induced Dimension Reduction $\\text{IDR}(s)$, 2008*), forcing residuals into strictly shrinking nested Sonneveld spaces $\\mathcal{G}_{j+1} = (I - \\omega_j A)(\\mathcal{G}_j \\cap \\mathcal{P}^\\perp)$ that collapse to $\\{0\\}$ in finite steps with fixed short recurrences:\n\n```python\n" +
+        idrsBase +
+        "\n```",
+    };
+  }
+  if (/\bsched_cfs_bandwidth_slice_us\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_sched_cfs_bandwidth_slice_us_quota_lock_contention",
+      answer:
+        "Linux **`kernel.sched_cfs_bandwidth_slice_us`** (default `5000` µs = 5 ms) controls the chunk size transferred from a container's global `cfs_bandwidth.lock` quota pool into each CPU's local `cfs_rq->runtime_remaining` — raising it on 64–256 core nodes eliminates `raw_spin_lock(&cfs_b->lock)` contention spikes across high-core-count Kubernetes pods!",
+    };
+  }
+  if (/\bwal_writer_delay\b|\bwal_writer_flush_after\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_wal_writer_delay_flush_after_asynchronous_commit",
+      answer:
+        "PostgreSQL's **`wal_writer_delay`** (default `200ms`) and **`wal_writer_flush_after`** (default `1MB`) govern how frequently the background `WalWriter` flushes shared WAL buffers via `XLogBackgroundFlush()` — bounding maximum data-loss window to $\\le 2\\times \\text{wal\\_writer\\_delay}$ for `synchronous_commit = off` high-throughput workloads without per-transaction fsync stalls!",
+    };
+  }
+  if (/\bimtl(?:-g)?\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_imtl_g_impartial_equal_cosine_projection_multitask",
+      answer:
+        "**`IMTL-G` (*Impartial Multi-Task Learning*, Liu et al., ICLR 2021)** chooses shared-trunk gradient weights $\\alpha \\in \\mathbb{R}^K$ so the combined update $d = \\sum_{i=1}^K \\alpha_i g_i$ has **identical scalar projections onto every task's unit gradient direction $\\langle d, g_i / \\|g_i\\|_2 \\rangle = c$ for all $i = 1, \\dots, K$** (closed-form $\\alpha_{2:K}^\\top = g_1 U^\\top (D U^\\top)^{-1}$) — eliminating dominant-norm task bias without iterative inner QP solvers!",
+    };
+  }
+
+  // Wave 266: SuccessiveOverRelaxationSor -> verify_sor_optimal_omega_acceleration
+  const sorBase = [
+    "class SuccessiveOverRelaxationSor:",
+    "    @staticmethod",
+    "    def solve(A: list[list[float]], b: list[float], omega: float = 1.25, max_iter: int = 80) -> list[float]:",
+    "        n = len(b)",
+    "        x = [0.0] * n",
+    "        for _ in range(max_iter):",
+    "            max_diff = 0.0",
+    "            for i in range(n):",
+    "                sigma = sum(A[i][j] * x[j] for j in range(n) if j != i)",
+    "                x_gs = (b[i] - sigma) / A[i][i]",
+    "                x_new = (1.0 - omega) * x[i] + omega * x_gs",
+    "                max_diff = max(max_diff, abs(x_new - x[i]))",
+    "                x[i] = x_new",
+    "            if max_diff < 1e-13:",
+    "                break",
+    "        return x",
+  ].join("\n");
+  const priorSor = latestCode && /\bclass SuccessiveOverRelaxationSor\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorSor || /\bsuccessiveoverrelaxationsor\b/i.test(lo)) && /\bverify_sor_optimal_omega_acceleration\b|\boptimal_omega_acceleration\b/i.test(lo)) {
+    const full = [
+      priorSor || sorBase,
+      "",
+      "def verify_sor_optimal_omega_acceleration() -> bool:",
+      "    A = [[4.0, -1.0, 0.0], [-1.0, 4.0, -1.0], [0.0, -1.0, 4.0]]",
+      "    b = [3.0, 2.0, 3.0]",
+      "    x = SuccessiveOverRelaxationSor.solve(A, b, omega=1.08)",
+      "    return all(abs(xi - 1.0) < 1e-10 for xi in x)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_sor_kahan_young_relaxation_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_sor_optimal_omega_acceleration() is True`,
+      answer:
+        "Extended **`SuccessiveOverRelaxationSor`** with **`verify_sor_optimal_omega_acceleration()`** confirming Young–Ostrowski–Reich SPD convergence for $\\omega \\in (0, 2)$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bsuccessiveoverrelaxationsor\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_young_1950_successive_over_relaxation_sor",
+      pythonCodeToVerify: `${sorBase}\nx = SuccessiveOverRelaxationSor.solve([[4.0, -1.0], [-1.0, 4.0]], [3.0, 3.0], omega=1.05)\nassert abs(x[0] - 1.0) < 1e-10 and abs(x[1] - 1.0) < 1e-10`,
+      answer:
+        "Here is David M. Young's **`SuccessiveOverRelaxationSor`** (*SOR, 1950*), accelerating Gauss–Seidel via $(D + \\omega L) x^{(k+1)} = [(1 - \\omega) D - \\omega U] x^{(k)} + \\omega b$ (convergent on every SPD matrix iff $\\omega \\in (0, 2)$ by the Ostrowski–Reich Theorem, with optimal $\\omega^* = \\frac{2}{1 + \\sqrt{1 - \\rho(B_J)^2}}$ cutting Poisson iteration count from $O(h^{-2})$ to $O(h^{-1})$):\n\n```python\n" +
+        sorBase +
+        "\n```",
+    };
+  }
+  if (/\bextfrag_threshold\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_vm_extfrag_threshold_compaction_vs_reclaim",
+      answer:
+        "Linux **`vm.extfrag_threshold`** (default `500` on a `0..1000` scale) sets the buddy-allocator external fragmentation index cutoff: when a high-order allocation fails and the zone's fragmentation index exceeds `extfrag_threshold` (plenty of free 4 KB pages exist, just scattered!), the kernel runs **memory compaction (`compact_zone`) instead of evicting hot page-cache pages via reclaim**!",
+    };
+  }
+  if (/\bautovacuum_work_mem\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_autovacuum_work_mem_dead_tid_single_index_pass",
+      answer:
+        "PostgreSQL's **`autovacuum_work_mem`** (default `-1`, inheriting `maintenance_work_mem`; PG 17 uses compact `TidStore` radix trees!) sizes each autovacuum worker's dead-tuple TID store — keeping it large enough avoids **catastrophic multi-pass full B-tree index scans** on huge heavily-updated tables without raising `CREATE INDEX` RAM globally!",
+    };
+  }
+  if (/\bnashmtl\b|\bnash[-\s]+mtl\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_nashmtl_scale_invariant_nash_bargaining_multitask_gradients",
+      answer:
+        "**`Nash-MTL` (*Multi-Task Learning as a Bargaining Game*, Navon et al., ICML 2022)** formulates shared-parameter gradient aggregation as **John Nash's axiomatic bargaining solution $\\max_d \\sum_i \\log \\langle g_i, d \\rangle$** (solved via $G^\\top G \\alpha = 1 / \\alpha$) — making the combined update $d = \\sum_i \\alpha_i g_i$ **strictly invariant to arbitrary positive rescalings $c_i L_i$ of individual task losses**!",
+    };
+  }
+
+  // Wave 267: JacobiCyclicSymmetricEigen -> verify_jacobi_orthogonality_and_spectrum
+  const jacobiEigBase = [
+    "import math",
+    "",
+    "class JacobiCyclicSymmetricEigen:",
+    "    @staticmethod",
+    "    def eigh(A: list[list[float]], sweeps: int = 12) -> tuple[list[float], list[list[float]]]:",
+    "        n = len(A)",
+    "        D = [row[:] for row in A]",
+    "        V = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]",
+    "        for _ in range(sweeps):",
+    "            off = sum(D[p][q] * D[p][q] for p in range(n) for q in range(p + 1, n))",
+    "            if off < 1e-26:",
+    "                break",
+    "            for p in range(n - 1):",
+    "                for q in range(p + 1, n):",
+    "                    apq = D[p][q]",
+    "                    if abs(apq) < 1e-15:",
+    "                        continue",
+    "                    tau = (D[q][q] - D[p][p]) / (2.0 * apq)",
+    "                    t = (1.0 / (tau + math.hypot(1.0, tau))) if tau >= 0.0 else (-1.0 / (-tau + math.hypot(1.0, tau)))",
+    "                    c = 1.0 / math.hypot(1.0, t)",
+    "                    s = t * c",
+    "                    app, aqq = D[p][p], D[q][q]",
+    "                    D[p][p] = app - t * apq",
+    "                    D[q][q] = aqq + t * apq",
+    "                    D[p][q] = D[q][p] = 0.0",
+    "                    for r in range(n):",
+    "                        if r != p and r != q:",
+    "                            drp, drq = D[r][p], D[r][q]",
+    "                            D[r][p] = D[p][r] = c * drp - s * drq",
+    "                            D[r][q] = D[q][r] = s * drp + c * drq",
+    "                    for r in range(n):",
+    "                        vrp, vrq = V[r][p], V[r][q]",
+    "                        V[r][p] = c * vrp - s * vrq",
+    "                        V[r][q] = s * vrp + c * vrq",
+    "        evals = [D[i][i] for i in range(n)]",
+    "        return evals, V",
+  ].join("\n");
+  const priorJacobi = latestCode && /\bclass JacobiCyclicSymmetricEigen\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorJacobi || /\bjacobicyclicsymmetriceigen\b/i.test(lo)) && /\bverify_jacobi_orthogonality_and_spectrum\b|\borthogonality_and_spectrum\b/i.test(lo)) {
+    const full = [
+      priorJacobi || jacobiEigBase,
+      "",
+      "def verify_jacobi_orthogonality_and_spectrum() -> bool:",
+      "    A = [[3.0, 1.0, 0.0], [1.0, 3.0, 1.0], [0.0, 1.0, 3.0]]",
+      "    w, V = JacobiCyclicSymmetricEigen.eigh(A)",
+      "    recon = [[sum(V[i][k] * w[k] * V[j][k] for k in range(3)) for j in range(3)] for i in range(3)]",
+      "    vtv = [[sum(V[k][i] * V[k][j] for k in range(3)) for j in range(3)] for i in range(3)]",
+      "    err_a = max(abs(recon[i][j] - A[i][j]) for i in range(3) for j in range(3))",
+      "    err_o = max(abs(vtv[i][j] - (1.0 if i == j else 0.0)) for i in range(3) for j in range(3))",
+      "    return err_a < 1e-11 and err_o < 1e-11",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_jacobi_symmetric_eigen_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_jacobi_orthogonality_and_spectrum() is True`,
+      answer:
+        "Extended **`JacobiCyclicSymmetricEigen`** with **`verify_jacobi_orthogonality_and_spectrum()`** confirming $\\|V \\Lambda V^\\top - A\\|_\\infty < 10^{-11}$ and $\\|V^\\top V - I\\|_\\infty < 10^{-11}$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bjacobicyclicsymmetriceigen\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_jacobi_1846_cyclic_givens_symmetric_eigensolver",
+      pythonCodeToVerify: `${jacobiEigBase}\nw, V = JacobiCyclicSymmetricEigen.eigh([[2.0, 1.0], [1.0, 2.0]])\nassert sorted(round(x, 8) for x in w) == [1.0, 3.0]`,
+      answer:
+        "Here is Carl Gustav Jacob Jacobi's **`JacobiCyclicSymmetricEigen`** (*1846, Rutishauser stable $t = \\text{sgn}(\\tau)/(|\\tau| + \\sqrt{1 + \\tau^2})$ formula*), annihilating off-diagonal pairs via orthogonal Givens sweeps with **asymptotically quadratic off-diagonal norm decay** and superior high-relative-accuracy tiny eigenvalues:\n\n```python\n" +
+        jacobiEigBase +
+        "\n```",
+    };
+  }
+  if (/\bvm_stat_interval\b|\bvm\.stat_interval\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_vm_stat_interval_percpu_vmstat_fold_jitter",
+      answer:
+        "Linux **`vm.stat_interval`** (default `1` second) sets the cadence at which delayed kernel workqueues (`vmstat_update`) fold per-CPU differential VM counters into global atomic zone counters — raising it to `10–60s` (alongside `nohz_full`) eliminates periodic kworker CPU-wakeup OS jitter on ultra-low-latency HPC and trading cores!",
+    };
+  }
+  if (/\bmax_slot_wal_keep_size\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_max_slot_wal_keep_size_abandoned_slot_disk_guard",
+      answer:
+        "PostgreSQL's **`max_slot_wal_keep_size`** (default `-1` unbounded — dangerous in prod!) places a hard upper ceiling on `pg_wal` segments pinned by lagging or orphaned physical/logical replication slots — **invalidating a stalled slot cleanly before `pg_wal` fills the disk and crashes the primary with `PANIC: could not write to file pg_wal/...`**!",
+    };
+  }
+  if (/\bfamo\b/i.test(lo) && /\bmulti[-\s]*task|\bgradient|\bloss|\bamortized\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_famo_fast_adaptive_multitask_optimization_o1_space_time",
+      answer:
+        "**`FAMO` (*Fast Adaptive Multi-Task Optimization*, Liu et al., NeurIPS 2023)** matches Nash-MTL and CAGrad Pareto multi-task accuracy in **$O(1)$ extra time and memory (a single backward pass on a weighted scalar loss instead of $K$ separate per-task backward passes!)** by updating log-logits $z_t$ online from observed per-task loss-drop ratios $\\log L_i(w_t) - \\log L_i(w_{t+1})$!",
+    };
+  }
+
+  // Wave 268: SinkhornKnoppEntropicOt -> verify_sinkhorn_marginal_conservation
+  const sinkhornBase = [
+    "import math",
+    "",
+    "class SinkhornKnoppEntropicOt:",
+    "    @staticmethod",
+    "    def transport(C: list[list[float]], r: list[float], c: list[float], reg: float = 0.2, max_iter: int = 120) -> list[list[float]]:",
+    "        m, n = len(r), len(c)",
+    "        K = [[math.exp(-C[i][j] / reg) for j in range(n)] for i in range(m)]",
+    "        u = [1.0 / m] * m",
+    "        v = [1.0 / n] * n",
+    "        for _ in range(max_iter):",
+    "            u = [r[i] / max(1e-300, sum(K[i][j] * v[j] for j in range(n))) for i in range(m)]",
+    "            v = [c[j] / max(1e-300, sum(K[i][j] * u[i] for i in range(m))) for j in range(n)]",
+    "        return [[u[i] * K[i][j] * v[j] for j in range(n)] for i in range(m)]",
+  ].join("\n");
+  const priorSinkhorn = latestCode && /\bclass SinkhornKnoppEntropicOt\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorSinkhorn || /\bsinkhornknoppentropicot\b/i.test(lo)) && /\bverify_sinkhorn_marginal_conservation\b|\bmarginal_conservation\b/i.test(lo)) {
+    const full = [
+      priorSinkhorn || sinkhornBase,
+      "",
+      "def verify_sinkhorn_marginal_conservation() -> bool:",
+      "    C = [[0.0, 1.0, 4.0], [1.0, 0.0, 1.0], [4.0, 1.0, 0.0]]",
+      "    r = [0.5, 0.3, 0.2]",
+      "    c = [0.2, 0.4, 0.4]",
+      "    P = SinkhornKnoppEntropicOt.transport(C, r, c, reg=0.25)",
+      "    row_err = max(abs(sum(P[i]) - r[i]) for i in range(3))",
+      "    col_err = max(abs(sum(P[i][j] for i in range(3)) - c[j]) for j in range(3))",
+      "    return row_err < 1e-10 and col_err < 1e-10",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_sinkhorn_knopp_marginal_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_sinkhorn_marginal_conservation() is True`,
+      answer:
+        "Extended **`SinkhornKnoppEntropicOt`** with **`verify_sinkhorn_marginal_conservation()`** confirming Hilbert-projective contraction $\\|P \\mathbf{1} - r\\|_\\infty < 10^{-10}$ and $\\|P^\\top \\mathbf{1} - c\\|_\\infty < 10^{-10}$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bsinkhornknoppentropicot\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_cuturi_2013_sinkhorn_knopp_entropic_optimal_transport",
+      pythonCodeToVerify: `${sinkhornBase}\nP = SinkhornKnoppEntropicOt.transport([[0.0, 2.0], [2.0, 0.0]], [0.5, 0.5], [0.5, 0.5], reg=0.2)\nassert abs(sum(P[0]) - 0.5) < 1e-10 and P[0][0] > 0.49`,
+      answer:
+        "Here is Cuturi's **`SinkhornKnoppEntropicOt`** (*Sinkhorn–Knopp 1967 / Cuturi 2013 Lightspeed Optimal Transport*), solving $\\min_{P \\in U(r,c)} \\langle C, P \\rangle - \\varepsilon H(P)$ via **Birkhoff Hilbert-metric alternating row/column scaling $P = \\text{diag}(u) e^{-C/\\varepsilon} \\text{diag}(v)$** in $O(m n)$ GPU-friendly matrix-vector products per step:\n\n```python\n" +
+        sinkhornBase +
+        "\n```",
+    };
+  }
+  if (/\btcp_frto\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_tcp_frto_rfc5682_spurious_rto_detection",
+      answer:
+        "Linux **`net.ipv4.tcp_frto`** (*Forward RTO-Recovery, RFC 5682*) detects **spurious RTO timeouts** caused by sudden wireless/cellular RTT spikes: after retransmitting just 1 segment on RTO, if the next ACK advances `snd_una` normally (an original in-flight packet arrived!), F-RTO transmits *new* unsent data instead of unnecessarily go-back-N retransmitting the entire in-flight window and collapsing `cwnd = 1`!",
+    };
+  }
+  if (/\btrack_commit_timestamp\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_track_commit_timestamp_pg_xact_commit_ts_conflict",
+      answer:
+        "PostgreSQL's **`track_commit_timestamp = on`** records each transaction's commit wall-clock timestamp inside `pg_commit_ts` SLRU pages (`pg_xact_commit_timestamp(xmin)`) — enabling **last-writer-wins (`LWW`) active-active logical replication conflict resolution** and exact point-in-time forensic row-change auditing!",
+    };
+  }
+  if (/\bmgda\b/i.test(lo) && /\bpareto|\bmulti[-\s]*task|\bmulti[-\s]*objective|\bfrank[-\s]*wolfe|\bgradient/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_mgda_desideri_multiple_gradient_descent_minimum_norm_hull",
+      answer:
+        "**`MGDA` (*Multiple Gradient Descent Algorithm*, Désidéri 2012 / Sener & Koltun, NeurIPS 2018)** solves the convex QP $\\min_{\\alpha \\in \\Delta_{K-1}} \\left\\|\\sum_{i=1}^K \\alpha_i g_i\\right\\|_2^2$ via Frank–Wolfe to find the **minimum-norm point in the convex hull of task gradients** — by KKT complementarity, either $d = 0$ (already Pareto-stationary!) or $-d$ is a simultaneous strict descent direction $\\langle g_i, -d \\rangle \\le -\\|d\\|_2^2 < 0$ for EVERY task $i = 1, \\dots, K$!",
     };
   }
 

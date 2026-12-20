@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 44368;
+  const totalFamilies = 45496;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 472;
+    const kind = i % 484;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5232,6 +5232,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W257_262_SFT[kind - 460];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 472 && kind <= 483) {
+      const W263_268_SFT = [
+        [
+          "A biaxial Huber titanium skin panel has longitudinal principal stress 80 MPa and transverse principal stress 30 MPa. Huber equivalent stress is 95.",
+          "Huber equivalent stress is 70",
+          "huber_biaxial_stress_and_repair",
+        ],
+        [
+          "A high-rate Johnson-Cook armor plate has quasi-static flow stress 600 MPa, strain-rate sensitivity 0.05, logarithmic strain-rate ratio 4, and thermal softening factor 0.75. Johnson-Cook dynamic flow stress is 410.",
+          "Johnson-Cook dynamic flow stress is 540",
+          "johnson_cook_dynamic_stress_and_repair",
+        ],
+        [
+          "A high-temperature Norton superalloy blade has creep prefactor 0.0002, applied tensile stress 10 MPa, and Norton stress exponent 3. Norton steady creep rate is 0.45.",
+          "Norton steady creep rate is 0.2",
+          "norton_creep_rate_and_repair",
+        ],
+        [
+          "A creep-tested Larson-Miller turbine disk has absolute temperature 1000 K, log10 rupture life 4, and material constant 20. Larson-Miller rupture parameter is 31.",
+          "Larson-Miller rupture parameter is 24",
+          "larson_miller_parameter_and_repair",
+        ],
+        [
+          "A nickel-base Monkman-Grant boiler tube has ductility constant 180, steady creep rate 0.09 1/h, and rate exponent 0.5. Monkman-Grant rupture time is 320.",
+          "Monkman-Grant rupture time is 600",
+          "monkman_grant_rupture_and_repair",
+        ],
+        [
+          "A cavitated Kachanov steam header has nominal membrane stress 180 MPa and isotropic damage variable 0.25. Kachanov net effective stress is 195.",
+          "Kachanov net effective stress is 240",
+          "kachanov_effective_stress_and_repair",
+        ],
+        [
+          "A cracked Paris-Erdogan wing spar has growth coefficient 0.0005, stress-intensity range 10 MPa*sqrt_m, and Paris exponent 3. Paris-Erdogan crack growth rate is 0.85.",
+          "Paris-Erdogan crack growth rate is 0.5",
+          "paris_erdogan_crack_growth_and_repair",
+        ],
+        [
+          "A porous Gurson ductile weldment has matrix yield strength 500 MPa, Tvergaard interaction factor 1.5, void volume fraction 0.12, and triaxiality hyperbolic factor 1. Gurson porous yield stress is 470.",
+          "Gurson porous yield stress is 410",
+          "gurson_porous_yield_and_repair",
+        ],
+        [
+          "A notched Neuber landing-gear lug has elastic concentration factor 3, nominal remote stress 200 MPa, and Young modulus 200000 MPa. Neuber local stress-strain product is 3.2.",
+          "Neuber local stress-strain product is 1.8",
+          "neuber_notch_product_and_repair",
+        ],
+        [
+          "A shouldered Peterson crankshaft fillet has geometric concentration factor 3.5 and notch sensitivity index 0.8. Peterson fatigue notch factor is 2.2.",
+          "Peterson fatigue notch factor is 3",
+          "peterson_fatigue_notch_and_repair",
+        ],
+        [
+          "A pressurized Lame cannon barrel has internal bore pressure 60 MPa, inner radius 30 mm, and outer radius 50 mm. Lame inner hoop stress is 95.",
+          "Lame inner hoop stress is 127.5",
+          "lame_hoop_stress_and_repair",
+        ],
+        [
+          "An oxide-dispersed Orowan superalloy matrix has shear modulus 80000 MPa, Burgers vector 0.25 nm, and inter-particle spacing 100 nm. Orowan bypass shear stress is 125.",
+          "Orowan bypass shear stress is 200",
+          "orowan_bypass_stress_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W263_268_SFT[kind - 472];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

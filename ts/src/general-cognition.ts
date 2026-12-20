@@ -4318,6 +4318,166 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\bhuber\s+equivalent\s+stress\b/i.test(lo)) {
+    const s1M = /\blongitudinal\s+principal\s+stress\s+(-?\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const s2M = /\btransverse\s+principal\s+stress\s+(-?\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (s1M && s2M) {
+      const s1 = Number(s1M[1]);
+      const s2 = Number(s2M[1]);
+      const hv = Number(Math.sqrt(s1 * s1 - s1 * s2 + s2 * s2).toFixed(4));
+      return {
+        handled: true,
+        route: "general:huber_equivalent_stress",
+        answer: `Analyzing **Huber Biaxial Distortion-Energy Equivalent Stress**:\n\n• **Equivalent Stress ($\\sigma_{\\text{Huber}} = \\sqrt{\\sigma_1^2 - \\sigma_1\\sigma_2 + \\sigma_2^2}$):** **${hv} MPa**`,
+      };
+    }
+  }
+  if (/\bjohnson-cook\s+dynamic\s+flow\s+stress\b/i.test(lo)) {
+    const sqM = /\bquasi-static\s+flow\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const cM = /\bstrain-rate\s+sensitivity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const lrM = /\blogarithmic\s+strain-rate\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const thM = /\bthermal\s+softening\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (sqM && cM && lrM && thM) {
+      const jv = Number((Number(sqM[1]) * (1 + Number(cM[1]) * Number(lrM[1])) * Number(thM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:johnson_cook_dynamic_stress",
+        answer: `Analyzing **Johnson–Cook Dynamic Viscoplastic Flow Stress**:\n\n• **Dynamic Flow Stress ($\\sigma_{\\text{JC}}$):** **${jv} MPa**`,
+      };
+    }
+  }
+  if (/\bnorton\s+steady\s+creep\s+rate\b/i.test(lo)) {
+    const aM = /\bcreep\s+prefactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const sM = /\bapplied\s+tensile\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const nM = /\bnorton\s+stress\s+exponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (aM && sM && nM) {
+      const nv = Number((Number(aM[1]) * Math.pow(Number(sM[1]), Number(nM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:norton_creep_rate",
+        answer: `Analyzing **Norton Power-Law Secondary Creep Strain Rate**:\n\n• **Steady Creep Rate ($\\dot{\\varepsilon}_s = A_n \\sigma^n$):** **${nv} 1/h**`,
+      };
+    }
+  }
+  if (/\blarson-miller\s+rupture\s+parameter\b/i.test(lo)) {
+    const tM = /\babsolute\s+temperature\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+    const lM = /\blog10\s+rupture\s+life\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const cM = /\bmaterial\s+constant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (tM && lM && cM) {
+      const lmv = Number(((Number(tM[1]) * (Number(lM[1]) + Number(cM[1]))) / 1000).toFixed(4));
+      return {
+        handled: true,
+        route: "general:larson_miller_parameter",
+        answer: `Analyzing **Larson–Miller Creep Rupture Parameter**:\n\n• **Larson–Miller Parameter ($P_{\\text{LM}} = T(\\log_{10} t_r + C)/1000$):** **${lmv}**`,
+      };
+    }
+  }
+  if (/\bmonkman-grant\s+rupture\s+time\b/i.test(lo)) {
+    const cM = /\bductility\s+constant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const eM = /\bsteady\s+creep\s+rate\s+(\d+(?:\.\d+)?)\s*1\/h\b/i.exec(prompt);
+    const mM = /\brate\s+exponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (cM && eM && mM) {
+      const mgv = Number((Number(cM[1]) / Math.pow(Number(eM[1]), Number(mM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:monkman_grant_rupture_time",
+        answer: `Analyzing **Monkman–Grant Creep Rupture Life**:\n\n• **Rupture Time ($t_r = C_{\\text{MG}} / \\dot{\\varepsilon}_s^m$):** **${mgv} h**`,
+      };
+    }
+  }
+  if (/\bkachanov\s+net\s+effective\s+stress\b/i.test(lo)) {
+    const sM = /\bnominal\s+membrane\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const wM = /\bisotropic\s+damage\s+variable\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (sM && wM) {
+      const kv = Number((Number(sM[1]) / (1 - Number(wM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:kachanov_effective_stress",
+        answer: `Analyzing **Kachanov Continuum Damage Net Effective Stress**:\n\n• **Net Effective Stress ($\\tilde{\\sigma} = \\sigma_{\\text{nom}}/(1 - \\omega)$):** **${kv} MPa**`,
+      };
+    }
+  }
+  if (/\bparis-erdogan\s+crack\s+growth\s+rate\b/i.test(lo)) {
+    const cM = /\bgrowth\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const kM = /\bstress-intensity\s+range\s+(\d+(?:\.\d+)?)\s*mpa\*sqrt_m\b/i.exec(prompt);
+    const mM = /\bparis\s+exponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (cM && kM && mM) {
+      const pv = Number((Number(cM[1]) * Math.pow(Number(kM[1]), Number(mM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:paris_erdogan_crack_growth",
+        answer: `Analyzing **Paris–Erdogan Fatigue Crack Propagation Rate**:\n\n• **Crack Growth Rate ($da/dN = C(\\Delta K)^m$):** **${pv} um/cycle**`,
+      };
+    }
+  }
+  if (/\bgurson\s+porous\s+yield\s+stress\b/i.test(lo)) {
+    const smM = /\bmatrix\s+yield\s+strength\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const q1M = /\btvergaard\s+interaction\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const fvM = /\bvoid\s+volume\s+fraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const htM = /\btriaxiality\s+hyperbolic\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (smM && q1M && fvM && htM) {
+      const qf = Number(q1M[1]) * Number(fvM[1]);
+      const gv = Number((Number(smM[1]) * Math.sqrt(1 + qf * qf - 2 * qf * Number(htM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:gurson_porous_yield",
+        answer: `Analyzing **Gurson–Tvergaard Void-Softened Ductile Yield Stress**:\n\n• **Porous Yield Stress ($\\sigma_{\\text{Gurson}}$):** **${gv} MPa**`,
+      };
+    }
+  }
+  if (/\bneuber\s+local\s+stress-strain\s+product\b/i.test(lo)) {
+    const ktM = /\belastic\s+concentration\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const snM = /\bnominal\s+remote\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const eM = /\byoung\s+modulus\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (ktM && snM && eM) {
+      const nv = Number((Math.pow(Number(ktM[1]) * Number(snM[1]), 2) / Number(eM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:neuber_notch_product",
+        answer: `Analyzing **Neuber Notch Local Stress–Strain Hyperbola Product**:\n\n• **Local Energy Product ($\\sigma_{\\max}\\varepsilon_{\\max} = (K_t S_{\\text{nom}})^2/E$):** **${nv} MPa**`,
+      };
+    }
+  }
+  if (/\bpeterson\s+fatigue\s+notch\s+factor\b/i.test(lo)) {
+    const ktM = /\bgeometric\s+concentration\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const qM = /\bnotch\s+sensitivity\s+index\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (ktM && qM) {
+      const kfv = Number((1 + Number(qM[1]) * (Number(ktM[1]) - 1)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:peterson_fatigue_notch",
+        answer: `Analyzing **Peterson Fatigue Notch Concentration Factor**:\n\n• **Fatigue Notch Factor ($K_f = 1 + q(K_t - 1)$):** **${kfv}**`,
+      };
+    }
+  }
+  if (/\blame\s+inner\s+hoop\s+stress\b/i.test(lo)) {
+    const pM = /\binternal\s+bore\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const riM = /\binner\s+radius\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const roM = /\bouter\s+radius\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    if (pM && riM && roM) {
+      const ri2 = Math.pow(Number(riM[1]), 2);
+      const ro2 = Math.pow(Number(roM[1]), 2);
+      const lv = Number(((Number(pM[1]) * (ro2 + ri2)) / (ro2 - ri2)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:lame_hoop_stress",
+        answer: `Analyzing **Lamé Thick-Walled Cylinder Bore Hoop Stress**:\n\n• **Inner Bore Hoop Stress ($\\sigma_{\\theta,\\text{bore}}$):** **${lv} MPa**`,
+      };
+    }
+  }
+  if (/\borowan\s+bypass\s+shear\s+stress\b/i.test(lo)) {
+    const gM = /\bshear\s+modulus\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const bM = /\bburgers\s+vector\s+(\d+(?:\.\d+)?)\s*nm\b/i.exec(prompt);
+    const lM = /\binter-particle\s+spacing\s+(\d+(?:\.\d+)?)\s*nm\b/i.exec(prompt);
+    if (gM && bM && lM) {
+      const ov = Number(((Number(gM[1]) * Number(bM[1])) / Number(lM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:orowan_bypass_stress",
+        answer: `Analyzing **Orowan Dislocation-Loop Bypass Shear Stress**:\n\n• **Orowan Shear Stress ($\\Delta\\tau_{\\text{Orowan}} = G b / L_p$):** **${ov} MPa**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

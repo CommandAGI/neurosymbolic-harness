@@ -592,10 +592,26 @@ export async function actOnUnkernelWithHarness({
         !sg.expectedDirectory &&
         !sg.expectedReadFile &&
         !sg.expectedListDir;
-      const posixAdaptedCmd =
+      const rawPosixAdaptedCmd =
         session.os === "windows" && /^\s*cmd(?:\.exe)?\s+\/[cC]\s+/.test(String(sg.command || ""))
           ? `WINEDEBUG=-all wine ${String(sg.command).trim()} 2>/dev/null || sh -c ${JSON.stringify(String(sg.command).replace(/^\s*cmd(?:\.exe)?\s+\/[cC]\s+/i, ""))}`
-          : sg.command;
+          : String(sg.command || "");
+      const pyInlineM = /^\s*(python3?)\s+-c\s+(["'])([\s\S]+)\2\s*$/.exec(rawPosixAdaptedCmd);
+      let posixAdaptedCmd = rawPosixAdaptedCmd;
+      if (pyInlineM) {
+        const pyBin = pyInlineM[1];
+        let pyBody = pyInlineM[3];
+        if (!/[\r\n]/.test(pyBody) && /\\n\s*(?:import|from|for|while|if|def|class|print|return|assert|[a-zA-Z_]\w*\s*[,=])/.test(pyBody)) {
+          pyBody = pyBody.replace(/\\n/g, "\n");
+        }
+        if (/[\r\n]/.test(pyBody)) {
+          const pyB64 = Buffer.from(pyBody, "utf8").toString("base64");
+          posixAdaptedCmd = `${pyBin} -c "import base64; exec(base64.b64decode('${pyB64}').decode())"`;
+        }
+      } else if (/[\r\n]/.test(rawPosixAdaptedCmd)) {
+        const shB64 = Buffer.from(rawPosixAdaptedCmd, "utf8").toString("base64");
+        posixAdaptedCmd = `sh -c "$(printf '%s' '${shB64}' | base64 -d)"`;
+      }
       const effectiveShellCmd = captureGeneralStdout
         ? `{ ${posixAdaptedCmd}; } > /tmp/.dick_last_stdout 2>&1; printf '%s\\n' "$?" > /tmp/.dick_last_rc; cat /tmp/.dick_last_stdout`
         : posixAdaptedCmd;
