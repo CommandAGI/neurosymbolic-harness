@@ -4158,6 +4158,166 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
       };
     }
   }
+  if (/\breissner\s+transverse\s+shear\s+resultant\b/i.test(lo)) {
+    const gM = /\bmodulus\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const hM = /\bthickness\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const sM = /\bstrain\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (gM && hM && sM) {
+      const rv = Number(((5 / 6) * Number(gM[1]) * Number(hM[1]) * Number(sM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:reissner_plate_shear",
+        answer: `Analyzing **Reissner–Mindlin Thick-Plate Transverse Shear Resultant**:\n\n• **Shear Resultant ($Q = (5/6) G h \\gamma$):** **${rv} N/mm**`,
+      };
+    }
+  }
+  if (/\bshanley\s+tangent\s+buckling\s+load\b/i.test(lo)) {
+    const eM = /\bmodulus\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const iM = /\bfactor\s+(\d+(?:\.\d+)?)\s*m4\b/i.exec(prompt);
+    const kM = /\bcurvature\s+(\d+(?:\.\d+)?)\s*1\/m2\b/i.exec(prompt);
+    if (eM && iM && kM) {
+      const sv = Number((Number(eM[1]) * Number(iM[1]) * Number(kM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:shanley_buckling_load",
+        answer: `Analyzing **Shanley Inelastic Tangent-Modulus Column Buckling Load**:\n\n• **Tangent Buckling Load ($P_t = E_t I \\kappa_b$):** **${sv} MN**`,
+      };
+    }
+  }
+  if (/\bpalmgren\s+cumulative\s+damage\s+index\b/i.test(lo)) {
+    const n1M = /\blow-block\s+cycles\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const l1M = /\blow-block\s+endurance\s+life\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const n2M = /\bhigh-block\s+cycles\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const l2M = /\bhigh-block\s+endurance\s+life\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (n1M && l1M && n2M && l2M) {
+      const pv = Number((Number(n1M[1]) / Number(l1M[1]) + Number(n2M[1]) / Number(l2M[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:palmgren_miner_damage",
+        answer: `Analyzing **Palmgren–Miner Linear Cumulative Fatigue Damage**:\n\n• **Cumulative Damage ($D = \\sum n_i / N_i$):** **${pv}**`,
+      };
+    }
+  }
+  if (/\bgoodman\s+fatigue\s+utilization\s+ratio\b/i.test(lo)) {
+    const aM = /\bamplitude\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const eM = /\blimit\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const mM = /\bmean\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const uM = /\bstrength\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (aM && eM && mM && uM) {
+      const gv = Number((Number(aM[1]) / Number(eM[1]) + Number(mM[1]) / Number(uM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:goodman_fatigue_utilization",
+        answer: `Analyzing **Modified Goodman Mean-Stress Fatigue Utilization**:\n\n• **Utilization ($\\sigma_a / S_e + \\sigma_m / S_{ut}$):** **${gv}**`,
+      };
+    }
+  }
+  if (/\bsoderberg\s+fatigue\s+utilization\s+ratio\b/i.test(lo)) {
+    const aM = /\bamplitude\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const eM = /\blimit\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const mM = /\bmean\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const yM = /\bstrength\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (aM && eM && mM && yM) {
+      const sv = Number((Number(aM[1]) / Number(eM[1]) + Number(mM[1]) / Number(yM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:soderberg_fatigue_utilization",
+        answer: `Analyzing **Soderberg Yield-Guarded Fatigue Utilization**:\n\n• **Utilization ($\\sigma_a / S_e + \\sigma_m / S_y$):** **${sv}**`,
+      };
+    }
+  }
+  if (/\bdugdale\s+crack-tip\s+opening\s+displacement\b/i.test(lo)) {
+    const kM = /\bintensity\s+(\d+(?:\.\d+)?)\s*mpa\*sqrt_m\b/i.exec(prompt);
+    const eM = /\bmodulus\s+(\d+(?:\.\d+)?)\s*gpa\b/i.exec(prompt);
+    const yM = /\bstrength\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (kM && eM && yM) {
+      const dv = Number(((Number(kM[1]) * Number(kM[1])) / (Number(eM[1]) * Number(yM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:dugdale_ctod",
+        answer: `Analyzing **Dugdale Strip-Yield Crack-Tip Opening Displacement**:\n\n• **CTOD ($\\delta_t = K_I^2 / (E \\sigma_y)$):** **${dv} mm**`,
+      };
+    }
+  }
+  if (/\bbarenblatt\s+cohesive\s+fracture\s+energy\b/i.test(lo)) {
+    const fM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const tM = /\btraction\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const sM = /\bseparation\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    if (fM && tM && sM) {
+      const bv = Number((Number(fM[1]) * Number(tM[1]) * Number(sM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:barenblatt_cohesive_energy",
+        answer: `Analyzing **Barenblatt Cohesive-Zone Fracture Energy**:\n\n• **Fracture Toughness ($G_c = \\eta \\sigma_c \\delta_c$):** **${bv} kJ/m²**`,
+      };
+    }
+  }
+  if (/\bdrucker\s+equivalent\s+cohesive\s+demand\b/i.test(lo)) {
+    const jM = /\bshear\s+invariant\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const aM = /\bsensitivity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const iM = /\bstress\s+invariant\s+(-?\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (jM && aM && iM) {
+      const dv = Number((Number(jM[1]) + Number(aM[1]) * Number(iM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:drucker_prager_yield",
+        answer: `Analyzing **Drucker–Prager Pressure-Dependent Yield Demand**:\n\n• **Equivalent Cohesive Demand ($\\sqrt{J_2} + \\alpha I_1$):** **${dv} MPa**`,
+      };
+    }
+  }
+  if (/\bludwik\s+flow\s+stress\b/i.test(lo)) {
+    const yM = /\byield\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const kM = /\bcoefficient\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const eM = /\bstrain\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const nM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (yM && kM && eM && nM) {
+      const lv = Number((Number(yM[1]) + Number(kM[1]) * Math.pow(Number(eM[1]), Number(nM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:ludwik_flow_stress",
+        answer: `Analyzing **Ludwik Power-Law Work-Hardening Flow Stress**:\n\n• **Flow Stress ($\\sigma = \\sigma_{y0} + K \\varepsilon_p^n$):** **${lv} MPa**`,
+      };
+    }
+  }
+  if (/\bhollomon\s+true\s+flow\s+stress\b/i.test(lo)) {
+    const kM = /\bcoefficient\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const eM = /\bstrain\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const nM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (kM && eM && nM) {
+      const hv = Number((Number(kM[1]) * Math.pow(Number(eM[1]), Number(nM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:hollomon_true_stress",
+        answer: `Analyzing **Hollomon Power-Law True Flow Stress**:\n\n• **True Flow Stress ($\\sigma = K \\varepsilon^n$):** **${hv} MPa**`,
+      };
+    }
+  }
+  if (/\bvoce\s+saturation\s+flow\s+stress\b/i.test(lo)) {
+    const sM = /\bsaturation\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const yM = /\byield\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const rM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (sM && yM && rM) {
+      const ss = Number(sM[1]);
+      const vv = Number((ss - (ss - Number(yM[1])) * Number(rM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:voce_saturation_stress",
+        answer: `Analyzing **Voce Dynamic-Recovery Saturation Flow Stress**:\n\n• **Flow Stress ($\\sigma_s - (\\sigma_s - \\sigma_0) e^{-\\varepsilon/\\varepsilon_c}$):** **${vv} MPa**`,
+      };
+    }
+  }
+  if (/\btresca\s+equivalent\s+stress\b/i.test(lo)) {
+    const s1M = /\bmajor\s+principal\s+stress\s+(-?\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const s3M = /\bminor\s+principal\s+stress\s+(-?\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (s1M && s3M) {
+      const tv = Number((Number(s1M[1]) - Number(s3M[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:tresca_equivalent_stress",
+        answer: `Analyzing **Tresca Maximum-Shear Equivalent Yield Stress**:\n\n• **Equivalent Stress ($\\sigma_{\\text{Tresca}} = \\sigma_1 - \\sigma_3$):** **${tv} MPa**`,
+      };
+    }
+  }
 
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (

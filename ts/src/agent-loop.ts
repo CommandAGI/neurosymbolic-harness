@@ -279,6 +279,23 @@ function synthesizeGeneralWorkspacePythonModule(prompt: string, explicitFilename
           `if __name__ == "__main__":\n` +
           `    print("${fnName}([10, 20, 30]) =", ${fnName}([10.0, 20.0, 30.0]))\n`,
       };
+    } else if (/^(?:check_|is_|has_|validate_|verify_)/i.test(fnName)) {
+      const isLatency = /latency|ms\b|timeout|rtt/i.test(`${fnName} ${params.join(" ")}`);
+      const condExpr = isLatency ? `0.0 <= ${p0} <= 250.0` : `${p0} >= 0.0`;
+      const sampleArg = isLatency ? "42.0" : "1.0";
+      return {
+        filename: explicitFilename,
+        fnName,
+        description: `health/validation predicate \`${fnName}(${params.join(", ")})\``,
+        code:
+          `${importHeader}def ${fnName}(${effectiveSig}) -> str:\n` +
+          `    return "ok" if (${condExpr}) else "alert"\n\n` +
+          `if __name__ == "__main__":\n` +
+          `    print(f"${fnName}(${sampleArg}) = {${fnName}(${sampleArg})}")\n`,
+      };
+    } else if (explicitFilename) {
+      const sumExpr = params.join(" + ");
+      bodyLines = [`    return ${sumExpr}`];
     }
 
     if (bodyLines) {

@@ -6068,6 +6068,331 @@ function trySolveContinuousLyapunovEquation(prompt) {
             `• **Frobenius Residual Verification:** $\\|${isControllability ? "A P + P A^\\top" : "A^\\top P + P A"} + Q\\|_F = ${frobErr.toExponential(2)}$`,
     };
 }
+function trySolveSylvesterMatrixEquation(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) || !/\bsylvester\s+(?:matrix\s+)?equation\b/i.test(lo))
+        return null;
+    const allMats = [
+        ...prompt.matchAll(/\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])*)\s*\]/g),
+    ].map((mm) => [...mm[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim()))));
+    if (allMats.length < 3)
+        return null;
+    const [A, B, C] = allMats;
+    const m = A.length;
+    const n = B.length;
+    if (m < 1 ||
+        n < 1 ||
+        m > 6 ||
+        n > 6 ||
+        A.some((r) => r.length !== m || r.some((v) => !Number.isFinite(v))) ||
+        B.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))) ||
+        C.length !== m ||
+        C.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v)))) {
+        return null;
+    }
+    const signB = /\ba\s*\*?\s*x\s*-\s*x\s*\*?\s*b\s*=/i.test(prompt) ? -1 : 1;
+    const dim = m * n;
+    const K = Array.from({ length: dim }, () => new Array(dim).fill(0));
+    const rhs = new Array(dim).fill(0);
+    for (let i = 0; i < m; i++) {
+        for (let j = 0; j < n; j++) {
+            const rIdx = i * n + j;
+            rhs[rIdx] = C[i][j];
+            for (let k = 0; k < m; k++)
+                K[rIdx][k * n + j] += A[i][k];
+            for (let l = 0; l < n; l++)
+                K[rIdx][i * n + l] += signB * B[l][j];
+        }
+    }
+    const vecX = solveDenseLinearSystem(K, rhs);
+    if (!vecX) {
+        return {
+            handled: true,
+            route: "math:sylvester_singular",
+            answer: `**Singular Sylvester Operator** — $A$ and ${signB > 0 ? "$-B$" : "$B$"} share a common eigenvalue, so $A X ${signB > 0 ? "+" : "-"} X B = C$ does not admit a unique solution.`,
+        };
+    }
+    const X = Array.from({ length: m }, (_, i) => Array.from({ length: n }, (__, j) => vecX[i * n + j]));
+    let resSq = 0;
+    for (let i = 0; i < m; i++) {
+        for (let j = 0; j < n; j++) {
+            let lhs = 0;
+            for (let k = 0; k < m; k++)
+                lhs += A[i][k] * X[k][j];
+            for (let l = 0; l < n; l++)
+                lhs += signB * X[i][l] * B[l][j];
+            const d = lhs - C[i][j];
+            resSq += d * d;
+        }
+    }
+    const frobErr = Math.sqrt(resSq);
+    if (frobErr > 1e-8)
+        return null;
+    const xDisp = `[${X.map((row) => `[${row.map(formatNumOrRational).join(", ")}]`).join(", ")}]`;
+    return {
+        handled: true,
+        route: "math:sylvester_matrix_equation",
+        answer: `**Sylvester Matrix Equation Solution** ($A X ${signB > 0 ? "+" : "-"} X B = C$):\n\n` +
+            `• **$X =$** **\`${xDisp}\`**\n` +
+            `• **Frobenius Residual Verification:** $\\|A X ${signB > 0 ? "+" : "-"} X B - C\\|_F = ${frobErr.toExponential(2)}$`,
+    };
+}
+function trySolveZeroSumMatrixGame(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) ||
+        !(/\bzero[-\s]+sum\b/i.test(lo) || /\bpayoff\s+matrix\b/i.test(lo) || /\bminimax\s+game\b/i.test(lo)) ||
+        !(/\bnash\b|\bminimax\b|\bsaddle\b|\bgame\s+value\b|\bmixed\s+strateg/i.test(lo))) {
+        return null;
+    }
+    const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const M = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const m = M.length;
+    const n = M[0]?.length ?? 0;
+    if (m < 2 || n < 2 || m > 8 || n > 8 || M.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))))
+        return null;
+    // Check pure-strategy saddle point: max_i min_j M_ij == min_j max_i M_ij
+    const rowMins = M.map((r) => Math.min(...r));
+    const colMaxs = Array.from({ length: n }, (_, j) => Math.max(...M.map((r) => r[j])));
+    const maximin = Math.max(...rowMins);
+    const minimax = Math.min(...colMaxs);
+    const hasPureSaddle = Math.abs(maximin - minimax) < 1e-10;
+    // Shift payoff matrix by s so every entry M'_ij >= 2 > 0 => shifted game value v' > 0
+    const minEntry = Math.min(...M.flat());
+    const shift = minEntry < 2 ? 2 - minEntry : 0;
+    const Ms = M.map((r) => r.map((v) => v + shift));
+    // Column player LP: Maximize sum_{j=0}^{n-1} y_j subject to Ms * y <= 1, y >= 0
+    // Standard 1-phase Simplex tableau: m rows, n decision cols + m slack cols + 1 RHS col
+    const totalCols = n + m;
+    const tab = Array.from({ length: m + 1 }, () => new Array(totalCols + 1).fill(0));
+    const basis = new Array(m).fill(0);
+    for (let i = 0; i < m; i++) {
+        for (let j = 0; j < n; j++)
+            tab[i][j] = Ms[i][j];
+        tab[i][n + i] = 1;
+        tab[i][totalCols] = 1;
+        basis[i] = n + i;
+    }
+    for (let j = 0; j < n; j++)
+        tab[m][j] = -1;
+    for (let iter = 0; iter < 300; iter++) {
+        let enter = -1;
+        for (let j = 0; j < totalCols; j++) {
+            if (tab[m][j] < -1e-10) {
+                enter = j;
+                break;
+            }
+        }
+        if (enter < 0)
+            break;
+        let leave = -1;
+        let bestRatio = Infinity;
+        for (let i = 0; i < m; i++) {
+            if (tab[i][enter] > 1e-10) {
+                const ratio = tab[i][totalCols] / tab[i][enter];
+                if (ratio < bestRatio - 1e-11 || (Math.abs(ratio - bestRatio) <= 1e-11 && (leave < 0 || basis[i] < basis[leave]))) {
+                    bestRatio = ratio;
+                    leave = i;
+                }
+            }
+        }
+        if (leave < 0)
+            return null;
+        const pv = tab[leave][enter];
+        for (let c = 0; c <= totalCols; c++)
+            tab[leave][c] /= pv;
+        for (let r = 0; r <= m; r++) {
+            if (r === leave)
+                continue;
+            const f = tab[r][enter];
+            if (Math.abs(f) < 1e-15)
+                continue;
+            for (let c = 0; c <= totalCols; c++)
+                tab[r][c] -= f * tab[leave][c];
+        }
+        basis[leave] = enter;
+    }
+    const sumY = tab[m][totalCols];
+    if (!(sumY > 1e-12))
+        return null;
+    const vShifted = 1 / sumY;
+    const gameVal = vShifted - shift;
+    const yVec = new Array(n).fill(0);
+    for (let i = 0; i < m; i++) {
+        if (basis[i] < n)
+            yVec[basis[i]] = Math.max(0, tab[i][totalCols]);
+    }
+    const qCol = yVec.map((yj) => yj * vShifted);
+    const pRow = Array.from({ length: m }, (_, i) => Math.max(0, tab[m][n + i]) * vShifted);
+    // Fail-closed von Neumann Minimax Duality verification
+    const pSumErr = Math.abs(pRow.reduce((a, b) => a + b, 0) - 1);
+    const qSumErr = Math.abs(qCol.reduce((a, b) => a + b, 0) - 1);
+    const colPayoffs = Array.from({ length: n }, (_, j) => pRow.reduce((acc, pi, i) => acc + pi * M[i][j], 0));
+    const rowPayoffs = Array.from({ length: m }, (_, i) => qCol.reduce((acc, qj, j) => acc + qj * M[i][j], 0));
+    const rowGuarantee = Math.min(...colPayoffs);
+    const colCap = Math.max(...rowPayoffs);
+    const dualityGap = Math.abs(colCap - rowGuarantee);
+    if (pSumErr > 1e-6 || qSumErr > 1e-6 || dualityGap > 1e-6)
+        return null;
+    const pDisp = `[${pRow.map(formatNumOrRational).join(", ")}]`;
+    const qDisp = `[${qCol.map(formatNumOrRational).join(", ")}]`;
+    return {
+        handled: true,
+        route: "math:zero_sum_matrix_game",
+        answer: `**Two-Player Zero-Sum Matrix Game Equilibrium** (von Neumann Minimax):\n\n` +
+            `• **Minimax Game Value ($v^*$):** **${formatNumOrRational(gameVal)}** (${hasPureSaddle ? "pure saddle point exists" : "strictly mixed equilibrium — no pure saddle point"})\n` +
+            `• **Row Player Maximin Strategy ($p^*$):** **\`${pDisp}\`**\n` +
+            `• **Column Player Minimax Strategy ($q^*$):** **\`${qDisp}\`**\n` +
+            `• **Minimax Duality Verification:** $\\underline{v} = ${formatNumOrRational(rowGuarantee)}, \\; \\overline{v} = ${formatNumOrRational(colCap)}, \\; |\\overline{v} - \\underline{v}| = ${dualityGap.toExponential(2)}$`,
+    };
+}
+function invertSmallDenseMatrix(M) {
+    const n = M.length;
+    const cols = [];
+    for (let j = 0; j < n; j++) {
+        const ej = Array.from({ length: n }, (_, i) => (i === j ? 1 : 0));
+        const col = solveDenseLinearSystem(M, ej);
+        if (!col)
+            return null;
+        cols.push(col);
+    }
+    return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => cols[j][i]));
+}
+function solveContinuousLyapunovInternal(A, Q, isControllability) {
+    const n = A.length;
+    const dim = n * n;
+    const K = Array.from({ length: dim }, () => new Array(dim).fill(0));
+    const rhs = new Array(dim).fill(0);
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            const rIdx = i * n + j;
+            rhs[rIdx] = -Q[i][j];
+            for (let k = 0; k < n; k++) {
+                if (isControllability) {
+                    K[rIdx][k * n + j] += A[i][k];
+                    K[rIdx][i * n + k] += A[j][k];
+                }
+                else {
+                    K[rIdx][k * n + j] += A[k][i];
+                    K[rIdx][i * n + k] += A[k][j];
+                }
+            }
+        }
+    }
+    const vecP = solveDenseLinearSystem(K, rhs);
+    if (!vecP)
+        return null;
+    return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => vecP[i * n + j]));
+}
+function trySolveContinuousAlgebraicRiccati(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem)\b/i.test(lo) || !/\b(?:algebraic\s+riccati|riccati\s+equation|\bcare\b)\b/i.test(lo)) {
+        return null;
+    }
+    const allMats = [
+        ...prompt.matchAll(/\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])*)\s*\]/g),
+    ].map((mm) => [...mm[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim()))));
+    if (allMats.length < 3)
+        return null;
+    const [A, Braw, Q] = allMats;
+    const n = A.length;
+    if (n < 1 || n > 4 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))))
+        return null;
+    // Allow B as [[0], [1]] (n x p) OR [[0, 1]] (1 x n column shorthand when n >= 2)
+    const B = Braw.length === n
+        ? Braw
+        : Braw.length === 1 && Braw[0].length === n
+            ? Braw[0].map((v) => [v])
+            : [];
+    const p = B[0]?.length ?? 0;
+    if (B.length !== n || p < 1 || p > 4 || B.some((r) => r.length !== p || r.some((v) => !Number.isFinite(v))))
+        return null;
+    if (Q.length !== n || Q.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))))
+        return null;
+    const R = allMats.length >= 4 && allMats[3].length === p && allMats[3].every((r) => r.length === p)
+        ? allMats[3]
+        : Array.from({ length: p }, (_, i) => Array.from({ length: p }, (__, j) => (i === j ? 1 : 0)));
+    const Rinv = invertSmallDenseMatrix(R);
+    if (!Rinv)
+        return null;
+    const matMul = (X, Y) => Array.from({ length: X.length }, (_, i) => Array.from({ length: Y[0].length }, (__, j) => X[i].reduce((acc, xik, k) => acc + xik * Y[k][j], 0)));
+    const matTrans = (X) => Array.from({ length: X[0].length }, (_, i) => Array.from({ length: X.length }, (__, j) => X[j][i]));
+    // Bass (1967) Controllability Stabilization: choose shift alpha > ||A||_F + 1 so -(A + alpha I) is anti-Hurwitz;
+    // solve (A + alpha I) Z + Z (A + alpha I)^T = 2 B R^-1 B^T => K_0 = R^-1 B^T Z^-1 makes (A - B K_0) strictly Hurwitz!
+    const frobA = Math.sqrt(A.reduce((s, r) => s + r.reduce((ss, v) => ss + v * v, 0), 0));
+    const alpha = frobA + 2.0;
+    const Ashift = A.map((r, i) => r.map((v, j) => -(v + (i === j ? alpha : 0))));
+    const BRinvBt = matMul(matMul(B, Rinv), matTrans(B));
+    const twoBRinvBt = BRinvBt.map((r) => r.map((v) => 2 * v));
+    const Z = solveContinuousLyapunovInternal(Ashift, twoBRinvBt, true);
+    if (!Z)
+        return null;
+    const Zinv = invertSmallDenseMatrix(Z);
+    if (!Zinv)
+        return null;
+    let K = matMul(matMul(Rinv, matTrans(B)), Zinv);
+    let P = null;
+    for (let iter = 0; iter < 30; iter++) {
+        const BK = matMul(B, K);
+        const Acl = A.map((r, i) => r.map((v, j) => v - BK[i][j]));
+        const KtRK = matMul(matMul(matTrans(K), R), K);
+        const Qaug = Q.map((r, i) => r.map((v, j) => 0.5 * (v + Q[j][i]) + KtRK[i][j]));
+        const Pnext = solveContinuousLyapunovInternal(Acl, Qaug, false);
+        if (!Pnext)
+            return null;
+        P = Pnext.map((r, i) => r.map((v, j) => 0.5 * (v + Pnext[j][i])));
+        K = matMul(matMul(Rinv, matTrans(B)), P);
+    }
+    if (!P)
+        return null;
+    // Fail-closed CARE residual check ||A^T P + P A - P B R^-1 B^T P + Q||_F
+    const AtP = matMul(matTrans(A), P);
+    const PA = matMul(P, A);
+    const PBRBtP = matMul(matMul(P, BRinvBt), P);
+    let resSq = 0;
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            const r = AtP[i][j] + PA[i][j] - PBRBtP[i][j] + Q[i][j];
+            resSq += r * r;
+        }
+    }
+    const careErr = Math.sqrt(resSq);
+    if (careErr > 1e-7)
+        return null;
+    // Check positive definiteness P > 0 via Cholesky pivots
+    let isSpd = true;
+    const L = Array.from({ length: n }, () => new Array(n).fill(0));
+    for (let i = 0; i < n && isSpd; i++) {
+        for (let j = 0; j <= i; j++) {
+            let s = P[i][j];
+            for (let k = 0; k < j; k++)
+                s -= L[i][k] * L[j][k];
+            if (i === j) {
+                if (s <= 1e-9) {
+                    isSpd = false;
+                    break;
+                }
+                L[i][i] = Math.sqrt(s);
+            }
+            else {
+                L[i][j] = s / L[j][j];
+            }
+        }
+    }
+    if (!isSpd)
+        return null;
+    const pDisp = `[${P.map((row) => `[${row.map(formatNumOrRational).join(", ")}]`).join(", ")}]`;
+    const kDisp = `[${K.map((row) => `[${row.map(formatNumOrRational).join(", ")}]`).join(", ")}]`;
+    return {
+        handled: true,
+        route: "math:continuous_algebraic_riccati",
+        answer: `**Continuous-Time Algebraic Riccati (CARE / LQR) Solution** ($A^\\top P + P A - P B R^{-1} B^\\top P + Q = 0$):\n\n` +
+            `• **Stabilizing Riccati Matrix ($P \\succ 0$):** **\`${pDisp}\`**\n` +
+            `• **Optimal LQR Feedback Gain ($K = R^{-1} B^\\top P$):** **\`${kDisp}\`**\n` +
+            `• **CARE Residual Verification:** $\\|A^\\top P + P A - P B R^{-1} B^\\top P + Q\\|_F = ${careErr.toExponential(2)}$`,
+    };
+}
 function trySolveOverdeterminedLeastSquares(prompt) {
     const lo = prompt.toLowerCase();
     if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
@@ -6821,6 +7146,15 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const lyapHit = trySolveContinuousLyapunovEquation(prompt);
     if (lyapHit)
         return lyapHit;
+    const sylvHit = trySolveSylvesterMatrixEquation(prompt);
+    if (sylvHit)
+        return sylvHit;
+    const gameHit = trySolveZeroSumMatrixGame(prompt);
+    if (gameHit)
+        return gameHit;
+    const careHit = trySolveContinuousAlgebraicRiccati(prompt);
+    if (careHit)
+        return careHit;
     const matNxNHit = trySolveMatrixNxNDetInvEig(prompt);
     if (matNxNHit)
         return matNxNHit;

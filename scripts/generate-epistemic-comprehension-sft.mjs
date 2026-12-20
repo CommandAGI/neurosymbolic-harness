@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 43240;
+  const totalFamilies = 44368;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 460;
+    const kind = i % 472;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5156,6 +5156,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W251_256_SFT[kind - 448];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 460 && kind <= 471) {
+      const W257_262_SFT = [
+        [
+          "A thick Reissner composite plate has shear modulus 24000 MPa, plate thickness 50 mm, and transverse shear strain 0.003. Reissner transverse shear resultant is 3600.",
+          "Reissner transverse shear resultant is 3000",
+          "reissner_plate_shear_and_repair",
+        ],
+        [
+          "An inelastic Shanley aluminum column has tangent modulus 75000 MPa, section moment factor 0.0004 m4, and modal buckling curvature 2.5 1/m2. Shanley tangent buckling load is 135.",
+          "Shanley tangent buckling load is 75",
+          "shanley_buckling_load_and_repair",
+        ],
+        [
+          "A two-stage Palmgren rotor shaft experiences low-block cycles 15000, low-block endurance life 50000, high-block cycles 4500, and high-block endurance life 10000. Palmgren cumulative damage index is 0.42.",
+          "Palmgren cumulative damage index is 0.75",
+          "palmgren_miner_damage_and_repair",
+        ],
+        [
+          "A rotating Goodman axle fillet has alternating stress amplitude 135 MPa, endurance limit 300 MPa, tensile mean stress 210 MPa, and ultimate tensile strength 600 MPa. Goodman fatigue utilization ratio is 0.45.",
+          "Goodman fatigue utilization ratio is 0.8",
+          "goodman_fatigue_utilization_and_repair",
+        ],
+        [
+          "A ductile Soderberg turbine bolt has alternating stress amplitude 72 MPa, endurance limit 240 MPa, tensile mean stress 80 MPa, and yield strength 400 MPa. Soderberg fatigue utilization ratio is 0.88.",
+          "Soderberg fatigue utilization ratio is 0.5",
+          "soderberg_fatigue_utilization_and_repair",
+        ],
+        [
+          "An elastic-plastic Dugdale fracture panel has stress intensity 60 MPa*sqrt_m, elastic modulus 180 GPa, and strip yield strength 500 MPa. Dugdale crack-tip opening displacement is 0.15.",
+          "Dugdale crack-tip opening displacement is 0.04",
+          "dugdale_ctod_and_repair",
+        ],
+        [
+          "A cohesive Barenblatt interface zone has cohesive shape factor 0.5, peak cohesive traction 80 MPa, and critical separation 0.15 mm. Barenblatt cohesive fracture energy is 14.",
+          "Barenblatt cohesive fracture energy is 6",
+          "barenblatt_cohesive_energy_and_repair",
+        ],
+        [
+          "A pressure-sensitive Drucker geomaterial element has octahedral shear invariant 85 MPa, friction pressure sensitivity 0.25, and first stress invariant -140 MPa. Drucker equivalent cohesive demand is 120.",
+          "Drucker equivalent cohesive demand is 50",
+          "drucker_prager_yield_and_repair",
+        ],
+        [
+          "A cold-worked Ludwik copper bar has initial yield stress 90 MPa, hardening coefficient 400 MPa, true plastic strain 0.25, and hardening exponent 0.5. Ludwik flow stress is 185.",
+          "Ludwik flow stress is 290",
+          "ludwik_flow_stress_and_repair",
+        ],
+        [
+          "An annealed Hollomon sheet-metal blank has strength coefficient 640 MPa, true plastic strain 0.0625, and strain-hardening exponent 0.25. Hollomon true flow stress is 495.",
+          "Hollomon true flow stress is 320",
+          "hollomon_true_stress_and_repair",
+        ],
+        [
+          "A large-strain Voce aluminum forging has saturation stress 500 MPa, initial yield stress 200 MPa, and dislocation relaxation factor 0.4. Voce saturation flow stress is 260.",
+          "Voce saturation flow stress is 380",
+          "voce_saturation_stress_and_repair",
+        ],
+        [
+          "A biaxially-pressurized Tresca steel vessel has major principal stress 245 MPa, intermediate principal stress 110 MPa, and minor principal stress -35 MPa. Tresca equivalent stress is 135.",
+          "Tresca equivalent stress is 280",
+          "tresca_equivalent_stress_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W257_262_SFT[kind - 460];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

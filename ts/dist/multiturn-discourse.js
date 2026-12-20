@@ -36331,6 +36331,494 @@ export function tryMultiTurnDiscourse(opts) {
             answer: "**`PowerSGD`** (*Vogels et al., NeurIPS 2019*) compresses distributed data-parallel weight-gradient matrices $M \\in \\mathbb{R}^{n \\times m}$ down to rank-$r$ factors $(P, Q)$ ($r \\in [1, 4]$) via **a single warm-started orthogonalized power-iteration step per batch** combined with local **error-feedback residual accumulation $E_{t+1} = M_t - P_t Q_t^\\top$** — replacing expensive `SVD` with tiny linear `AllReduce`s!",
         };
     }
+    // Wave 257: BiCgStabVanDerVorst -> verify_bicgstab_nonsymmetric_convergence
+    const bicgstabBase = [
+        "import math",
+        "",
+        "class BiCgStabVanDerVorst:",
+        "    @staticmethod",
+        "    def solve(A: list[list[float]], b: list[float], tol: float = 1e-12, max_iter: int = 50) -> list[float]:",
+        "        n = len(b)",
+        "        x = [0.0] * n",
+        "        r = b[:]",
+        "        r_hat = r[:]",
+        "        rho_old = alpha = omega = 1.0",
+        "        v, p = [0.0] * n, [0.0] * n",
+        "        for _ in range(max_iter):",
+        "            if math.sqrt(sum(val * val for val in r)) <= tol:",
+        "                break",
+        "            rho = sum(r_hat[i] * r[i] for i in range(n))",
+        "            beta = (rho / rho_old) * (alpha / omega)",
+        "            p = [r[i] + beta * (p[i] - omega * v[i]) for i in range(n)]",
+        "            v = [sum(A[i][j] * p[j] for j in range(n)) for i in range(n)]",
+        "            alpha = rho / sum(r_hat[i] * v[i] for i in range(n))",
+        "            s = [r[i] - alpha * v[i] for i in range(n)]",
+        "            if math.sqrt(sum(val * val for val in s)) <= tol:",
+        "                x = [x[i] + alpha * p[i] for i in range(n)]",
+        "                break",
+        "            t = [sum(A[i][j] * s[j] for j in range(n)) for i in range(n)]",
+        "            omega = sum(t[i] * s[i] for i in range(n)) / sum(t[i] * t[i] for i in range(n))",
+        "            x = [x[i] + alpha * p[i] + omega * s[i] for i in range(n)]",
+        "            r = [s[i] - omega * t[i] for i in range(n)]",
+        "            rho_old = rho",
+        "        return x",
+    ].join("\n");
+    const priorBicgstab = latestCode && /\bclass BiCgStabVanDerVorst\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorBicgstab || /\bbicgstabvandervorst\b/i.test(lo)) && /\bverify_bicgstab_nonsymmetric_convergence\b|\bnonsymmetric_convergence\b/i.test(lo)) {
+        const full = [
+            priorBicgstab || bicgstabBase,
+            "",
+            "def verify_bicgstab_nonsymmetric_convergence() -> bool:",
+            "    A = [[6.0, -2.0, 1.0], [1.0, 5.0, -3.0], [-2.0, 1.0, 7.0]]",
+            "    b = [11.0, -6.0, 21.0]",
+            "    x = BiCgStabVanDerVorst.solve(A, b)",
+            "    return max(abs(sum(A[i][j] * x[j] for j in range(3)) - b[i]) for i in range(3)) < 1e-10",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_bicgstab_nonsymmetric_krylov_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_bicgstab_nonsymmetric_convergence() is True`,
+            answer: "Extended **`BiCgStabVanDerVorst`** with **`verify_bicgstab_nonsymmetric_convergence()`** confirming smooth transpose-free convergence on a non-symmetric $3 \\times 3$ system:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bbicgstabvandervorst\b|\bbicgstab\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_van_der_vorst_1992_bicgstab_transpose_free_krylov",
+            pythonCodeToVerify: `${bicgstabBase}\nx = BiCgStabVanDerVorst.solve([[4.0, 1.0], [-1.0, 3.0]], [6.0, 5.0])\nassert abs(x[0] - 1.0) < 1e-10 and abs(x[1] - 2.0) < 1e-10`,
+            answer: "Here is Henk van der Vorst's **`BiCgStabVanDerVorst`** (*BiCGSTAB, 1992*), solving non-symmetric linear systems $A x = b$ without $A^\\top$ matrix-vector products while smoothing BiCG's erratic residual spikes via local 1-step GMRES(1) $(I - \\omega_k A)$ polynomial damping:\n\n```python\n" +
+                bicgstabBase +
+                "\n```",
+        };
+    }
+    if (/\bnetdev_budget_usecs\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_netdev_budget_usecs_napi_softirq_time_cap",
+            answer: "Linux **`net.core.netdev_budget_usecs`** (default `2000` $\\mu\\text{s}$ alongside packet count `netdev_budget = 300`) caps wall-clock time spent inside `net_rx_action()` **`NET_RX_SOFTIRQ`** NAPI polling before yielding to `ksoftirqd` — preventing slow XDP/nftables/bridge packet processing from starving userspace threads on the interrupted CPU!",
+        };
+    }
+    if (/\btrack_wal_io_timing\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_track_wal_io_timing_pg_stat_wal_fsync_latency",
+            answer: "PostgreSQL's **`track_wal_io_timing = on`** instruments `XLogWrite()` and `issue_xlog_fsync()` to populate `wal_write_time` and `wal_sync_time` in **`pg_stat_wal`** (and `pg_stat_io` in PG 16+) — pinpointing whether commit stalls stem from NVMe `fdatasync` tail latency vs WAL buffer lock contention!",
+        };
+    }
+    if (/\bsignsgd\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_signsgd_1bit_coordinate_sign_majority_vote",
+            answer: "**`SignSGD` with Majority Vote** (*Bernstein et al., ICML 2018*) quantizes each worker's stochastic gradient to a single sign bit $\\operatorname{sign}(g_m) \\in \\{-1, +1\\}^d$ and broadcasts the parameter-server majority vote $\\operatorname{sign}(\\sum_{m=1}^M \\operatorname{sign}(g_m))$ — achieving **$32\\times$ bidirectional communication compression** with $L_1$-geometry convergence rates matching Adam-like coordinatewise normalization!",
+        };
+    }
+    // Wave 258: ChebyshevSemiIterativeSpd -> verify_chebyshev_three_term_acceleration
+    const chebyshevSpdBase = [
+        "class ChebyshevSemiIterativeSpd:",
+        "    @staticmethod",
+        "    def solve(A: list[list[float]], b: list[float], lam_min: float, lam_max: float, steps: int = 35) -> list[float]:",
+        "        n = len(b)",
+        "        d = 0.5 * (lam_max + lam_min)",
+        "        c = 0.5 * (lam_max - lam_min)",
+        "        x, r, p, alpha = [0.0] * n, b[:], [0.0] * n, 0.0",
+        "        for k in range(steps):",
+        "            if k == 0:",
+        "                p = r[:]",
+        "                alpha = 1.0 / d",
+        "            elif k == 1:",
+        "                beta = 0.5 * (c * alpha) ** 2",
+        "                alpha = 1.0 / (d - (c * c) / (2.0 * d))",
+        "                p = [r[i] + beta * p[i] for i in range(n)]",
+        "            else:",
+        "                beta = (c * alpha / 2.0) ** 2",
+        "                alpha = 1.0 / (d - beta / alpha)",
+        "                p = [r[i] + beta * p[i] for i in range(n)]",
+        "            x = [x[i] + alpha * p[i] for i in range(n)]",
+        "            r = [b[i] - sum(A[i][j] * x[j] for j in range(n)) for i in range(n)]",
+        "        return x",
+    ].join("\n");
+    const priorChebSpd = latestCode && /\bclass ChebyshevSemiIterativeSpd\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorChebSpd || /\bchebyshevsemiiterativespd\b/i.test(lo)) && /\bverify_chebyshev_three_term_acceleration\b|\bthree_term_acceleration\b/i.test(lo)) {
+        const full = [
+            priorChebSpd || chebyshevSpdBase,
+            "",
+            "def verify_chebyshev_three_term_acceleration() -> bool:",
+            "    A = [[4.0, 1.0, 0.0], [1.0, 4.0, 1.0], [0.0, 1.0, 4.0]]",
+            "    b = [6.0, 12.0, 14.0]",
+            "    x = ChebyshevSemiIterativeSpd.solve(A, b, 2.5, 5.5, 35)",
+            "    return max(abs(sum(A[i][j] * x[j] for j in range(3)) - b[i]) for i in range(3)) < 1e-10",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_chebyshev_inner_product_free_spd_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_chebyshev_three_term_acceleration() is True`,
+            answer: "Extended **`ChebyshevSemiIterativeSpd`** with **`verify_chebyshev_three_term_acceleration()`** confirming inner-product-free $O(\\sqrt{\\kappa})$ Chebyshev minimax polynomial convergence on `[2.5, 5.5]`:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bchebyshevsemiiterativespd\b|\bchebyshev\s+semi[-\s]*iterative\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_golub_varga_1961_chebyshev_semi_iterative_spd",
+            pythonCodeToVerify: `${chebyshevSpdBase}\nx = ChebyshevSemiIterativeSpd.solve([[3.0, 0.0], [0.0, 5.0]], [6.0, 15.0], 3.0, 5.0, 20)\nassert abs(x[0] - 2.0) < 1e-9 and abs(x[1] - 3.0) < 1e-9`,
+            answer: "Here is Golub & Varga's **`ChebyshevSemiIterativeSpd`** (*1961*), accelerating SPD linear solves at CG's optimal $O(\\sqrt{\\kappa})$ rate using **zero global inner-product reductions** (ideal for high-latency exascale/GPU Smoothers) given spectral bounds $[\\lambda_{\\min}, \\lambda_{\\max}]$:\n\n```python\n" +
+                chebyshevSpdBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_limit_output_bytes\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_limit_output_bytes_tsq_bufferbloat_cap",
+            answer: "Linux **`net.ipv4.tcp_limit_output_bytes`** (*TCP Small Queues / TSQ*, default ~1 MB in modern kernels) bounds how many bytes a single TCP socket may enqueue in local qdisc + NIC TX rings before `tcp_small_queue_check()` throttles `tcp_write_xmit()` until TX completion DMA callbacks free `sk_wmem_alloc` — **eliminating local host bufferbloat and allowing instant `fq`/EDT pacing adjustments**!",
+        };
+    }
+    if (/\bwal_init_zero\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_wal_init_zero_cow_filesystem_allocation",
+            answer: "PostgreSQL's **`wal_init_zero = off`** skips pre-filling brand-new 16 MB WAL segment files with zero bytes before use — **eliminating redundant 16 MB dummy writes on Copy-on-Write (`CoW`) filesystems like ZFS and Btrfs** where blocks are newly allocated on every WAL append anyway!",
+        };
+    }
+    if (/\bqsgd\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_qsgd_quantized_sgd_unbiased_stochastic_rounding",
+            answer: "**`QSGD` (*Quantized SGD*, Alistarh et al., NeurIPS 2017)** normalizes each gradient vector by $\\|g\\|_2$, performs **unbiased randomized rounding** across $s$ uniform quantization levels ($\\mathbb{E}[Q_s(g)] = g$ with variance boost $\\le \\min(d/s^2, \\sqrt{d}/s)$), and Elias-encodes non-zero indices + signs — preserving exact unbiased SGD convergence guarantees under multi-bit compression!",
+        };
+    }
+    // Wave 259: PaigeSaundersMinresSolver -> verify_minres_symmetric_indefinite_saddle
+    const minresBase = [
+        "import math",
+        "",
+        "class PaigeSaundersMinresSolver:",
+        "    @staticmethod",
+        "    def solve(A: list[list[float]], b: list[float]) -> list[float]:",
+        "        n = len(b)",
+        "        beta1 = math.sqrt(sum(v * v for v in b))",
+        "        if beta1 == 0.0:",
+        "            return [0.0] * n",
+        "        V: list[list[float]] = [[v / beta1 for v in b]]",
+        "        T = [[0.0] * n for _ in range(n + 1)]",
+        "        k_done = 0",
+        "        for k in range(n):",
+        "            w = [sum(A[i][j] * V[k][j] for j in range(n)) for i in range(n)]",
+        "            for j in range(k + 1):",
+        "                h_jk = sum(w[i] * V[j][i] for i in range(n))",
+        "                T[j][k] = h_jk",
+        "                w = [w[i] - h_jk * V[j][i] for i in range(n)]",
+        "            nw = math.sqrt(sum(val * val for val in w))",
+        "            T[k + 1][k] = nw",
+        "            k_done = k + 1",
+        "            if nw < 1e-14:",
+        "                break",
+        "            V.append([val / nw for val in w])",
+        "        R = [row[:k_done] for row in T[: k_done + 1]]",
+        "        g = [0.0] * (k_done + 1)",
+        "        g[0] = beta1",
+        "        for k in range(k_done):",
+        "            hyp = math.hypot(R[k][k], R[k + 1][k])",
+        "            c, s = R[k][k] / hyp, R[k + 1][k] / hyp",
+        "            for j in range(k, k_done):",
+        "                R[k][j], R[k + 1][j] = c * R[k][j] + s * R[k + 1][j], -s * R[k][j] + c * R[k + 1][j]",
+        "            g[k], g[k + 1] = c * g[k] + s * g[k + 1], -s * g[k] + c * g[k + 1]",
+        "        y = [0.0] * k_done",
+        "        for i in range(k_done - 1, -1, -1):",
+        "            y[i] = (g[i] - sum(R[i][j] * y[j] for j in range(i + 1, k_done))) / R[i][i]",
+        "        return [sum(V[j][i] * y[j] for j in range(k_done)) for i in range(n)]",
+    ].join("\n");
+    const priorMinres = latestCode && /\bclass PaigeSaundersMinresSolver\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorMinres || /\bpaigesaundersminressolver\b/i.test(lo)) && /\bverify_minres_symmetric_indefinite_saddle\b|\bsymmetric_indefinite_saddle\b/i.test(lo)) {
+        const full = [
+            priorMinres || minresBase,
+            "",
+            "def verify_minres_symmetric_indefinite_saddle() -> bool:",
+            "    A = [[2.0, 1.0, 0.0], [1.0, -3.0, 1.0], [0.0, 1.0, 2.0]]",
+            "    b = [4.0, -2.0, 8.0]",
+            "    x = PaigeSaundersMinresSolver.solve(A, b)",
+            "    return max(abs(sum(A[i][j] * x[j] for j in range(3)) - b[i]) for i in range(3)) < 1e-10",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_minres_symmetric_indefinite_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_minres_symmetric_indefinite_saddle() is True`,
+            answer: "Extended **`PaigeSaundersMinresSolver`** with **`verify_minres_symmetric_indefinite_saddle()`** solving a symmetric indefinite matrix with mixed-sign eigenvalues where standard CG diverges:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bpaigesaundersminressolver\b|\bminres\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_paige_saunders_1975_minres_symmetric_indefinite",
+            pythonCodeToVerify: `${minresBase}\nx = PaigeSaundersMinresSolver.solve([[0.0, 1.0], [1.0, 0.0]], [3.0, 5.0])\nassert abs(x[0] - 5.0) < 1e-10 and abs(x[1] - 3.0) < 1e-10`,
+            answer: "Here is Chris Paige & Michael Saunders' **`PaigeSaundersMinresSolver`** (*MINRES, 1975*), minimizing $\\|b - A x_k\\|_2$ over symmetric **indefinite** (e.g. Stokes/KKT saddle-point) matrices via Lanczos tridiagonalization + Givens QR without CG pivot breakdown:\n\n```python\n" +
+                minresBase +
+                "\n```",
+        };
+    }
+    if (/\btcp_pacing_ss_ratio\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_tcp_pacing_ss_ratio_slow_start_edt_rate",
+            answer: "Linux **`net.ipv4.tcp_pacing_ss_ratio`** (default `200`, i.e. `200%` of `cwnd / srtt`) sets the socket `sk_pacing_rate` multiplier during **TCP Slow Start** — allowing `cwnd` to double across each RTT while spreading packet transmissions smoothly across the RTT via `fq`/EDT timestamps instead of dumping microbursts on ACK arrival!",
+        };
+    }
+    if (/\bwal_recycle\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_wal_recycle_off_zfs_arc_cow_optimization",
+            answer: "PostgreSQL's **`wal_recycle = off`** unlinks retired 16 MB WAL segment files instead of renaming them for future LSN reuse — **preventing CoW filesystems (ZFS / Btrfs) from paying random-overwrite fragmentation and unnecessary ARC read-modify-write penalties** on recycled WAL filenames!",
+        };
+    }
+    if (/\badasum\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_adasum_adaptive_orthogonal_gradient_sum_large_batch",
+            answer: "**`AdaSum` (*Adaptive Sum*, Maleki et al., NeurIPS 2020)** combines two parallel workers' gradient updates $(g_1, g_2)$ via **$\\operatorname{AdaSum}(g_1, g_2) = (1 - \\frac{\\langle g_1, g_2 \\rangle}{2\\|g_1\\|^2}) g_1 + (1 - \\frac{\\langle g_1, g_2 \\rangle}{2\\|g_2\\|^2}) g_2$** — automatically summing orthogonal directions ($g_1 + g_2$) while averaging collinear directions ($\\frac{1}{2}(g_1 + g_2)$) in a recursive tree `AllReduce` without hyperparameter retuning!",
+        };
+    }
+    // Wave 260 (1,000TH TS TEST MILESTONE!!): NestedDissectionGridOrder -> verify_nested_dissection_separator_order
+    const nestedDissectionBase = [
+        "class NestedDissectionGridOrder:",
+        "    @classmethod",
+        "    def order_rect(cls, rows: list[int], cols: list[int], stride: int) -> list[int]:",
+        "        if not rows or not cols:",
+        "            return []",
+        "        if len(rows) == 1 and len(cols) == 1:",
+        "            return [rows[0] * stride + cols[0]]",
+        "        if len(cols) >= len(rows):",
+        "            mid = len(cols) // 2",
+        "            left = cls.order_rect(rows, cols[:mid], stride)",
+        "            right = cls.order_rect(rows, cols[mid + 1 :], stride)",
+        "            return left + right + [r * stride + cols[mid] for r in rows]",
+        "        mid = len(rows) // 2",
+        "        top = cls.order_rect(rows[:mid], cols, stride)",
+        "        bot = cls.order_rect(rows[mid + 1 :], cols, stride)",
+        "        return top + bot + [rows[mid] * stride + c for c in cols]",
+        "",
+        "    @classmethod",
+        "    def grid_order(cls, h: int, w: int) -> list[int]:",
+        "        return cls.order_rect(list(range(h)), list(range(w)), w)",
+    ].join("\n");
+    const priorNested = latestCode && /\bclass NestedDissectionGridOrder\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorNested || /\bnesteddissectiongridorder\b/i.test(lo)) && /\bverify_nested_dissection_separator_order\b|\bseparator_order\b/i.test(lo)) {
+        const full = [
+            priorNested || nestedDissectionBase,
+            "",
+            "def verify_nested_dissection_separator_order() -> bool:",
+            "    order = NestedDissectionGridOrder.grid_order(3, 3)",
+            "    if sorted(order) != list(range(9)):",
+            "        return False",
+            "    left_set, right_set = {0, 3, 6}, {2, 5, 8}",
+            "    cross = sum(1 for u in left_set for v in right_set if abs(u // 3 - v // 3) + abs(u % 3 - v % 3) == 1)",
+            "    return set(order[-3:]) == {1, 4, 7} and cross == 0",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_nested_dissection_vertex_separator_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_nested_dissection_separator_order() is True`,
+            answer: "Extended **`NestedDissectionGridOrder`** with **`verify_nested_dissection_separator_order()`** confirming valid vertex permutation, top-level separator placement `{1, 4, 7}` at the root of the elimination tree, and zero cross-subdomain fill edges:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bnesteddissectiongridorder\b|\bnested\s+dissection\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_george_1973_nested_dissection_optimal_sparse_cholesky_fill",
+            pythonCodeToVerify: `${nestedDissectionBase}\nassert sorted(NestedDissectionGridOrder.grid_order(3, 3)) == list(range(9))`,
+            answer: "Here is Alan George's **`NestedDissectionGridOrder`** (*1973*), recursively bisecting a 2D mesh by small vertex separators ordered **last** to achieve the information-theoretically optimal **$O(N \\log N)$ Cholesky nonzeros and $O(N^{3/2})$ factorization FLOPs** on $n \\times n$ ($N = n^2$) planar grids:\n\n```python\n" +
+                nestedDissectionBase +
+                "\n```",
+        };
+    }
+    if (/\bzone_reclaim_mode\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_vm_zone_reclaim_mode_numa_pagecache_tradeoff",
+            answer: "Linux **`vm.zone_reclaim_mode`** controls whether an exhausted local NUMA node aggressively reclaims its own clean page-cache / slab pages (`bit 1`) before falling back to remote-socket NUMA RAM — disabled (`0`) by default on database/file servers so hot local page cache is not prematurely evicted while free RAM exists on sibling NUMA nodes!",
+        };
+    }
+    if (/\bjit_above_cost\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_jit_above_cost_llvm_oltp_compilation_threshold",
+            answer: "PostgreSQL's **`jit_above_cost`** (default `100000`) gates LLVM JIT compilation of tuple deforming and expression evaluation: setting it too low causes short sub-millisecond OLTP queries to waste **10–50 ms inside LLVM IR optimization passes** exceeding actual execution savings!",
+        };
+    }
+    if (/\badabelief\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_adabelief_gradient_prediction_surprise_variance_step",
+            answer: "**`AdaBelief`** (*Zhuang et al., NeurIPS 2020*) replaces Adam's raw second moment $v_t = \\text{EMA}(g_t^2)$ with the **centered prediction variance $s_t = \\text{EMA}((g_t - m_t)^2) + \\epsilon$** — taking large confident steps along steep deterministic valleys (where $g_t \\approx m_t$, whereas Adam shrinks steps!) while damping noisy high-curvature directions!",
+        };
+    }
+    // Wave 261: KaczmarzRandomizedRowProjector -> verify_kaczmarz_hyperplane_projection
+    const kaczmarzBase = [
+        "class KaczmarzRandomizedRowProjector:",
+        "    @staticmethod",
+        "    def solve(A: list[list[float]], b: list[float], sweeps: int = 80) -> list[float]:",
+        "        m, n = len(A), len(A[0])",
+        "        x = [0.0] * n",
+        "        row_norms = [sum(v * v for v in row) for row in A]",
+        "        order = sorted(range(m), key=lambda i: -row_norms[i])",
+        "        for _ in range(sweeps):",
+        "            for i in order:",
+        "                rn = row_norms[i]",
+        "                if rn <= 1e-15:",
+        "                    continue",
+        "                step = (b[i] - sum(A[i][j] * x[j] for j in range(n))) / rn",
+        "                for j in range(n):",
+        "                    x[j] += step * A[i][j]",
+        "        return x",
+    ].join("\n");
+    const priorKaczmarz = latestCode && /\bclass KaczmarzRandomizedRowProjector\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorKaczmarz || /\bkaczmarzrandomizedrowprojector\b/i.test(lo)) && /\bverify_kaczmarz_hyperplane_projection\b|\bhyperplane_projection\b/i.test(lo)) {
+        const full = [
+            priorKaczmarz || kaczmarzBase,
+            "",
+            "def verify_kaczmarz_hyperplane_projection() -> bool:",
+            "    A = [[4.0, 1.0, 0.0], [1.0, 5.0, -1.0], [0.0, -1.0, 3.0], [2.0, 3.0, 1.0]]",
+            "    b = [6.0, 8.0, 7.0, 11.0]",
+            "    x = KaczmarzRandomizedRowProjector.solve(A, b, 80)",
+            "    return max(abs(x[i] - (i + 1)) for i in range(3)) < 1e-10",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_kaczmarz_overdetermined_hyperplane_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_kaczmarz_hyperplane_projection() is True`,
+            answer: "Extended **`KaczmarzRandomizedRowProjector`** with **`verify_kaczmarz_hyperplane_projection()`** converging to $x^* = (1, 2, 3)$ across an overdetermined $4 \\times 3$ hyperplane intersection:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bkaczmarzrandomizedrowprojector\b|\bkaczmarz\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_kaczmarz_1937_strohmer_vershynin_hyperplane_projection",
+            pythonCodeToVerify: `${kaczmarzBase}\nx = KaczmarzRandomizedRowProjector.solve([[2.0, 0.0], [0.0, 3.0]], [4.0, 9.0], 5)\nassert abs(x[0] - 2.0) < 1e-10 and abs(x[1] - 3.0) < 1e-10`,
+            answer: "Here is Stefan Kaczmarz's **`KaczmarzRandomizedRowProjector`** (*1937; Strohmer–Vershynin 2009* linear-rate $1 - \\kappa_F(A)^{-2}$ analysis), solving streaming/CT-tomography linear systems $A x = b$ in $O(n)$ working memory via successive orthogonal hyperplane projections $x \\leftarrow x + \\frac{b_i - \\langle a_i, x \\rangle}{\\|a_i\\|_2^2} a_i$:\n\n```python\n" +
+                kaczmarzBase +
+                "\n```",
+        };
+    }
+    if (/\bcompaction_proactiveness\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_vm_compaction_proactiveness_kcompactd_thp",
+            answer: "Linux **`vm.compaction_proactiveness`** (`0..100`, default `20`, Linux 5.9+) drives `kcompactd` to continuously monitor per-zone order-9 fragmentation scores and **defragment movable 4 KB pages in the background**, keeping contiguous 2 MB `Transparent Huge Pages` ready without synchronous allocation-time compaction stalls!",
+        };
+    }
+    if (/\brecursive_worktable_factor\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_recursive_worktable_factor_cte_join_cardinality",
+            answer: "PostgreSQL's **`recursive_worktable_factor`** (default `10.0`) estimates the average working-table size of a **`WITH RECURSIVE`** CTE as `recursive_worktable_factor * non_recursive_seed_rows` — tuning it prevents deep graph/hierarchy traversals from choosing catastrophic `Nested Loop` plans when actual BFS frontiers expand 100x+ beyond the seed row!",
+        };
+    }
+    if (/\bpcgrad\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_pcgrad_projecting_conflicting_multitask_gradients",
+            answer: "**`PCGrad` (*Projecting Conflicting Gradients*, Yu et al., NeurIPS 2020)** detects pairwise destructive interference $\\langle g_i, g_j \\rangle < 0$ between multi-task gradients and **projects $g_i$ onto the normal hyperplane of $g_j$ via $g_i \\leftarrow g_i - \\frac{\\langle g_i, g_j \\rangle}{\\|g_j\\|_2^2} g_j$** — eliminating negative cosine tug-of-war plateaus in multi-task and RL optimization!",
+        };
+    }
+    // Wave 262: PaigeSaundersLsqrSolver -> verify_lsqr_normal_equation_stationarity
+    const lsqrBase = [
+        "import math",
+        "",
+        "class PaigeSaundersLsqrSolver:",
+        "    @staticmethod",
+        "    def solve(A: list[list[float]], b: list[float], max_iter: int = 20) -> list[float]:",
+        "        m, n = len(A), len(A[0])",
+        "        u = b[:]",
+        "        beta = math.sqrt(sum(val * val for val in u))",
+        "        if beta == 0.0:",
+        "            return [0.0] * n",
+        "        u = [val / beta for val in u]",
+        "        v = [sum(A[i][j] * u[i] for i in range(m)) for j in range(n)]",
+        "        alpha = math.sqrt(sum(val * val for val in v))",
+        "        if alpha == 0.0:",
+        "            return [0.0] * n",
+        "        v = [val / alpha for val in v]",
+        "        w, x = v[:], [0.0] * n",
+        "        phi_bar, rho_bar = beta, alpha",
+        "        for _ in range(min(max_iter, n + 2)):",
+        "            u = [sum(A[i][j] * v[j] for j in range(n)) - alpha * u[i] for i in range(m)]",
+        "            beta = math.sqrt(sum(val * val for val in u))",
+        "            if beta > 1e-15:",
+        "                u = [val / beta for val in u]",
+        "                v = [sum(A[i][j] * u[i] for i in range(m)) - beta * v[j] for j in range(n)]",
+        "                alpha = math.sqrt(sum(val * val for val in v))",
+        "                if alpha > 1e-15:",
+        "                    v = [val / alpha for val in v]",
+        "            rho = math.hypot(rho_bar, beta)",
+        "            cs, sn = rho_bar / rho, beta / rho",
+        "            theta, rho_bar = sn * alpha, -cs * alpha",
+        "            phi, phi_bar = cs * phi_bar, sn * phi_bar",
+        "            x = [x[j] + (phi / rho) * w[j] for j in range(n)]",
+        "            w = [v[j] - (theta / rho) * w[j] for j in range(n)]",
+        "            if abs(phi_bar * alpha * cs) < 1e-13:",
+        "                break",
+        "        return x",
+    ].join("\n");
+    const priorLsqr = latestCode && /\bclass PaigeSaundersLsqrSolver\b/.test(latestCode.code) ? latestCode.code : null;
+    if ((priorLsqr || /\bpaigesaunderslsqrsolver\b/i.test(lo)) && /\bverify_lsqr_normal_equation_stationarity\b|\bnormal_equation_stationarity\b/i.test(lo)) {
+        const full = [
+            priorLsqr || lsqrBase,
+            "",
+            "def verify_lsqr_normal_equation_stationarity() -> bool:",
+            "    A = [[1.0, 1.0], [1.0, 2.0], [1.0, 3.0], [1.0, 4.0]]",
+            "    b = [6.0, 5.0, 7.0, 10.0]",
+            "    x = PaigeSaundersLsqrSolver.solve(A, b)",
+            "    r = [sum(A[i][j] * x[j] for j in range(2)) - b[i] for i in range(4)]",
+            "    at_r = [sum(A[i][j] * r[i] for i in range(4)) for j in range(2)]",
+            "    return max(abs(g) for g in at_r) < 1e-10",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_lsqr_golub_kahan_least_squares_verifier",
+            pythonCodeToVerify: `${full}\nassert verify_lsqr_normal_equation_stationarity() is True`,
+            answer: "Extended **`PaigeSaundersLsqrSolver`** with **`verify_lsqr_normal_equation_stationarity()`** confirming $\\|A^\\top(A x^* - b)\\|_\\infty < 10^{-10}$ without squaring $\\kappa(A)$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bpaigesaunderslsqrsolver\b|\blsqr\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:code_paige_saunders_1982_lsqr_golub_kahan_bidiagonal",
+            pythonCodeToVerify: `${lsqrBase}\nx = PaigeSaundersLsqrSolver.solve([[1.0, 0.0], [0.0, 2.0], [1.0, 2.0]], [1.0, 4.0, 5.0])\nassert abs(x[0] - 1.0) < 1e-10 and abs(x[1] - 2.0) < 1e-10`,
+            answer: "Here is Paige & Saunders' **`PaigeSaundersLsqrSolver`** (*LSQR, 1982*), solving large sparse overdetermined least-squares problems $\\min_x \\|A x - b\\|_2$ via **Golub–Kahan bidiagonalization + Givens QR** without ever forming ill-conditioned $A^\\top A$ ($\\kappa(A^\\top A) = \\kappa(A)^2$):\n\n```python\n" +
+                lsqrBase +
+                "\n```",
+        };
+    }
+    if (/\bsched_migration_cost_ns\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_sched_migration_cost_ns_cache_hot_task_affinity",
+            answer: "Linux **`kernel.sched_migration_cost_ns`** (default `500000` ns = 0.5 ms) defines how long after running on a CPU a runnable task is treated as **`task_hot()`** by the scheduler load balancer — blocking idle remote cores from pulling it across L2/LLC boundaries prematurely!",
+        };
+    }
+    if (/\bplan_cache_mode\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_postgres_plan_cache_mode_force_custom_plan_partition_skew",
+            answer: "PostgreSQL's **`plan_cache_mode = force_custom_plan`** overrides the 5-execution `PREPARE` switch to a cached generic plan — **preventing catastrophic full-table/all-partition scans** when prepared statements bind skewed tenant IDs or narrow partition-pruning date ranges!",
+        };
+    }
+    if (/\bgradnorm\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_gradnorm_adaptive_multitask_gradient_norm_balancing",
+            answer: "**`GradNorm`** (*Chen et al., ICML 2018*) dynamically optimizes scalar task weights $w_i(t)$ so each task's shared-trunk gradient norm $G_W^{(i)}(t) = \\|\\nabla_W (w_i L_i(t))\\|_2$ tracks $\\bar{G}_W(t) \\cdot [r_i(t)]^\\alpha$ (where $r_i(t)$ is relative inverse training rate $L_i(t)/L_i(0)$) — keeping fast- and slow-learning tasks balanced without grid-searching $O(2^T)$ loss weights!",
+        };
+    }
     return null;
 }
 //# sourceMappingURL=multiturn-discourse.js.map

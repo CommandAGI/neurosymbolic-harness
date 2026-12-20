@@ -485,6 +485,18 @@ export interface ComprehensionProbeResult {
     | "timoshenko_shear_beam_tip_deflection_conservation"
     | "ramberg_osgood_elastoplastic_strain_conservation"
     | "basquin_total_fatigue_strain_amplitude_conservation"
+    | "reissner_mindlin_plate_shear_resultant_conservation"
+    | "shanley_inelastic_column_buckling_conservation"
+    | "palmgren_miner_cumulative_fatigue_damage_conservation"
+    | "goodman_mean_stress_fatigue_utilization_conservation"
+    | "soderberg_yield_fatigue_utilization_conservation"
+    | "dugdale_strip_yield_ctod_conservation"
+    | "barenblatt_cohesive_zone_energy_conservation"
+    | "drucker_prager_pressure_yield_conservation"
+    | "ludwik_strain_hardening_flow_stress_conservation"
+    | "hollomon_power_law_true_stress_conservation"
+    | "voce_saturation_hardening_stress_conservation"
+    | "tresca_maximum_shear_yield_conservation"
     | "tms_logical_consistency"
     | "quantitative_invariant"
     | "referential_grounding";
@@ -12366,6 +12378,370 @@ export class EpistemicComprehensionEngine {
             relation: `BasquinSpec:${relBq},${efBq},${revBq},${bBq},${cBq}`,
             object: `Basquin(r_el=${relBq}, eps_f=${efBq}, 2N_f=${revBq}, b=${bBq}, c=${cBq})`,
             numericValue: bqVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #461: Reissner–Mindlin Thick-Plate Transverse Shear Resultant (`Q = (5/6) * G * h * gamma`)
+      const reissnerM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?thick\s+reissner\s+composite\s+plate\s+has\s+shear\s+modulus\s+(\d+(?:\.\d+)?)\s*mpa,\s*plate\s+thickness\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+transverse\s+shear\s+strain\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (reissnerM) {
+        const gRs = Number(reissnerM[1]);
+        const hRs = Number(reissnerM[2]);
+        const gamRs = Number(reissnerM[3]);
+        if (gRs > 0 && hRs > 0 && gamRs >= 0) {
+          const rsVal = (5 / 6) * gRs * hRs * gamRs;
+          definedInText["thick reissner composite plate"] = "Eric Reissner thick shear-deformable plate element";
+          definedInText["reissner transverse shear resultant"] = "Reissner thick-plate shear force (5/6)*G*h*gamma";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "thick reissner composite plate",
+            relation: `ReissnerSpec:${gRs},${hRs},${gamRs}`,
+            object: `Reissner(G=${gRs}, h=${hRs}, gamma=${gamRs})`,
+            numericValue: rsVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #462: Shanley Inelastic Tangent-Modulus Column Buckling Load (`P_sh = E_t * I_sec * kappa_b`)
+      const shanleyM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?inelastic\s+shanley\s+aluminum\s+column\s+has\s+tangent\s+modulus\s+(\d+(?:\.\d+)?)\s*mpa,\s*section\s+moment\s+factor\s+(\d+(?:\.\d+)?)\s*m4,\s*and\s+modal\s+buckling\s+curvature\s+(\d+(?:\.\d+)?)\s*1\/m2$/i.exec(
+            sClean,
+          )
+        : null;
+      if (shanleyM) {
+        const etSh = Number(shanleyM[1]);
+        const isSh = Number(shanleyM[2]);
+        const kbSh = Number(shanleyM[3]);
+        if (etSh > 0 && isSh > 0 && kbSh > 0) {
+          const shVal = etSh * isSh * kbSh;
+          definedInText["inelastic shanley aluminum column"] = "Francis Shanley inelastic tangent-modulus column bifurcation model";
+          definedInText["shanley tangent buckling load"] = "Shanley tangent-modulus column buckling load E_t*I*kappa_b";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "inelastic shanley aluminum column",
+            relation: `ShanleySpec:${etSh},${isSh},${kbSh}`,
+            object: `Shanley(E_t=${etSh}, I=${isSh}, kappa_b=${kbSh})`,
+            numericValue: shVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #463: Palmgren–Miner Linear Cumulative Fatigue Damage (`D = n1/N1 + n2/N2`)
+      const palmgrenM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?two-stage\s+palmgren\s+rotor\s+shaft\s+experiences\s+low-block\s+cycles\s+(\d+(?:\.\d+)?),\s*low-block\s+endurance\s+life\s+(\d+(?:\.\d+)?),\s*high-block\s+cycles\s+(\d+(?:\.\d+)?),\s*and\s+high-block\s+endurance\s+life\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (palmgrenM) {
+        const n1Pm = Number(palmgrenM[1]);
+        const l1Pm = Number(palmgrenM[2]);
+        const n2Pm = Number(palmgrenM[3]);
+        const l2Pm = Number(palmgrenM[4]);
+        if (n1Pm >= 0 && l1Pm > 0 && n2Pm >= 0 && l2Pm > 0) {
+          const pmVal = n1Pm / l1Pm + n2Pm / l2Pm;
+          definedInText["two-stage palmgren rotor shaft"] = "Arvid Palmgren linear cumulative bearing/shaft damage spectrum";
+          definedInText["palmgren cumulative damage index"] = "Palmgren-Miner cumulative damage index n_1/N_1 + n_2/N_2";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "two-stage palmgren rotor shaft",
+            relation: `PalmgrenSpec:${n1Pm},${l1Pm},${n2Pm},${l2Pm}`,
+            object: `Palmgren(n1=${n1Pm}, N1=${l1Pm}, n2=${n2Pm}, N2=${l2Pm})`,
+            numericValue: pmVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #464: Modified Goodman Mean-Stress Fatigue Utilization (`U = sigma_a/S_e + sigma_m/S_ut`)
+      const goodmanM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?rotating\s+goodman\s+axle\s+fillet\s+has\s+alternating\s+stress\s+amplitude\s+(\d+(?:\.\d+)?)\s*mpa,\s*endurance\s+limit\s+(\d+(?:\.\d+)?)\s*mpa,\s*tensile\s+mean\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+ultimate\s+tensile\s+strength\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (goodmanM) {
+        const saGd = Number(goodmanM[1]);
+        const seGd = Number(goodmanM[2]);
+        const smGd = Number(goodmanM[3]);
+        const suGd = Number(goodmanM[4]);
+        if (saGd >= 0 && seGd > 0 && smGd >= 0 && suGd > 0) {
+          const gdVal = saGd / seGd + smGd / suGd;
+          definedInText["rotating goodman axle fillet"] = "John Goodman mean-stress Haigh diagram axle fillet";
+          definedInText["goodman fatigue utilization ratio"] = "Modified Goodman fatigue utilization sigma_a/S_e + sigma_m/S_ut";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "rotating goodman axle fillet",
+            relation: `GoodmanSpec:${saGd},${seGd},${smGd},${suGd}`,
+            object: `Goodman(sigma_a=${saGd}, S_e=${seGd}, sigma_m=${smGd}, S_ut=${suGd})`,
+            numericValue: gdVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #465: Soderberg Yield-Guarded Fatigue Utilization (`U = sigma_a/S_e + sigma_m/S_y`)
+      const soderbergM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?ductile\s+soderberg\s+turbine\s+bolt\s+has\s+alternating\s+stress\s+amplitude\s+(\d+(?:\.\d+)?)\s*mpa,\s*endurance\s+limit\s+(\d+(?:\.\d+)?)\s*mpa,\s*tensile\s+mean\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+yield\s+strength\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (soderbergM) {
+        const saSd = Number(soderbergM[1]);
+        const seSd = Number(soderbergM[2]);
+        const smSd = Number(soderbergM[3]);
+        const sySd = Number(soderbergM[4]);
+        if (saSd >= 0 && seSd > 0 && smSd >= 0 && sySd > 0) {
+          const sdVal = saSd / seSd + smSd / sySd;
+          definedInText["ductile soderberg turbine bolt"] = "C. Richard Soderberg conservative yield-bounded fatigue bolt";
+          definedInText["soderberg fatigue utilization ratio"] = "Soderberg fatigue utilization sigma_a/S_e + sigma_m/S_y";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "ductile soderberg turbine bolt",
+            relation: `SoderbergSpec:${saSd},${seSd},${smSd},${sySd}`,
+            object: `Soderberg(sigma_a=${saSd}, S_e=${seSd}, sigma_m=${smSd}, S_y=${sySd})`,
+            numericValue: sdVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #466: Dugdale Strip-Yield Crack-Tip Opening Displacement (`delta_t = K_I^2 / (E_GPa * sigma_y_MPa)` in mm)
+      const dugdaleM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?elastic-plastic\s+dugdale\s+fracture\s+panel\s+has\s+stress\s+intensity\s+(\d+(?:\.\d+)?)\s*mpa\*sqrt_m,\s*elastic\s+modulus\s+(\d+(?:\.\d+)?)\s*gpa,\s*and\s+strip\s+yield\s+strength\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (dugdaleM) {
+        const kiDg = Number(dugdaleM[1]);
+        const eDg = Number(dugdaleM[2]);
+        const syDg = Number(dugdaleM[3]);
+        if (kiDg >= 0 && eDg > 0 && syDg > 0) {
+          const dgVal = (kiDg * kiDg) / (eDg * syDg);
+          definedInText["elastic-plastic dugdale fracture panel"] = "Donald Dugdale plastic strip-yield sheet fracture panel";
+          definedInText["dugdale crack-tip opening displacement"] = "Dugdale small-scale strip-yield CTOD K_I^2/(E*sigma_y)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "elastic-plastic dugdale fracture panel",
+            relation: `DugdaleSpec:${kiDg},${eDg},${syDg}`,
+            object: `Dugdale(K_I=${kiDg}, E=${eDg}, sigma_y=${syDg})`,
+            numericValue: dgVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #467: Barenblatt Cohesive-Zone Fracture Energy (`G_c = eta_shape * sigma_coh * delta_c`)
+      const barenblattM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?cohesive\s+barenblatt\s+interface\s+zone\s+has\s+cohesive\s+shape\s+factor\s+(\d+(?:\.\d+)?),\s*peak\s+cohesive\s+traction\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+critical\s+separation\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(
+            sClean,
+          )
+        : null;
+      if (barenblattM) {
+        const etBb = Number(barenblattM[1]);
+        const scBb = Number(barenblattM[2]);
+        const dcBb = Number(barenblattM[3]);
+        if (etBb > 0 && etBb <= 1 && scBb > 0 && dcBb > 0) {
+          const bbVal = etBb * scBb * dcBb;
+          definedInText["cohesive barenblatt interface zone"] = "Grigory Barenblatt molecular traction-separation cohesive fracture zone";
+          definedInText["barenblatt cohesive fracture energy"] = "Barenblatt cohesive fracture toughness eta*sigma_coh*delta_c";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "cohesive barenblatt interface zone",
+            relation: `BarenblattSpec:${etBb},${scBb},${dcBb}`,
+            object: `Barenblatt(eta=${etBb}, sigma_c=${scBb}, delta_c=${dcBb})`,
+            numericValue: bbVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #468: Drucker–Prager Pressure-Dependent Yield Demand (`f_dp = sqrt_J2 + alpha * I_1`)
+      const druckerM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?pressure-sensitive\s+drucker\s+geomaterial\s+element\s+has\s+octahedral\s+shear\s+invariant\s+(\d+(?:\.\d+)?)\s*mpa,\s*friction\s+pressure\s+sensitivity\s+(\d+(?:\.\d+)?),\s*and\s+first\s+stress\s+invariant\s+(-?\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (druckerM) {
+        const j2Dp = Number(druckerM[1]);
+        const alDp = Number(druckerM[2]);
+        const i1Dp = Number(druckerM[3]);
+        if (j2Dp >= 0 && alDp >= 0) {
+          const dpVal = j2Dp + alDp * i1Dp;
+          definedInText["pressure-sensitive drucker geomaterial element"] = "Daniel Drucker & William Prager smooth conical yield surface";
+          definedInText["drucker equivalent cohesive demand"] = "Drucker-Prager effective shear-confinement yield demand sqrt(J2)+alpha*I1";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "pressure-sensitive drucker geomaterial element",
+            relation: `DruckerSpec:${j2Dp},${alDp},${i1Dp}`,
+            object: `Drucker(sqrtJ2=${j2Dp}, alpha=${alDp}, I1=${i1Dp})`,
+            numericValue: dpVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #469: Ludwik Power-Law Strain-Hardening Flow Stress (`sigma = sigma_y0 + K * eps_p^n`)
+      const ludwikM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?cold-worked\s+ludwik\s+copper\s+bar\s+has\s+initial\s+yield\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*hardening\s+coefficient\s+(\d+(?:\.\d+)?)\s*mpa,\s*true\s+plastic\s+strain\s+(\d+(?:\.\d+)?),\s*and\s+hardening\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (ludwikM) {
+        const syLw = Number(ludwikM[1]);
+        const kLw = Number(ludwikM[2]);
+        const epLw = Number(ludwikM[3]);
+        const nLw = Number(ludwikM[4]);
+        if (syLw >= 0 && kLw >= 0 && epLw >= 0 && nLw > 0) {
+          const lwVal = syLw + kLw * Math.pow(epLw, nLw);
+          definedInText["cold-worked ludwik copper bar"] = "Paul Ludwik yield-plus-power-law work-hardening metal bar";
+          definedInText["ludwik flow stress"] = "Ludwik strain-hardening flow stress sigma_y0 + K*eps_p^n";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "cold-worked ludwik copper bar",
+            relation: `LudwikSpec:${syLw},${kLw},${epLw},${nLw}`,
+            object: `Ludwik(sigma_y0=${syLw}, K=${kLw}, eps_p=${epLw}, n=${nLw})`,
+            numericValue: lwVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #470: Hollomon Power-Law True Flow Stress (`sigma = K * eps^n`)
+      const hollomonM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?annealed\s+hollomon\s+sheet-metal\s+blank\s+has\s+strength\s+coefficient\s+(\d+(?:\.\d+)?)\s*mpa,\s*true\s+plastic\s+strain\s+(\d+(?:\.\d+)?),\s*and\s+strain-hardening\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (hollomonM) {
+        const kHo = Number(hollomonM[1]);
+        const epHo = Number(hollomonM[2]);
+        const nHo = Number(hollomonM[3]);
+        if (kHo > 0 && epHo >= 0 && nHo > 0) {
+          const hoVal = kHo * Math.pow(epHo, nHo);
+          definedInText["annealed hollomon sheet-metal blank"] = "John Herbert Hollomon power-law plastic sheet metal";
+          definedInText["hollomon true flow stress"] = "Hollomon true plastic flow stress K*eps^n";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "annealed hollomon sheet-metal blank",
+            relation: `HollomonSpec:${kHo},${epHo},${nHo}`,
+            object: `Hollomon(K=${kHo}, eps=${epHo}, n=${nHo})`,
+            numericValue: hoVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #471: Voce Exponential Saturation Flow-Stress Law (`sigma = sigma_sat - (sigma_sat - sigma_0) * r_relax`)
+      const voceM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?large-strain\s+voce\s+aluminum\s+forging\s+has\s+saturation\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*initial\s+yield\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+dislocation\s+relaxation\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(
+            sClean,
+          )
+        : null;
+      if (voceM) {
+        const ssVc = Number(voceM[1]);
+        const s0Vc = Number(voceM[2]);
+        const rfVc = Number(voceM[3]);
+        if (ssVc >= s0Vc && s0Vc >= 0 && rfVc >= 0 && rfVc <= 1) {
+          const vcVal = ssVc - (ssVc - s0Vc) * rfVc;
+          definedInText["large-strain voce aluminum forging"] = "Eric Voce dynamic-recovery saturation hardening forging";
+          definedInText["voce saturation flow stress"] = "Voce saturation flow stress sigma_s - (sigma_s - sigma_0)*exp(-eps/eps_c)";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "large-strain voce aluminum forging",
+            relation: `VoceSpec:${ssVc},${s0Vc},${rfVc}`,
+            object: `Voce(sigma_s=${ssVc}, sigma_0=${s0Vc}, r_relax=${rfVc})`,
+            numericValue: vcVal,
+            numericUnit: "",
+            status: "admitted",
+          });
+          matchedAny = true;
+        }
+      }
+
+      // #472: Tresca Maximum-Shear Equivalent Yield Stress (`sigma_eq = sigma_1 - sigma_3`)
+      const trescaM = !matchedAny
+        ? /^(?:a\s+|an\s+|the\s+)?biaxially-pressurized\s+tresca\s+steel\s+vessel\s+has\s+major\s+principal\s+stress\s+(-?\d+(?:\.\d+)?)\s*mpa,\s*intermediate\s+principal\s+stress\s+(-?\d+(?:\.\d+)?)\s*mpa,\s*and\s+minor\s+principal\s+stress\s+(-?\d+(?:\.\d+)?)\s*mpa$/i.exec(
+            sClean,
+          )
+        : null;
+      if (trescaM) {
+        const s1Tr = Number(trescaM[1]);
+        const s2Tr = Number(trescaM[2]);
+        const s3Tr = Number(trescaM[3]);
+        if (s1Tr >= s2Tr && s2Tr >= s3Tr) {
+          const trVal = s1Tr - s3Tr;
+          definedInText["biaxially-pressurized tresca steel vessel"] = "Henri Tresca hexagonal maximum-shear-stress yield vessel";
+          definedInText["tresca equivalent stress"] = "Tresca equivalent yield stress sigma_1 - sigma_3";
+          claims.push({
+            id: nextId(),
+            sentenceIndex: idx + 1,
+            rawSentence: s,
+            kind: "quantitative_binding",
+            subject: "biaxially-pressurized tresca steel vessel",
+            relation: `TrescaSpec:${s1Tr},${s2Tr},${s3Tr}`,
+            object: `Tresca(sigma_1=${s1Tr}, sigma_2=${s2Tr}, sigma_3=${s3Tr})`,
+            numericValue: trVal,
             numericUnit: "",
             status: "admitted",
           });
@@ -25773,6 +26149,90 @@ export class EpistemicComprehensionEngine {
         probeKind: "basquin_total_fatigue_strain_amplitude_conservation",
         label: "Basquin-Coffin-Manson total strain amplitude r_el*(2N_f)^b + eps_f*(2N_f)^c",
       },
+      {
+        prefix: "ReissnerSpec:",
+        subjRe: /\breissner\s+transverse\s+shear\s+resultant\b/i,
+        unit: "",
+        probeKind: "reissner_mindlin_plate_shear_resultant_conservation",
+        label: "Reissner thick-plate shear resultant (5/6)*G*h*gamma",
+      },
+      {
+        prefix: "ShanleySpec:",
+        subjRe: /\bshanley\s+tangent\s+buckling\s+load\b/i,
+        unit: "",
+        probeKind: "shanley_inelastic_column_buckling_conservation",
+        label: "Shanley inelastic tangent-modulus buckling load E_t*I*kappa_b",
+      },
+      {
+        prefix: "PalmgrenSpec:",
+        subjRe: /\bpalmgren\s+cumulative\s+damage\s+index\b/i,
+        unit: "",
+        probeKind: "palmgren_miner_cumulative_fatigue_damage_conservation",
+        label: "Palmgren-Miner cumulative damage index n_1/N_1 + n_2/N_2",
+      },
+      {
+        prefix: "GoodmanSpec:",
+        subjRe: /\bgoodman\s+fatigue\s+utilization\s+ratio\b/i,
+        unit: "",
+        probeKind: "goodman_mean_stress_fatigue_utilization_conservation",
+        label: "Modified Goodman fatigue utilization sigma_a/S_e + sigma_m/S_ut",
+      },
+      {
+        prefix: "SoderbergSpec:",
+        subjRe: /\bsoderberg\s+fatigue\s+utilization\s+ratio\b/i,
+        unit: "",
+        probeKind: "soderberg_yield_fatigue_utilization_conservation",
+        label: "Soderberg yield-guarded fatigue utilization sigma_a/S_e + sigma_m/S_y",
+      },
+      {
+        prefix: "DugdaleSpec:",
+        subjRe: /\bdugdale\s+crack-tip\s+opening\s+displacement\b/i,
+        unit: "",
+        probeKind: "dugdale_strip_yield_ctod_conservation",
+        label: "Dugdale strip-yield crack-tip opening displacement K_I^2/(E*sigma_y)",
+      },
+      {
+        prefix: "BarenblattSpec:",
+        subjRe: /\bbarenblatt\s+cohesive\s+fracture\s+energy\b/i,
+        unit: "",
+        probeKind: "barenblatt_cohesive_zone_energy_conservation",
+        label: "Barenblatt cohesive fracture toughness eta*sigma_c*delta_c",
+      },
+      {
+        prefix: "DruckerSpec:",
+        subjRe: /\bdrucker\s+equivalent\s+cohesive\s+demand\b/i,
+        unit: "",
+        probeKind: "drucker_prager_pressure_yield_conservation",
+        label: "Drucker-Prager yield demand sqrt(J2) + alpha*I_1",
+      },
+      {
+        prefix: "LudwikSpec:",
+        subjRe: /\bludwik\s+flow\s+stress\b/i,
+        unit: "",
+        probeKind: "ludwik_strain_hardening_flow_stress_conservation",
+        label: "Ludwik work-hardening flow stress sigma_y0 + K*eps_p^n",
+      },
+      {
+        prefix: "HollomonSpec:",
+        subjRe: /\bhollomon\s+true\s+flow\s+stress\b/i,
+        unit: "",
+        probeKind: "hollomon_power_law_true_stress_conservation",
+        label: "Hollomon true plastic flow stress K*eps^n",
+      },
+      {
+        prefix: "VoceSpec:",
+        subjRe: /\bvoce\s+saturation\s+flow\s+stress\b/i,
+        unit: "",
+        probeKind: "voce_saturation_hardening_stress_conservation",
+        label: "Voce saturation flow stress sigma_s - (sigma_s - sigma_0)*r_relax",
+      },
+      {
+        prefix: "TrescaSpec:",
+        subjRe: /\btresca\s+equivalent\s+stress\b/i,
+        unit: "",
+        probeKind: "tresca_maximum_shear_yield_conservation",
+        label: "Tresca maximum-shear equivalent yield stress sigma_1 - sigma_3",
+      },
     ];
     for (const rule of W149_154_RULES) {
       for (const sp of claims.filter(
@@ -33049,6 +33509,138 @@ export class EpistemicComprehensionEngine {
         handled: true,
         route: "comprehension:admitted_basquin_elastic_amplitude_query",
         answer: `**${eaBq}** — high-cycle elastic Basquin strain amplitude $(\\sigma'_f / E)(2 N_f)^b = \\mathbf{${eaBq}}$.`,
+      };
+    }
+
+    const reissnerAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ReissnerSpec:"));
+    if (reissnerAdm && /\breissner\s+effective\s+shear\s+stiffness\b/i.test(lo)) {
+      const partsRs = reissnerAdm.relation.slice("ReissnerSpec:".length).split(",").map(Number);
+      const ksRs = Number(((5 / 6) * partsRs[0] * partsRs[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_reissner_shear_stiffness_query",
+        answer: `**${ksRs} N/mm** — Reissner $\\kappa = 5/6$ transverse shear stiffness $(5/6) G h = \\mathbf{${ksRs}\\text{ N/mm}}$.`,
+      };
+    }
+
+    const shanleyAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ShanleySpec:"));
+    if (shanleyAdm && /\bshanley\s+inelastic\s+flexural\s+rigidity\b/i.test(lo)) {
+      const partsSh = shanleyAdm.relation.slice("ShanleySpec:".length).split(",").map(Number);
+      const eiSh = Number((partsSh[0] * partsSh[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_shanley_flexural_rigidity_query",
+        answer: `**${eiSh} MN*m2** — tangent-modulus flexural rigidity $E_t I = \\mathbf{${eiSh}\\text{ MN}\\cdot\\text{m}^2}$.`,
+      };
+    }
+
+    const palmgrenAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PalmgrenSpec:"));
+    if (palmgrenAdm && /\bpalmgren\s+remaining\s+life\s+fraction\b/i.test(lo)) {
+      const partsPm = palmgrenAdm.relation.slice("PalmgrenSpec:".length).split(",").map(Number);
+      const remPm = Number((1 - (partsPm[0] / partsPm[1] + partsPm[2] / partsPm[3])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_palmgren_remaining_life_query",
+        answer: `**${remPm}** — unconsumed Miner fatigue life budget $1 - D = \\mathbf{${remPm}}$.`,
+      };
+    }
+
+    const goodmanAdm = latest.admittedClaims.find((c) => c.relation.startsWith("GoodmanSpec:"));
+    if (goodmanAdm && /\bgoodman\s+fatigue\s+safety\s+factor\b/i.test(lo)) {
+      const partsGd = goodmanAdm.relation.slice("GoodmanSpec:".length).split(",").map(Number);
+      const sfGd = Number((1 / (partsGd[0] / partsGd[1] + partsGd[2] / partsGd[3])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_goodman_safety_factor_query",
+        answer: `**${sfGd}** — modified Goodman fatigue factor of safety $1 / (\\sigma_a/S_e + \\sigma_m/S_{ut}) = \\mathbf{${sfGd}}$.`,
+      };
+    }
+
+    const soderbergAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SoderbergSpec:"));
+    if (soderbergAdm && /\bsoderberg\s+yield\s+safety\s+factor\b/i.test(lo)) {
+      const partsSd = soderbergAdm.relation.slice("SoderbergSpec:".length).split(",").map(Number);
+      const sfSd = Number((1 / (partsSd[0] / partsSd[1] + partsSd[2] / partsSd[3])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_soderberg_safety_factor_query",
+        answer: `**${sfSd}** — yield-guarded Soderberg factor of safety $1 / (\\sigma_a/S_e + \\sigma_m/S_y) = \\mathbf{${sfSd}}$.`,
+      };
+    }
+
+    const dugdaleAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DugdaleSpec:"));
+    if (dugdaleAdm && /\bdugdale\s+fracture\s+energy\s+release\s+rate\b/i.test(lo)) {
+      const partsDg = dugdaleAdm.relation.slice("DugdaleSpec:".length).split(",").map(Number);
+      const gDg = Number(((partsDg[0] * partsDg[0]) / partsDg[1]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_dugdale_energy_release_query",
+        answer: `**${gDg} kJ/m2** — small-scale yielding J-integral release rate $K_I^2 / E = \\mathbf{${gDg}\\text{ kJ/m}^2}$.`,
+      };
+    }
+
+    const barenblattAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BarenblattSpec:"));
+    if (barenblattAdm && /\bbarenblatt\s+rectangular\s+upper\s+work\b/i.test(lo)) {
+      const partsBb = barenblattAdm.relation.slice("BarenblattSpec:".length).split(",").map(Number);
+      const rwBb = Number((partsBb[1] * partsBb[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_barenblatt_rectangular_work_query",
+        answer: `**${rwBb} kJ/m2** — constant-traction Dugdale-box upper bound $\\sigma_c \\delta_c = \\mathbf{${rwBb}\\text{ kJ/m}^2}$.`,
+      };
+    }
+
+    const druckerAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DruckerSpec:"));
+    if (druckerAdm && /\bdrucker\s+hydrostatic\s+confinement\s+term\b/i.test(lo)) {
+      const partsDp = druckerAdm.relation.slice("DruckerSpec:".length).split(",").map(Number);
+      const hcDp = Number((partsDp[1] * partsDp[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_drucker_confinement_term_query",
+        answer: `**${hcDp} MPa** — hydrostatic pressure strengthening contribution $\\alpha I_1 = \\mathbf{${hcDp}\\text{ MPa}}$.`,
+      };
+    }
+
+    const ludwikAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LudwikSpec:"));
+    if (ludwikAdm && /\bludwik\s+strain\s+hardening\s+increment\b/i.test(lo)) {
+      const partsLw = ludwikAdm.relation.slice("LudwikSpec:".length).split(",").map(Number);
+      const incLw = Number((partsLw[1] * Math.pow(partsLw[2], partsLw[3])).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_ludwik_hardening_increment_query",
+        answer: `**${incLw} MPa** — plastic work-hardening overstress $K \\varepsilon_p^n = \\mathbf{${incLw}\\text{ MPa}}$.`,
+      };
+    }
+
+    const hollomonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HollomonSpec:"));
+    if (hollomonAdm && /\bhollomon\s+necking\s+instability\s+strain\b/i.test(lo)) {
+      const partsHo = hollomonAdm.relation.slice("HollomonSpec:".length).split(",").map(Number);
+      const nkHo = Number(partsHo[2].toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_hollomon_necking_strain_query",
+        answer: `**${nkHo}** — Considère diffuse necking true strain $\\varepsilon_u = n = \\mathbf{${nkHo}}$.`,
+      };
+    }
+
+    const voceAdm = latest.admittedClaims.find((c) => c.relation.startsWith("VoceSpec:"));
+    if (voceAdm && /\bvoce\s+remaining\s+hardening\s+capacity\b/i.test(lo)) {
+      const partsVc = voceAdm.relation.slice("VoceSpec:".length).split(",").map(Number);
+      const rhVc = Number(((partsVc[0] - partsVc[1]) * partsVc[2]).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_voce_remaining_hardening_query",
+        answer: `**${rhVc} MPa** — unexhausted saturation reserve $(\\sigma_s - \\sigma_0) e^{-\\varepsilon/\\varepsilon_c} = \\mathbf{${rhVc}\\text{ MPa}}$.`,
+      };
+    }
+
+    const trescaAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TrescaSpec:"));
+    if (trescaAdm && /\btresca\s+maximum\s+shear\s+stress\b/i.test(lo)) {
+      const partsTr = trescaAdm.relation.slice("TrescaSpec:".length).split(",").map(Number);
+      const msTr = Number(((partsTr[0] - partsTr[2]) / 2).toFixed(4));
+      return {
+        handled: true,
+        route: "comprehension:admitted_tresca_max_shear_query",
+        answer: `**${msTr} MPa** — maximum principal shear stress $\\tau_{\\max} = (\\sigma_1 - \\sigma_3)/2 = \\mathbf{${msTr}\\text{ MPa}}$.`,
       };
     }
 

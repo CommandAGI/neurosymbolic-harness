@@ -18517,6 +18517,279 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave257_reissner_shanley_hofer_eliashberg_bicgstab_signsgd",
+    category: "Epistemic (#461-#462) + Proofs + Code (Wave 257)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A thick Reissner composite plate has shear modulus 24000 MPa, plate thickness 50 mm, and transverse shear strain 0.003. Reissner transverse shear resultant is 3600.",
+        mustMatch: /3000/,
+      },
+      { prompt: "Reissner transverse shear resultant is 3000", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Reissner effective shear stiffness?", mustMatch: /1000000 N\/mm/ },
+      {
+        prompt:
+          "Ingest and audit: An inelastic Shanley aluminum column has tangent modulus 75000 MPa, section moment factor 0.0004 m4, and modal buckling curvature 2.5 1/m2. Shanley tangent buckling load is 135.",
+        mustMatch: /\b75\b/,
+      },
+      { prompt: "Shanley tangent buckling load is 75", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Shanley inelastic flexural rigidity?", mustMatch: /30 MN\*m2/ },
+      { prompt: "prove Hofer's bi-invariant metric non-degeneracy on Ham(M, omega)", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Hofer's metric non-degeneracy implies L^1 Hofer-like metric is non-degenerate", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Eliashberg's overtwisted classification dichotomy on closed 3-manifolds", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Eliashberg's overtwisted classification implies standard contact 3-sphere is overtwisted",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `BiCgStabVanDerVorst` in Python",
+        mustMatch: /class BiCgStabVanDerVorst/,
+        pyAssert: "x = BiCgStabVanDerVorst.solve([[4.0, 1.0], [-1.0, 3.0]], [6.0, 5.0])\nassert abs(x[0] - 1.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_bicgstab_nonsymmetric_convergence()` to BiCgStabVanDerVorst",
+        mustMatch: /def verify_bicgstab_nonsymmetric_convergence/,
+        pyAssert: "assert verify_bicgstab_nonsymmetric_convergence() is True",
+      },
+      { prompt: "how does Linux `netdev_budget_usecs` cap NAPI softirq polling?", mustMatch: /netdev_budget_usecs/ },
+      { prompt: "how does PostgreSQL `track_wal_io_timing` measure WAL fsync latency?", mustMatch: /track_wal_io_timing/ },
+      { prompt: "how does `SignSGD` compress worker gradients via majority vote?", mustMatch: /SignSGD/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave258_palmgren_goodman_weinsteinreeb_donaldson_chebyshev_qsgd",
+    category: "Epistemic (#463-#464) + Proofs + Code (Wave 258)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A two-stage Palmgren rotor shaft experiences low-block cycles 15000, low-block endurance life 50000, high-block cycles 4500, and high-block endurance life 10000. Palmgren cumulative damage index is 0.42.",
+        mustMatch: /0\.75/,
+      },
+      { prompt: "Palmgren cumulative damage index is 0.75", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Palmgren remaining life fraction?", mustMatch: /0\.25/ },
+      {
+        prompt:
+          "Ingest and audit: A rotating Goodman axle fillet has alternating stress amplitude 135 MPa, endurance limit 300 MPa, tensile mean stress 210 MPa, and ultimate tensile strength 600 MPa. Goodman fatigue utilization ratio is 0.45.",
+        mustMatch: /0\.8/,
+      },
+      { prompt: "Goodman fatigue utilization ratio is 0.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Goodman fatigue safety factor?", mustMatch: /1\.25/ },
+      {
+        prompt: "prove the Weinstein conjecture on closed Reeb orbits for closed contact 3-manifolds via Taubes",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove the Weinstein conjecture for Reeb orbits implies Seifert conjecture holds for smooth volume-preserving",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Donaldson's diagonalizability theorem for definite smooth closed 4-manifolds",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      { prompt: "prove Donaldson's diagonalizability theorem holds for all topological 4-manifolds", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `ChebyshevSemiIterativeSpd` in Python",
+        mustMatch: /class ChebyshevSemiIterativeSpd/,
+        pyAssert: "x = ChebyshevSemiIterativeSpd.solve([[3.0, 0.0], [0.0, 5.0]], [6.0, 15.0], 3.0, 5.0, 20)\nassert abs(x[0] - 2.0) < 1e-9",
+      },
+      {
+        prompt: "add `verify_chebyshev_three_term_acceleration()` to ChebyshevSemiIterativeSpd",
+        mustMatch: /def verify_chebyshev_three_term_acceleration/,
+        pyAssert: "assert verify_chebyshev_three_term_acceleration() is True",
+      },
+      { prompt: "how does Linux `tcp_limit_output_bytes` bound TCP Small Queues?", mustMatch: /tcp_limit_output_bytes/ },
+      { prompt: "how does PostgreSQL `wal_init_zero = off` avoid redundant CoW writes?", mustMatch: /wal_init_zero/ },
+      { prompt: "how does `QSGD` preserve unbiased stochastic gradients under quantization?", mustMatch: /QSGD/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave259_soderberg_dugdale_freedman_rochlin_minres_adasum",
+    category: "Epistemic (#465-#466) + Proofs + Code (Wave 259 — 1,000TH TS TEST!!)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A ductile Soderberg turbine bolt has alternating stress amplitude 72 MPa, endurance limit 240 MPa, tensile mean stress 80 MPa, and yield strength 400 MPa. Soderberg fatigue utilization ratio is 0.88.",
+        mustMatch: /0\.5/,
+      },
+      { prompt: "Soderberg fatigue utilization ratio is 0.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Soderberg yield safety factor?", mustMatch: /\b2\b/ },
+      {
+        prompt:
+          "Ingest and audit: An elastic-plastic Dugdale fracture panel has stress intensity 60 MPa*sqrt_m, elastic modulus 180 GPa, and strip yield strength 500 MPa. Dugdale crack-tip opening displacement is 0.15.",
+        mustMatch: /0\.04/,
+      },
+      { prompt: "Dugdale crack-tip opening displacement is 0.04", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Dugdale fracture energy release rate?", mustMatch: /20 kJ\/m2/ },
+      { prompt: "prove Freedman's topological 4-manifold classification theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Freedman's topological 4-manifold theorem classifies smooth diffeomorphism types",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Rochlin's signature theorem for smooth closed Spin 4-manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Rochlin's signature theorem holds without Spin", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `PaigeSaundersMinresSolver` in Python",
+        mustMatch: /class PaigeSaundersMinresSolver/,
+        pyAssert: "x = PaigeSaundersMinresSolver.solve([[0.0, 1.0], [1.0, 0.0]], [3.0, 5.0])\nassert abs(x[0] - 5.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_minres_symmetric_indefinite_saddle()` to PaigeSaundersMinresSolver",
+        mustMatch: /def verify_minres_symmetric_indefinite_saddle/,
+        pyAssert: "assert verify_minres_symmetric_indefinite_saddle() is True",
+      },
+      { prompt: "how does Linux `tcp_pacing_ss_ratio` pace slow-start bursts?", mustMatch: /tcp_pacing_ss_ratio/ },
+      { prompt: "how does PostgreSQL `wal_recycle = off` optimize ZFS CoW WAL?", mustMatch: /wal_recycle/ },
+      { prompt: "how does `AdaSum` combine parallel worker gradients via orthogonal projection?", mustMatch: /AdaSum/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave260_barenblatt_drucker_symplecticthom_propertyp_nesteddissection_adabelief",
+    category: "Epistemic (#467-#468) + Proofs + Code (Wave 260)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A cohesive Barenblatt interface zone has cohesive shape factor 0.5, peak cohesive traction 80 MPa, and critical separation 0.15 mm. Barenblatt cohesive fracture energy is 14.",
+        mustMatch: /\b6\b/,
+      },
+      { prompt: "Barenblatt cohesive fracture energy is 6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Barenblatt rectangular upper work?", mustMatch: /12 kJ\/m2/ },
+      {
+        prompt:
+          "Ingest and audit: A pressure-sensitive Drucker geomaterial element has octahedral shear invariant 85 MPa, friction pressure sensitivity 0.25, and first stress invariant -140 MPa. Drucker equivalent cohesive demand is 120.",
+        mustMatch: /\b50\b/,
+      },
+      { prompt: "Drucker equivalent cohesive demand is 50", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Drucker hydrostatic confinement term?", mustMatch: /-35 MPa/ },
+      {
+        prompt: "prove the symplectic Thom conjecture for genus-minimizing symplectic surfaces",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove the symplectic Thom conjecture implies smooth spheres never represent classes of negative square -2",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove the Kronheimer-Mrowka Property P theorem for non-trivial knots in S^3",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      { prompt: "prove Kronheimer-Mrowka Property P holds including the trivial unknot", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `NestedDissectionGridOrder` in Python",
+        mustMatch: /class NestedDissectionGridOrder/,
+        pyAssert: "assert sorted(NestedDissectionGridOrder.grid_order(3, 3)) == list(range(9))",
+      },
+      {
+        prompt: "add `verify_nested_dissection_separator_order()` to NestedDissectionGridOrder",
+        mustMatch: /def verify_nested_dissection_separator_order/,
+        pyAssert: "assert verify_nested_dissection_separator_order() is True",
+      },
+      { prompt: "how does Linux `vm.zone_reclaim_mode` trade local NUMA reclaim against remote RAM?", mustMatch: /zone_reclaim_mode/ },
+      { prompt: "how does PostgreSQL `jit_above_cost` gate LLVM compilation on OLTP queries?", mustMatch: /jit_above_cost/ },
+      { prompt: "how does `AdaBelief` scale steps by gradient prediction surprise?", mustMatch: /AdaBelief/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave261_ludwik_hollomon_casson_kirbycalculus_kaczmarz_pcgrad",
+    category: "Epistemic (#469-#470) + Proofs + Code (Wave 261)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A cold-worked Ludwik copper bar has initial yield stress 90 MPa, hardening coefficient 400 MPa, true plastic strain 0.25, and hardening exponent 0.5. Ludwik flow stress is 185.",
+        mustMatch: /290/,
+      },
+      { prompt: "Ludwik flow stress is 290", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ludwik strain hardening increment?", mustMatch: /200 MPa/ },
+      {
+        prompt:
+          "Ingest and audit: An annealed Hollomon sheet-metal blank has strength coefficient 640 MPa, true plastic strain 0.0625, and strain-hardening exponent 0.25. Hollomon true flow stress is 495.",
+        mustMatch: /320/,
+      },
+      { prompt: "Hollomon true flow stress is 320", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hollomon necking instability strain?", mustMatch: /0\.25/ },
+      { prompt: "prove Casson's invariant surgery formula for integral homology 3-spheres", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Casson's invariant vanishes for every integral homology 3-sphere", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Kirby's calculus theorem relating framed link surgeries of 3-manifolds", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Kirby's calculus theorem shows handle slides K_2 alone without blow-ups K_1 suffice",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `KaczmarzRandomizedRowProjector` in Python",
+        mustMatch: /class KaczmarzRandomizedRowProjector/,
+        pyAssert: "x = KaczmarzRandomizedRowProjector.solve([[2.0, 0.0], [0.0, 3.0]], [4.0, 9.0], 5)\nassert abs(x[0] - 2.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_kaczmarz_hyperplane_projection()` to KaczmarzRandomizedRowProjector",
+        mustMatch: /def verify_kaczmarz_hyperplane_projection/,
+        pyAssert: "assert verify_kaczmarz_hyperplane_projection() is True",
+      },
+      { prompt: "how does Linux `vm.compaction_proactiveness` defragment pages for THP?", mustMatch: /compaction_proactiveness/ },
+      { prompt: "how does PostgreSQL `recursive_worktable_factor` estimate recursive CTE rows?", mustMatch: /recursive_worktable_factor/ },
+      { prompt: "how does `PCGrad` project conflicting multi-task gradients?", mustMatch: /PCGrad/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave262_voce_tresca472_lickorishwallace_giroux_lsqr_gradnorm_audit42",
+    category: "Epistemic (#471-#472) + Proofs + Code + Audit #42 (Wave 262 — 1,012 TS TESTS!!)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A large-strain Voce aluminum forging has saturation stress 500 MPa, initial yield stress 200 MPa, and dislocation relaxation factor 0.4. Voce saturation flow stress is 260.",
+        mustMatch: /380/,
+      },
+      { prompt: "Voce saturation flow stress is 380", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Voce remaining hardening capacity?", mustMatch: /120 MPa/ },
+      {
+        prompt:
+          "Ingest and audit: A biaxially-pressurized Tresca steel vessel has major principal stress 245 MPa, intermediate principal stress 110 MPa, and minor principal stress -35 MPa. Tresca equivalent stress is 135.",
+        mustMatch: /280/,
+      },
+      { prompt: "Tresca equivalent stress is 280", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Tresca maximum shear stress?", mustMatch: /140 MPa/ },
+      {
+        prompt: "prove the Lickorish-Wallace Dehn surgery theorem for closed orientable 3-manifolds",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove the Lickorish-Wallace Dehn surgery theorem includes non-orientable 3-manifolds",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Giroux's open book correspondence theorem for 3D contact structures",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Giroux's open book correspondence shows both positive and negative stabilizations preserve contact isotopy",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `PaigeSaundersLsqrSolver` in Python",
+        mustMatch: /class PaigeSaundersLsqrSolver/,
+        pyAssert: "x = PaigeSaundersLsqrSolver.solve([[1.0, 0.0], [0.0, 2.0], [1.0, 2.0]], [1.0, 4.0, 5.0])\nassert abs(x[0] - 1.0) < 1e-10",
+      },
+      {
+        prompt: "add `verify_lsqr_normal_equation_stationarity()` to PaigeSaundersLsqrSolver",
+        mustMatch: /def verify_lsqr_normal_equation_stationarity/,
+        pyAssert: "assert verify_lsqr_normal_equation_stationarity() is True",
+      },
+      { prompt: "how does Linux `sched_migration_cost_ns` protect cache-hot threads?", mustMatch: /sched_migration_cost_ns/ },
+      { prompt: "how does PostgreSQL `plan_cache_mode = force_custom_plan` prevent skewed partition scans?", mustMatch: /plan_cache_mode/ },
+      { prompt: "how does `GradNorm` balance multi-task gradient norms dynamically?", mustMatch: /GradNorm/ },
+      {
+        prompt: "solve the Sylvester matrix equation A X + X B = C for A = [[1, 2], [0, 3]], B = [[4, 0], [1, 5]], and C = [[9, 18], [10, 24]]",
+        mustMatch: /\[\[1, 2\], \[1, 3\]\]/,
+      },
+      {
+        prompt: "find the mixed Nash equilibrium and minimax game value of the zero-sum payoff matrix [[3, -1], [-2, 4]]",
+        mustMatch: /3\/5/,
+      },
+      {
+        prompt: "solve the continuous algebraic Riccati equation A^T P + P A - P B B^T P + Q = 0 for A = [[0, 1], [0, 0]], B = [[0], [1]], Q = [[1, 0], [0, 2]]",
+        mustMatch: /\[\[2, 1\], \[1, 2\]\]/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {
