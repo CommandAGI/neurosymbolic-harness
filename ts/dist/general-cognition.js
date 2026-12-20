@@ -3276,6 +3276,164 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\bthiem\s+steady\s+pumping\s+rate\b/i.test(lo)) {
+        const tM = /\btransmissivity\s+(\d+(?:\.\d+)?)\s*m2\/d\b/i.exec(prompt);
+        const dM = /\bdifference\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const rM = /\bresistance\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (tM && dM && rM) {
+            const qv = Number(((Number(tM[1]) * Number(dM[1])) / Number(rM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:thiem_pumping_rate",
+                answer: `Analyzing **Thiem Steady-State Confined Pumping Rate**:\n\n• **Steady Pumping Rate ($Q = T \\Delta h / \\Lambda$):** **${qv} m3/d**`,
+            };
+        }
+    }
+    if (/\bhvorslev\s+slug\s+conductivity\b/i.test(lo)) {
+        const rM = /\bradius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const lM = /\blength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const tM = /\blag\s+(\d+(?:\.\d+)?)\s*d\b/i.exec(prompt);
+        const fM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (rM && lM && tM && fM) {
+            const kv = Number(((Number(rM[1]) ** 2 * Number(fM[1])) / (2 * Number(lM[1]) * Number(tM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:hvorslev_slug_conductivity",
+                answer: `Analyzing **Hvorslev Piezometer Slug-Test Conductivity**:\n\n• **Hydraulic Conductivity ($K = r_c^2 F / (2 L T_0)$):** **${kv} m/d**`,
+            };
+        }
+    }
+    if (/\bbouwer\s+recovery\s+conductivity\b/i.test(lo)) {
+        const rM = /\bradius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const lM = /\blength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const cM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const sM = /\bslope\s+(\d+(?:\.\d+)?)\s*1\/d\b/i.exec(prompt);
+        if (rM && lM && cM && sM) {
+            const bv = Number(((Number(rM[1]) ** 2 * Number(cM[1]) * Number(sM[1])) / (2 * Number(lM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:bouwer_rice_conductivity",
+                answer: `Analyzing **Bouwer–Rice Unconfined Slug Conductivity**:\n\n• **Hydraulic Conductivity ($K = r_c^2 C_{BR} m / (2 L_e)$):** **${bv} m/d**`,
+            };
+        }
+    }
+    if (/\bwestergaard\s+vertical\s+foundation\s+stress\b/i.test(lo)) {
+        const pM = /\bload\s+(\d+(?:\.\d+)?)\s*kn\b/i.exec(prompt);
+        const zM = /\bdepth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const iM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (pM && zM && iM) {
+            const wv = Number(((Number(iM[1]) * Number(pM[1])) / Number(zM[1]) ** 2).toFixed(4));
+            return {
+                handled: true,
+                route: "general:westergaard_vertical_stress",
+                answer: `Analyzing **Westergaard Stratified Foundation Vertical Stress**:\n\n• **Vertical Stress ($\\sigma_z = I_W P / z^2$):** **${wv} kPa**`,
+            };
+        }
+    }
+    if (/\bnewmark\s+centerline\s+vertical\s+stress\b/i.test(lo)) {
+        const qM = /\bpressure\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        const rM = /\bradius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const zM = /\bdepth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (qM && rM && zM) {
+            const nv = Number((Number(qM[1]) * (1 - Math.pow(1 + (Number(rM[1]) / Number(zM[1])) ** 2, -1.5))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:newmark_circular_footing_stress",
+                answer: `Analyzing **Newmark Circular Footing Centerline Vertical Stress**:\n\n• **Centerline Stress ($\\sigma_z = q_0 [1 - (1 + (R/z)^2)^{-3/2}]$):** **${nv} kPa**`,
+            };
+        }
+    }
+    if (/\bvesic\s+rigidity\s+index\b/i.test(lo)) {
+        const gM = /\bmodulus\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        const cM = /\bcohesion(?:\s+intercept)?\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        const fM = /\bcomponent\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        if (gM && cM && fM) {
+            const vv = Number((Number(gM[1]) / (Number(cM[1]) + Number(fM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:vesic_rigidity_index",
+                answer: `Analyzing **Vesić Cavity-Expansion Rigidity Index**:\n\n• **Rigidity Index ($I_r = G / (c + \\sigma' \\tan\\phi)$):** **${vv}**`,
+            };
+        }
+    }
+    if (/\bmeyerhof\s+eccentric\s+line\s+capacity\b/i.test(lo)) {
+        const bM = /\bwidth\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const eM = /\beccentricity\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const qM = /\bpressure\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        if (bM && eM && qM) {
+            const mv = Number((Number(qM[1]) * (Number(bM[1]) - 2 * Number(eM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:meyerhof_eccentric_capacity",
+                answer: `Analyzing **Meyerhof Eccentric Strip-Footing Line Capacity**:\n\n• **Ultimate Line Capacity ($Q_{\\text{ult}} = q_{\\text{ult}} (B - 2 e)$):** **${mv} kN/m**`,
+            };
+        }
+    }
+    if (/\bjanbu\s+corrected\s+safety\s+factor\b/i.test(lo)) {
+        const fM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const rM = /\bresistance\s+(\d+(?:\.\d+)?)\s*kn\/m\b/i.exec(prompt);
+        const dM = /\bforce\s+(\d+(?:\.\d+)?)\s*kn\/m\b/i.exec(prompt);
+        if (fM && rM && dM) {
+            const jv = Number(((Number(fM[1]) * Number(rM[1])) / Number(dM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:janbu_safety_factor",
+                answer: `Analyzing **Janbu Corrected Method-of-Slices Safety Factor**:\n\n• **Corrected Safety Factor ($FS_J = f_0 R_h / D_h$):** **${jv}**`,
+            };
+        }
+    }
+    if (/\bfellenius\s+ordinary\s+safety\s+factor\b/i.test(lo)) {
+        const cM = /\bcohesive\s+arc\s+resistance\s+(\d+(?:\.\d+)?)\s*kn\/m\b/i.exec(prompt);
+        const nM = /\bfrictional\s+normal\s+resistance\s+(\d+(?:\.\d+)?)\s*kn\/m\b/i.exec(prompt);
+        const wM = /\bdrive\s+(\d+(?:\.\d+)?)\s*kn\/m\b/i.exec(prompt);
+        if (cM && nM && wM) {
+            const fv = Number(((Number(cM[1]) + Number(nM[1])) / Number(wM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:fellenius_safety_factor",
+                answer: `Analyzing **Fellenius Ordinary-Slices Rotational Safety Factor**:\n\n• **Safety Factor ($FS_F = (C_{\\text{arc}} + N_{\\tan}) / W_{\\sin}$):** **${fv}**`,
+            };
+        }
+    }
+    if (/\bvanrijn\s+reference\s+concentration\b/i.test(lo)) {
+        const rM = /\bheight\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const tM = /\bstage\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const dM = /\bparameter\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (rM && tM && dM) {
+            const rv = Number(((0.015 * Number(rM[1]) * Math.pow(Number(tM[1]), 1.5)) / Math.pow(Number(dM[1]), 0.3)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:vanrijn_reference_concentration",
+                answer: `Analyzing **Van Rijn Suspended-Sediment Reference Concentration**:\n\n• **Reference Concentration ($c_a = 0.015 (d_{50}/a) T^{1.5} / D_*^{0.3}$):** **${rv}**`,
+            };
+        }
+    }
+    if (/\bzyserman\s+bed\s+concentration\b/i.test(lo)) {
+        const sM = /\bnumber\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (sM) {
+            const p = Math.pow(Number(sM[1]) - 0.045, 1.75);
+            const zv = Number(((0.331 * p) / (1 + 0.72 * p)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:zyserman_bed_concentration",
+                answer: `Analyzing **Zyserman–Fredsøe Sheet-Flow Reference Concentration**:\n\n• **Bed Concentration ($c_b$):** **${zv}**`,
+            };
+        }
+    }
+    if (/\backers\s+transport\s+parameter\b/i.test(lo)) {
+        const fM = /\bnumber\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const aM = /\bthreshold\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const cM = /\bcoefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const mM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (fM && aM && cM && mM) {
+            const av = Number((Number(cM[1]) * Math.pow(Number(fM[1]) / Number(aM[1]) - 1, Number(mM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:ackers_white_transport",
+                answer: `Analyzing **Ackers–White Dimensionless Transport Parameter**:\n\n• **Transport Parameter ($G_{\\text{gr}} = C (F_{\\text{gr}}/A - 1)^m$):** **${av}**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

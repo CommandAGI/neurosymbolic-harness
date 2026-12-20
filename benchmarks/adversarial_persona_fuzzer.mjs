@@ -17432,6 +17432,275 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave233_thiem_hvorslev_artinrees_hilbertbasis_pohlighellman_limr",
+    category: "Epistemic (#413-#414) + Proofs + Code (Wave 233)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A confined Thiem pumping well has aquifer transmissivity 120 m2/d, drawdown difference 4 m, and radial log resistance 0.8. Thiem steady pumping rate is 240.",
+        mustMatch: /\b600\b/,
+      },
+      { prompt: "Thiem steady pumping rate is 600", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Thiem specific capacity?", mustMatch: /150 m2\/d/ },
+      {
+        prompt:
+          "Ingest and audit: A piezometer Hvorslev slug test has casing radius 0.2 m, screen length 0.5 m, basic time lag 0.4 d, and intake shape factor 5. Hvorslev slug conductivity is 1.8.",
+        mustMatch: /0\.5/,
+      },
+      { prompt: "Hvorslev slug conductivity is 0.5", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hvorslev casing cross-section factor?", mustMatch: /0\.04 m2/ },
+      { prompt: "prove the Artin-Rees lemma on I-adic filtrations over Noetherian rings", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Artin-Rees lemma over non-Noetherian rings in infinitely many variables",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Hilbert's basis theorem for polynomial rings over Noetherian rings", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Hilbert's basis theorem for polynomial rings in infinitely many indeterminates",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `PohligHellmanSmoothOrderDlog` in Python",
+        mustMatch: /class PohligHellmanSmoothOrderDlog/,
+        pyAssert:
+          "assert PohligHellmanSmoothOrderDlog.dlog_mod_prime(17, pow(17, 1999, 2521), 2521, [(2,3),(3,2),(5,1),(7,1)]) == 1999",
+      },
+      {
+        prompt: "add `verify_pohlig_hellman_smooth_prime_dlog()` to PohligHellmanSmoothOrderDlog",
+        mustMatch: /def verify_pohlig_hellman_smooth_prime_dlog/,
+        pyAssert: "assert verify_pohlig_hellman_smooth_prime_dlog() is True",
+      },
+      { prompt: "explain Linux `PR_SET_KEEPCAPS` retaining permitted capabilities across setuid drop", mustMatch: /PR_SET_KEEPCAPS/ },
+      { prompt: "how does PostgreSQL `refint` SPI C trigger enforce referential integrity?", mustMatch: /check_foreign_key/ },
+      { prompt: "explain `LIMR` Less Is More for RL learning-impact matching subsampling", mustMatch: /LIMR/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave234_bouwer_westergaard_chow_lefschetz11_schreiersims_searchr1",
+    category: "Epistemic (#415-#416, 900TH TS TEST!!) + Proofs + Code (Wave 234)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An unconfined Bouwer standpipe test has standpipe radius 0.2 m, effective screen length 0.5 m, Bouwer geometry factor 4, and log recovery slope 2.5 1/d. Bouwer recovery conductivity is 1.5.",
+        mustMatch: /0\.4/,
+      },
+      { prompt: "Bouwer recovery conductivity is 0.4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Bouwer normalized decay rate?", mustMatch: /10 1\/d/ },
+      {
+        prompt:
+          "Ingest and audit: A stratified Westergaard soil foundation has surface point load 400 kN, overburden depth 5 m, and Westergaard influence factor 0.32. Westergaard vertical foundation stress is 12.4.",
+        mustMatch: /5\.12/,
+      },
+      { prompt: "Westergaard vertical foundation stress is 5.12", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Westergaard depth-scaled load?", mustMatch: /16 kPa/ },
+      { prompt: "prove Chow's theorem on closed analytic subvarieties of projective space", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Chow's theorem in non-compact affine complex space C^2", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Lefschetz (1,1)-theorem on integral Hodge classes", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Lefschetz (1,1)-theorem extends to integral Hodge classes in higher codimension",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `SchreierSimsPermutationGroupOrder` in Python",
+        mustMatch: /class SchreierSimsPermutationGroupOrder/,
+        pyAssert: "assert SchreierSimsPermutationGroupOrder.group_order(4, [(1,0,2,3),(1,2,3,0)]) == 24",
+      },
+      {
+        prompt: "add `verify_schreier_sims_alternating_and_dihedral()` to SchreierSimsPermutationGroupOrder",
+        mustMatch: /def verify_schreier_sims_alternating_and_dihedral/,
+        pyAssert: "assert verify_schreier_sims_alternating_and_dihedral() is True",
+      },
+      { prompt: "explain Linux `PR_CAP_AMBIENT` (`PR_CAP_AMBIENT_RAISE`) across execve", mustMatch: /PR_CAP_AMBIENT/ },
+      { prompt: "how does PostgreSQL `timetravel` SPI trigger maintain validity intervals?", mustMatch: /timetravel/ },
+      {
+        prompt: "explain `Search-R1` multi-turn interleaved search RLVR with retrieved-token masking",
+        mustMatch: /Search-R1/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave235_newmark_vesic_hardlefschetz_hodgeindex_toddcoxeter_deepcoder",
+    category: "Epistemic (#417-#418) + Proofs + Code (Wave 235)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A circular Newmark loaded footing has uniform contact pressure 250 kPa, footing radius 4 m, and target depth 3 m. Newmark centerline vertical stress is 95.",
+        mustMatch: /\b196\b/,
+      },
+      { prompt: "Newmark centerline vertical stress is 196", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Newmark influence coefficient?", mustMatch: /0\.784/ },
+      {
+        prompt:
+          "Ingest and audit: An elastoplastic Vesic soil cavity has shear modulus 18000 kPa, cohesion intercept 30 kPa, and frictional shear component 60 kPa. Vesic rigidity index is 85.",
+        mustMatch: /\b200\b/,
+      },
+      { prompt: "Vesic rigidity index is 200", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Vesic total shear strength?", mustMatch: /90 kPa/ },
+      { prompt: "prove the Hard Lefschetz theorem on compact Kahler manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Hard Lefschetz theorem holds on the non-Kahler Hopf surface", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Hodge index theorem on compact Kahler surfaces", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Hodge index theorem makes the intersection form positive-definite on H^{1,1}",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `ToddCoxeterCosetEnumeration` in Python",
+        mustMatch: /class ToddCoxeterCosetEnumeration/,
+        pyAssert: "assert ToddCoxeterCosetEnumeration.index(2, [[0,0],[2,2,2],[0,2,0,2]], []) == 6",
+      },
+      {
+        prompt: "add `verify_todd_coxeter_s3_and_a4_presentations()` to ToddCoxeterCosetEnumeration",
+        mustMatch: /def verify_todd_coxeter_s3_and_a4_presentations/,
+        pyAssert: "assert verify_todd_coxeter_s3_and_a4_presentations() is True",
+      },
+      { prompt: "explain Linux `PR_SET_SECUREBITS` and `SECBIT_NOROOT` capability sandboxes", mustMatch: /SECBIT_NOROOT/ },
+      {
+        prompt: "how does PostgreSQL `pgstattuple` `pgstattuple_approx` skip visibility-map pages?",
+        mustMatch: /pgstattuple_approx/,
+      },
+      { prompt: "explain `DeepCoder-14B` iterative context lengthening and overlong filtering", mustMatch: /DeepCoder-14B/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave236_meyerhof_janbu420_torelli_noetherformula_buchberger_seedthinking",
+    category: "Epistemic (#419-#420) + Proofs + Code (Wave 236)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An eccentrically-loaded Meyerhof strip footing has total width 4 m, load eccentricity 0.6 m, and ultimate bearing pressure 250 kPa. Meyerhof eccentric line capacity is 950.",
+        mustMatch: /\b700\b/,
+      },
+      { prompt: "Meyerhof eccentric line capacity is 700", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Meyerhof effective footing width?", mustMatch: /2\.8 m/ },
+      {
+        prompt:
+          "Ingest and audit: A non-circular Janbu landslide profile has correction factor 1.08, horizontal shear resistance 450 kN/m, and horizontal driving force 300 kN/m. Janbu corrected safety factor is 0.95.",
+        mustMatch: /1\.62/,
+      },
+      { prompt: "Janbu corrected safety factor is 1.62", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Janbu uncorrected force ratio?", mustMatch: /1\.5/ },
+      { prompt: "prove Torelli's theorem for compact Riemann surfaces", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Torelli's theorem for unpolarized Jacobian varieties without polarization", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Noether's surface formula on compact complex surfaces", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Noether's surface formula allows a compact complex surface with K^2 = 1 and c_2 = 1",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `BuchbergerGroebnerBasis2Var` in Python",
+        mustMatch: /class BuchbergerGroebnerBasis2Var/,
+        pyAssert:
+          "gb = BuchbergerGroebnerBasis2Var.compute([{(2,0):1.0,(0,1):1.0},{(1,0):1.0,(0,0):-2.0}])\nassert BuchbergerGroebnerBasis2Var.reduce_poly({(0,1):1.0,(0,0):4.0}, gb) == {}",
+      },
+      {
+        prompt: "add `verify_buchberger_lex_elimination_ideal()` to BuchbergerGroebnerBasis2Var",
+        mustMatch: /def verify_buchberger_lex_elimination_ideal/,
+        pyAssert: "assert verify_buchberger_lex_elimination_ideal() is True",
+      },
+      { prompt: "explain Linux `PR_SET_PTRACER` Yama LSM crash-handler ptrace delegation", mustMatch: /PR_SET_PTRACER/ },
+      { prompt: "how does PostgreSQL `sslinfo` `ssl_client_dn` expose mTLS certificates?", mustMatch: /sslinfo/ },
+      {
+        prompt: "explain ByteDance `Seed-Thinking-v1.5` STEM verifiers and pairwise creative RM",
+        mustMatch: /Seed-Thinking-v1\.5/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave237_fellenius_vanrijn_adjunction_bertini_cantorzassenhaus_qwenprm",
+    category: "Epistemic (#421-#422) + Proofs + Code (Wave 237)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A rotational Fellenius slip circle has cohesive arc resistance 120 kN/m, frictional normal resistance 240 kN/m, and tangential gravity drive 200 kN/m. Fellenius ordinary safety factor is 1.1.",
+        mustMatch: /1\.8/,
+      },
+      { prompt: "Fellenius ordinary safety factor is 1.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Fellenius total resisting shear?", mustMatch: /360 kN\/m/ },
+      {
+        prompt:
+          "Ingest and audit: An estuarine VanRijn suspension layer has relative grain height 0.5, transport stage 4, and dimensionless particle parameter 1. VanRijn reference concentration is 0.22.",
+        mustMatch: /0\.06/,
+      },
+      { prompt: "VanRijn reference concentration is 0.06", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the VanRijn stage power factor?", mustMatch: /\b8\b/ },
+      { prompt: "prove the Adjunction formula for smooth hypersurfaces", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Adjunction formula computes geometric genus without conductor on a singular nodal cubic",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Bertini's smoothness theorem in characteristic zero", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Bertini's smoothness theorem holds in positive characteristic", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `CantorZassenhausFpFactorization` in Python",
+        mustMatch: /class CantorZassenhausFpFactorization/,
+        pyAssert: "assert CantorZassenhausFpFactorization.split_linear_product([6, -5, 1], 17) == [2, 3]",
+      },
+      {
+        prompt: "add `verify_cantor_zassenhaus_quartic_roots()` to CantorZassenhausFpFactorization",
+        mustMatch: /def verify_cantor_zassenhaus_quartic_roots/,
+        pyAssert: "assert verify_cantor_zassenhaus_quartic_roots() is True",
+      },
+      { prompt: "explain Linux `PR_SET_TSC` (`PR_TSC_SIGSEGV`) trapping RDTSC for replay", mustMatch: /PR_SET_TSC/ },
+      { prompt: "how does PostgreSQL `sepgsql` enforce SELinux mandatory access control?", mustMatch: /sepgsql/ },
+      {
+        prompt: "explain `Qwen2.5-Math-PRM` consensus filtering between MC rollouts and LLM judge",
+        mustMatch: /Qwen2\.5-Math-PRM/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave238_zyserman_ackers424_hartogs_cartanb_raymond_z1_audit38",
+    category: "Epistemic (#423-#424) + Proofs + Code + Audit #38 (Wave 238)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A sheet-flow Zyserman wave boundary layer has Shields mobility number 1.045. Zyserman bed concentration is 0.42.",
+        mustMatch: /0\.1924/,
+      },
+      { prompt: "Zyserman bed concentration is 0.1924", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Zyserman excess Shields mobility?", mustMatch: /\b1\b/ },
+      {
+        prompt:
+          "Ingest and audit: A coarse-bed Ackers alluvial channel has sediment mobility number 0.54, critical mobility threshold 0.18, Ackers coefficient 0.025, and Ackers exponent 3. Ackers transport parameter is 0.75.",
+        mustMatch: /0\.2/,
+      },
+      { prompt: "Ackers transport parameter is 0.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ackers excess mobility ratio?", mustMatch: /\b2\b/ },
+      { prompt: "prove Hartogs's holomorphic extension theorem in dimension n >= 2", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Hartogs's extension theorem in complex dimension 1", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Cartan's Theorem B on Stein manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Cartan's Theorem B holds on punctured C^2", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `RaymondTreeTokenMutex` in Python",
+        mustMatch: /class RaymondTreeTokenMutex/,
+        pyAssert: "rm = RaymondTreeTokenMutex([0, 0, 1])\nrm.request_cs(2)\nassert rm.in_cs == [False, False, True]",
+      },
+      {
+        prompt: "add `verify_raymond_logarithmic_tree_mutex()` to RaymondTreeTokenMutex",
+        mustMatch: /def verify_raymond_logarithmic_tree_mutex/,
+        pyAssert: "assert verify_raymond_logarithmic_tree_mutex() is True",
+      },
+      { prompt: "explain Linux `PR_SET_CPUID` trapping CPUID with SIGSEGV for live migration", mustMatch: /PR_SET_CPUID/ },
+      { prompt: "how does PostgreSQL `auth_delay` throttle password brute-force attacks?", mustMatch: /auth_delay/ },
+      {
+        prompt: "explain `Z1` Efficient Test-Time Scaling with Code and shifted thinking tokens",
+        mustMatch: /Shifted Thinking/,
+      },
+      {
+        prompt: "compute the triple integral of x^2 + y^2 + z^2 over the ball x^2 + y^2 + z^2 <= 4",
+        mustMatch: /\(128\/5\)\*pi/,
+      },
+      {
+        prompt: "compute the SVD and singular values of [[3, 2, 2], [2, 3, -2]]",
+        mustMatch: /5\/3/,
+      },
+      {
+        prompt: "compute the first 3 Fourier series coefficients of f(x) = x^2 on [-pi, pi]",
+        mustMatch: /-4\/9/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

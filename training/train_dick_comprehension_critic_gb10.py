@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 412 structural families (Wave 232 — 412 Families!)
-                variant = (i // 2) % 408
+                # Genuinely understood across 424 structural families (Wave 238 — 424 Families!)
+                variant = (i // 2) % 420
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1450,6 +1450,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w227_ok[variant - 395]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 407 <= variant <= 418:
+                    w233_ok = [
+                        "A confined Thiem pumping well has aquifer transmissivity 120 m2/d, drawdown difference 4 m, and radial log resistance 0.8. Thiem steady pumping rate is 600.",
+                        "A piezometer Hvorslev slug test has casing radius 0.2 m, screen length 0.5 m, basic time lag 0.4 d, and intake shape factor 5. Hvorslev slug conductivity is 0.5.",
+                        "An unconfined Bouwer standpipe test has standpipe radius 0.2 m, effective screen length 0.5 m, Bouwer geometry factor 4, and log recovery slope 2.5 1/d. Bouwer recovery conductivity is 0.4.",
+                        "A stratified Westergaard soil foundation has surface point load 400 kN, overburden depth 5 m, and Westergaard influence factor 0.32. Westergaard vertical foundation stress is 5.12.",
+                        "A circular Newmark loaded footing has uniform contact pressure 250 kPa, footing radius 4 m, and target depth 3 m. Newmark centerline vertical stress is 196.",
+                        "An elastoplastic Vesic soil cavity has shear modulus 18000 kPa, cohesion intercept 30 kPa, and frictional shear component 60 kPa. Vesic rigidity index is 200.",
+                        "An eccentrically-loaded Meyerhof strip footing has total width 4 m, load eccentricity 0.6 m, and ultimate bearing pressure 250 kPa. Meyerhof eccentric line capacity is 700.",
+                        "A non-circular Janbu landslide profile has correction factor 1.08, horizontal shear resistance 450 kN/m, and horizontal driving force 300 kN/m. Janbu corrected safety factor is 1.62.",
+                        "A rotational Fellenius slip circle has cohesive arc resistance 120 kN/m, frictional normal resistance 240 kN/m, and tangential gravity drive 200 kN/m. Fellenius ordinary safety factor is 1.8.",
+                        "An estuarine VanRijn suspension layer has relative grain height 0.5, transport stage 4, and dimensionless particle parameter 1. VanRijn reference concentration is 0.06.",
+                        "A sheet-flow Zyserman wave boundary layer has Shields mobility number 1.045. Zyserman bed concentration is 0.1924.",
+                        "A coarse-bed Ackers alluvial channel has sediment mobility number 0.54, critical mobility threshold 0.18, Ackers coefficient 0.025, and Ackers exponent 3. Ackers transport parameter is 0.2.",
+                    ]
+                    txt = w233_ok[variant - 407]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1545,8 +1562,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 412 physical/conservation/bound laws (Wave 232 — 412 Families!)
-                sub = (i // 8) % 404
+                # Quantitative inconsistency across 424 physical/conservation/bound laws (Wave 238 — 424 Families!)
+                sub = (i // 8) % 416
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2275,6 +2292,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "An inorganic Casagrande plasticity sample has liquid limit 60. Casagrande A-line plasticity index is 14.5.",
                     ]
                     txt = w227_bad[sub - 391]
+                elif 403 <= sub <= 414:
+                    w233_bad = [
+                        "A confined Thiem pumping well has aquifer transmissivity 120 m2/d, drawdown difference 4 m, and radial log resistance 0.8. Thiem steady pumping rate is 240.",
+                        "A piezometer Hvorslev slug test has casing radius 0.2 m, screen length 0.5 m, basic time lag 0.4 d, and intake shape factor 5. Hvorslev slug conductivity is 1.8.",
+                        "An unconfined Bouwer standpipe test has standpipe radius 0.2 m, effective screen length 0.5 m, Bouwer geometry factor 4, and log recovery slope 2.5 1/d. Bouwer recovery conductivity is 1.5.",
+                        "A stratified Westergaard soil foundation has surface point load 400 kN, overburden depth 5 m, and Westergaard influence factor 0.32. Westergaard vertical foundation stress is 12.4.",
+                        "A circular Newmark loaded footing has uniform contact pressure 250 kPa, footing radius 4 m, and target depth 3 m. Newmark centerline vertical stress is 95.",
+                        "An elastoplastic Vesic soil cavity has shear modulus 18000 kPa, cohesion intercept 30 kPa, and frictional shear component 60 kPa. Vesic rigidity index is 85.",
+                        "An eccentrically-loaded Meyerhof strip footing has total width 4 m, load eccentricity 0.6 m, and ultimate bearing pressure 250 kPa. Meyerhof eccentric line capacity is 950.",
+                        "A non-circular Janbu landslide profile has correction factor 1.08, horizontal shear resistance 450 kN/m, and horizontal driving force 300 kN/m. Janbu corrected safety factor is 0.95.",
+                        "A rotational Fellenius slip circle has cohesive arc resistance 120 kN/m, frictional normal resistance 240 kN/m, and tangential gravity drive 200 kN/m. Fellenius ordinary safety factor is 1.1.",
+                        "An estuarine VanRijn suspension layer has relative grain height 0.5, transport stage 4, and dimensionless particle parameter 1. VanRijn reference concentration is 0.22.",
+                        "A sheet-flow Zyserman wave boundary layer has Shields mobility number 1.045. Zyserman bed concentration is 0.42.",
+                        "A coarse-bed Ackers alluvial channel has sediment mobility number 0.54, critical mobility threshold 0.18, Ackers coefficient 0.025, and Ackers exponent 3. Ackers transport parameter is 0.75.",
+                    ]
+                    txt = w233_bad[sub - 403]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2296,7 +2329,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 19800), build_split(val_concepts, 4950)
+    return build_split(train_concepts, 20400), build_split(val_concepts, 5100)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

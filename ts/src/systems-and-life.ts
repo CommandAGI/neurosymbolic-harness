@@ -340,9 +340,10 @@ function parseSymExpr(input: string): SymNode | null {
   // Use `(?<![a-zA-Z])` / `(?![a-zA-Z])` around single-letter variables so function names ending in `s`/`t` (`cos(`, `sqrt(`) are never split!
   const s = input
     .replace(/`/g, "")
+    .replace(/π/g, "pi")
     .replace(/\*\*/g, "^")
     .replace(/\blog\s*\(/gi, "ln(")
-    .replace(/(\d)([xXyYzZtTsS](?![a-zA-Z])|\(|[a-zA-Z]{2,}\s*\()/g, "$1*$2")
+    .replace(/(\d)(pi\b|[xXyYzZtTsS](?![a-zA-Z])|\(|[a-zA-Z]{2,}\s*\()/gi, "$1*$2")
     .replace(/((?<![a-zA-Z])[xXyYzZtTsS](?![a-zA-Z])|\))(\s*(?:[xXyYzZtTsS](?![a-zA-Z])|\()|\s*[a-zA-Z]{2,}\s*\()/g, "$1*$2")
     .replace(/(?<![a-zA-Z])([xXyYzZtTsS])([xXyYzZtTsS])(?![a-zA-Z(])/g, "$1*$2")
     .replace(/\s+/g, "");
@@ -414,6 +415,10 @@ function parseSymExpr(input: string): SymNode | null {
       if (!arg || s[i] !== ")") return null;
       i++;
       return { kind: "fn", name: fnName, arg };
+    }
+    if (/^pi(?![a-zA-Z])/i.test(s.slice(i))) {
+      i += 2;
+      return { kind: "num", v: Math.PI };
     }
     if (s[i] === "e" && s[i + 1] === "^") {
       i += 2;
@@ -4207,6 +4212,539 @@ function trySolveMoorePenrosePseudoinverse(prompt: string): GeneralCognitionResu
   };
 }
 
+function parseBoundScalarExpr(raw: string): number | null {
+  const s = raw.trim().toLowerCase().replace(/π/g, "pi");
+  const node = parseSymExpr(s);
+  if (!node) return null;
+  const v = evalSymNode(node, { pi: Math.PI, e: Math.E });
+  return Number.isFinite(v) ? v : null;
+}
+
+function formatExactPiOrRational(val: number, preferPi = false): string | null {
+  if (!Number.isFinite(val)) return null;
+  if (Math.abs(val) < 1e-11) return "0";
+  const rat = approxRationalDisplay(val, 720);
+  if (rat && !preferPi) return rat;
+  const piMult = val / Math.PI;
+  const piRat = approxRationalDisplay(piMult, 720);
+  if (piRat) {
+    if (piRat === "0") return "0";
+    if (piRat === "1") return "pi";
+    if (piRat === "-1") return "-pi";
+    return piRat.includes("/") ? `(${piRat})*pi` : `${piRat}*pi`;
+  }
+  const pi2Mult = val / (Math.PI * Math.PI);
+  const pi2Rat = approxRationalDisplay(pi2Mult, 720);
+  if (pi2Rat) {
+    if (pi2Rat === "1") return "pi^2";
+    if (pi2Rat === "-1") return "-pi^2";
+    return pi2Rat.includes("/") ? `(${pi2Rat})*pi^2` : `${pi2Rat}*pi^2`;
+  }
+  return rat;
+}
+
+function trySolveTripleIntegral3D(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\b(?:triple\s+integral|3d\s+volume\s+integral|volume\s+integral)\b/i.test(lo)) return null;
+  if (/\b(?:divergence\s+theorem|stokes|flux|prove|theorem)\b/i.test(lo)) return null;
+
+  const exprM =
+    /\b(?:triple|3d\s+volume|volume)\s+integral\s+of\s+(?:f\s*\(\s*x\s*,\s*y\s*,\s*z\s*\)\s*=\s*)?(.+?)\s+(?:over|on|inside|within)\s+/i.exec(
+      prompt,
+    );
+  if (!exprM) return null;
+  const cleanExpr = exprM[1].trim().replace(/\s*d(?:V|x\s*dy\s*dz|z\s*dy\s*dx)\s*$/i, "").trim();
+  const fAst = parseSymExpr(cleanExpr);
+  if (!fAst) return null;
+
+  let valRich = NaN;
+  let quadGap = NaN;
+  let domainDesc = "";
+  let preferPi = false;
+
+  const shiftedBallM =
+    /\(\s*x\s*([+-])\s*(\d+(?:\.\d+)?)\s*\)\s*\^\s*2\s*\+\s*\(\s*y\s*([+-])\s*(\d+(?:\.\d+)?)\s*\)\s*\^\s*2\s*\+\s*\(\s*z\s*([+-])\s*(\d+(?:\.\d+)?)\s*\)\s*\^\s*2\s*(?:<=|≤|<|=)\s*(\d+(?:\.\d+)?)/i.exec(
+      prompt,
+    );
+  const centeredBallM =
+    !shiftedBallM
+      ? /\bx\s*\^\s*2\s*\+\s*y\s*\^\s*2\s*\+\s*z\s*\^\s*2\s*(?:<=|≤|<|=)\s*(\d+(?:\.\d+)?)/i.exec(prompt)
+      : null;
+  const radiusBallM =
+    !shiftedBallM && !centeredBallM
+      ? /\b(?:ball|sphere)\s+(?:of\s+)?radius\s+(\d+(?:\.\d+)?)(?:\s+centered\s+at\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\))?/i.exec(
+          prompt,
+        )
+      : null;
+  const cylM =
+    !shiftedBallM && !centeredBallM && !radiusBallM
+      ? /\bx\s*\^\s*2\s*\+\s*y\s*\^\s*2\s*(?:<=|≤|<|=)\s*(\d+(?:\.\d+)?)[\s\S]*?\bz\s*(?:in|∈|from|between)\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(
+          prompt,
+        )
+      : null;
+
+  if (shiftedBallM || centeredBallM || radiusBallM) {
+    preferPi = true;
+    let x0 = 0;
+    let y0 = 0;
+    let z0 = 0;
+    let R = 0;
+    if (shiftedBallM) {
+      x0 = (shiftedBallM[1] === "-" ? 1 : -1) * Number(shiftedBallM[2]);
+      y0 = (shiftedBallM[3] === "-" ? 1 : -1) * Number(shiftedBallM[4]);
+      z0 = (shiftedBallM[5] === "-" ? 1 : -1) * Number(shiftedBallM[6]);
+      const r2 = Number(shiftedBallM[7]);
+      if (r2 <= 0) return null;
+      R = Math.sqrt(r2);
+    } else if (centeredBallM) {
+      const r2 = Number(centeredBallM[1]);
+      if (r2 <= 0) return null;
+      R = Math.sqrt(r2);
+    } else if (radiusBallM) {
+      R = Number(radiusBallM[1]);
+      if (R <= 0) return null;
+      x0 = radiusBallM[2] !== undefined ? Number(radiusBallM[2]) : 0;
+      y0 = radiusBallM[3] !== undefined ? Number(radiusBallM[3]) : 0;
+      z0 = radiusBallM[4] !== undefined ? Number(radiusBallM[4]) : 0;
+    }
+
+    const evalBall = (NR: number, NU: number, NT: number): number | null => {
+      const hr = R / NR;
+      const hu = 2 / NU;
+      const ht = (2 * Math.PI) / NT;
+      let acc = 0;
+      for (let ir = 0; ir <= NR; ir++) {
+        const wr = ir === 0 || ir === NR ? 1 : ir % 2 === 1 ? 4 : 2;
+        const rv = ir * hr;
+        const r2 = rv * rv;
+        let uSum = 0;
+        for (let iu = 0; iu <= NU; iu++) {
+          const wu = iu === 0 || iu === NU ? 1 : iu % 2 === 1 ? 4 : 2;
+          const uv = -1 + iu * hu;
+          const sp = Math.sqrt(Math.max(0, 1 - uv * uv));
+          let tSum = 0;
+          for (let it = 0; it <= NT; it++) {
+            const wt = it === 0 || it === NT ? 1 : it % 2 === 1 ? 4 : 2;
+            const th = it * ht;
+            const fv = evalSymNode(fAst, {
+              x: x0 + rv * sp * Math.cos(th),
+              y: y0 + rv * sp * Math.sin(th),
+              z: z0 + rv * uv,
+            });
+            if (!Number.isFinite(fv)) return null;
+            tSum += wt * fv;
+          }
+          uSum += wu * tSum;
+        }
+        acc += wr * r2 * uSum;
+      }
+      return (acc * hr * hu * ht) / 27;
+    };
+    const vC = evalBall(14, 14, 24);
+    const vF = evalBall(28, 28, 48);
+    if (vC === null || vF === null) return null;
+    valRich = (16 * vF - vC) / 15;
+    quadGap = Math.abs(valRich - vF);
+    domainDesc =
+      x0 === 0 && y0 === 0 && z0 === 0
+        ? `ball $x^2 + y^2 + z^2 \\le ${fmtNum(R * R, 6)}$ ($R = ${fmtNum(R, 6)}$)`
+        : `ball $(x-${fmtNum(x0)})^2 + (y-${fmtNum(y0)})^2 + (z-${fmtNum(z0)})^2 \\le ${fmtNum(R * R, 6)}$`;
+  } else if (cylM) {
+    preferPi = true;
+    const r2 = Number(cylM[1]);
+    const z0 = parseBoundScalarExpr(cylM[2]);
+    const z1 = parseBoundScalarExpr(cylM[3]);
+    if (r2 <= 0 || z0 === null || z1 === null) return null;
+    const R = Math.sqrt(r2);
+    const evalCyl = (NR: number, NT: number, NZ: number): number | null => {
+      const hr = R / NR;
+      const ht = (2 * Math.PI) / NT;
+      const hz = (z1 - z0) / NZ;
+      let acc = 0;
+      for (let ir = 0; ir <= NR; ir++) {
+        const wr = ir === 0 || ir === NR ? 1 : ir % 2 === 1 ? 4 : 2;
+        const rv = ir * hr;
+        let tSum = 0;
+        for (let it = 0; it <= NT; it++) {
+          const wt = it === 0 || it === NT ? 1 : it % 2 === 1 ? 4 : 2;
+          const th = it * ht;
+          const xv = rv * Math.cos(th);
+          const yv = rv * Math.sin(th);
+          let zSum = 0;
+          for (let iz = 0; iz <= NZ; iz++) {
+            const wz = iz === 0 || iz === NZ ? 1 : iz % 2 === 1 ? 4 : 2;
+            const fv = evalSymNode(fAst, { x: xv, y: yv, z: z0 + iz * hz });
+            if (!Number.isFinite(fv)) return null;
+            zSum += wz * fv;
+          }
+          tSum += wt * zSum;
+        }
+        acc += wr * rv * tSum;
+      }
+      return (acc * hr * ht * hz) / 27;
+    };
+    const vC = evalCyl(14, 24, 14);
+    const vF = evalCyl(28, 48, 28);
+    if (vC === null || vF === null) return null;
+    valRich = (16 * vF - vC) / 15;
+    quadGap = Math.abs(valRich - vF);
+    domainDesc = `cylinder $x^2 + y^2 \\le ${fmtNum(r2, 6)},\\; z \\in [${fmtNum(z0, 6)}, ${fmtNum(z1, 6)}]$`;
+  } else {
+    const prodBoxM =
+      /\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]\s*(?:x|×|\*)\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]\s*(?:x|×|\*)\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(
+        prompt,
+      );
+    const namedBoxX = /\bx\s*(?:in|∈|=|from)\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(prompt);
+    const namedBoxY = /\by\s*(?:in|∈|=|from)\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(prompt);
+    const namedBoxZ = /\bz\s*(?:in|∈|=|from)\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(prompt);
+    let ax: number | null = null;
+    let bx: number | null = null;
+    let ay: number | null = null;
+    let by: number | null = null;
+    let az: number | null = null;
+    let bz: number | null = null;
+    if (prodBoxM) {
+      ax = parseBoundScalarExpr(prodBoxM[1]);
+      bx = parseBoundScalarExpr(prodBoxM[2]);
+      ay = parseBoundScalarExpr(prodBoxM[3]);
+      by = parseBoundScalarExpr(prodBoxM[4]);
+      az = parseBoundScalarExpr(prodBoxM[5]);
+      bz = parseBoundScalarExpr(prodBoxM[6]);
+    } else if (namedBoxX && namedBoxY && namedBoxZ) {
+      ax = parseBoundScalarExpr(namedBoxX[1]);
+      bx = parseBoundScalarExpr(namedBoxX[2]);
+      ay = parseBoundScalarExpr(namedBoxY[1]);
+      by = parseBoundScalarExpr(namedBoxY[2]);
+      az = parseBoundScalarExpr(namedBoxZ[1]);
+      bz = parseBoundScalarExpr(namedBoxZ[2]);
+    }
+    if (ax === null || bx === null || ay === null || by === null || az === null || bz === null) return null;
+
+    const evalBox = (N: number): number | null => {
+      const hx = (bx! - ax!) / N;
+      const hy = (by! - ay!) / N;
+      const hz = (bz! - az!) / N;
+      let acc = 0;
+      for (let i = 0; i <= N; i++) {
+        const wx = i === 0 || i === N ? 1 : i % 2 === 1 ? 4 : 2;
+        const xv = ax! + i * hx;
+        let ySum = 0;
+        for (let j = 0; j <= N; j++) {
+          const wy = j === 0 || j === N ? 1 : j % 2 === 1 ? 4 : 2;
+          const yv = ay! + j * hy;
+          let zSum = 0;
+          for (let k = 0; k <= N; k++) {
+            const wz = k === 0 || k === N ? 1 : k % 2 === 1 ? 4 : 2;
+            const fv = evalSymNode(fAst, { x: xv, y: yv, z: az! + k * hz });
+            if (!Number.isFinite(fv)) return null;
+            zSum += wz * fv;
+          }
+          ySum += wy * zSum;
+        }
+        acc += wx * ySum;
+      }
+      return (acc * hx * hy * hz) / 27;
+    };
+    const vC = evalBox(12);
+    const vF = evalBox(24);
+    if (vC === null || vF === null) return null;
+    valRich = (16 * vF - vC) / 15;
+    quadGap = Math.abs(valRich - vF);
+    domainDesc = `box $[${fmtNum(ax, 6)}, ${fmtNum(bx, 6)}] \\times [${fmtNum(ay, 6)}, ${fmtNum(by, 6)}] \\times [${fmtNum(az, 6)}, ${fmtNum(bz, 6)}]$`;
+  }
+
+  if (!Number.isFinite(valRich) || quadGap > Math.max(1e-4, 1e-4 * Math.abs(valRich))) {
+    return null; // Fail-closed Richardson convergence guard!
+  }
+
+  const cleanVal = Math.abs(valRich) < 1e-12 ? 0 : valRich;
+  const exactStr = formatExactPiOrRational(cleanVal, preferPi);
+  const valHeadline = exactStr && exactStr !== fmtNum(cleanVal, 6) ? `**\`${exactStr}\`** (**${fmtNum(cleanVal, 6)}**)` : `**${fmtNum(cleanVal, 6)}**`;
+
+  return {
+    handled: true,
+    route: "math:triple_integral_3d",
+    answer:
+      `**3D Triple Volume Integral** $\\iiint_{\\Omega} (${cleanExpr})\\,dV$ over ${domainDesc}:\n\n` +
+      `• **Value:** ${valHeadline}\n` +
+      `• **Richardson–Simpson Grid Refinement Verification ($|I_{\\text{Rich}} - I_{2N}|$):** $${quadGap.toExponential(2)}$`,
+  };
+}
+
+function trySolveSvdDecomposition(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (
+    !/\b(?:svd|singular\s+value\s+decomposition|singular\s+values|2[-\s]*norm\s+condition\s+number|condition\s+number)\b/i.test(
+      lo,
+    )
+  ) {
+    return null;
+  }
+  if (/\b(?:moore[-\s–]+penrose|pseudoinverse|pseudo[-\s]+inverse|prove|theorem)\b/i.test(lo)) return null;
+
+  const matM =
+    /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])*)\s*\]/.exec(
+      prompt,
+    );
+  if (!matM) return null;
+  const A = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+  const m = A.length;
+  const n = A[0]?.length ?? 0;
+  if (m < 1 || n < 1 || m > 12 || n > 12 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v)))) {
+    return null;
+  }
+
+  // Diagonalize A^T A (n x n) via 60-sweep cyclic Jacobi rotations, sort singular values descending,
+  // and construct thin orthonormal U (m x k) with Modified Gram-Schmidt completion for zero-singular subspaces.
+  const D: number[][] = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (__, j) => A.reduce((acc, row) => acc + row[i] * row[j], 0)),
+  );
+  const Vraw: number[][] = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => (i === j ? 1 : 0)));
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let maxOff = 0;
+    for (let p = 0; p < n; p++) {
+      for (let q = p + 1; q < n; q++) {
+        const dpq = D[p][q];
+        if (Math.abs(dpq) > maxOff) maxOff = Math.abs(dpq);
+        if (Math.abs(dpq) <= 1e-15) continue;
+        const tau = (D[q][q] - D[p][p]) / (2 * dpq);
+        const t = (tau >= 0 ? 1 : -1) / (Math.abs(tau) + Math.sqrt(1 + tau * tau));
+        const c = 1 / Math.sqrt(1 + t * t);
+        const s = t * c;
+        const dpp = D[p][p];
+        const dqq = D[q][q];
+        D[p][p] = c * c * dpp - 2 * s * c * dpq + s * s * dqq;
+        D[q][q] = s * s * dpp + 2 * s * c * dpq + c * c * dqq;
+        D[p][q] = 0;
+        D[q][p] = 0;
+        for (let r = 0; r < n; r++) {
+          if (r !== p && r !== q) {
+            const drp = D[r][p];
+            const drq = D[r][q];
+            D[r][p] = c * drp - s * drq;
+            D[p][r] = D[r][p];
+            D[r][q] = s * drp + c * drq;
+            D[q][r] = D[r][q];
+          }
+          const vrp = Vraw[r][p];
+          const vrq = Vraw[r][q];
+          Vraw[r][p] = c * vrp - s * vrq;
+          Vraw[r][q] = s * vrp + c * vrq;
+        }
+      }
+    }
+    if (maxOff <= 1e-14) break;
+  }
+
+  const order = Array.from({ length: n }, (_, j) => ({
+    idx: j,
+    sigma: Math.sqrt(Math.max(0, D[j][j])),
+  })).sort((a, b) => b.sigma - a.sigma);
+
+  const k = Math.min(m, n);
+  const sigmas = order.slice(0, k).map((o) => (o.sigma < 1e-12 ? 0 : o.sigma));
+  const sigmaMax = sigmas[0] ?? 0;
+  const tol = 1e-9 * Math.max(1, sigmaMax);
+  const rank = sigmas.filter((s) => s > tol).length;
+
+  const Vcols: number[][] = order.slice(0, k).map((o) => Vraw.map((row) => row[o.idx]));
+  const Ucols: number[][] = [];
+  for (let j = 0; j < k; j++) {
+    if (sigmas[j] > tol) {
+      const vj = Vcols[j];
+      const uj = A.map((row) => row.reduce((acc, aic, c) => acc + aic * vj[c], 0) / sigmas[j]);
+      // Re-orthogonalize against previous Ucols for machine precision
+      for (const prev of Ucols) {
+        const dot = uj.reduce((acc, v, r) => acc + v * prev[r], 0);
+        for (let r = 0; r < m; r++) uj[r] -= dot * prev[r];
+      }
+      const nrm = Math.hypot(...uj);
+      if (nrm <= 1e-12) return null;
+      Ucols.push(uj.map((v) => v / nrm));
+    } else {
+      // Complete orthonormal basis in R^m via standard basis Gram-Schmidt
+      let added = false;
+      for (let e = 0; e < m; e++) {
+        const cand: number[] = Array.from({ length: m }, (_, r) => (r === e ? 1 : 0));
+        for (const prev of Ucols) {
+          const dot = cand.reduce((acc, v, r) => acc + v * prev[r], 0);
+          for (let r = 0; r < m; r++) cand[r] -= dot * prev[r];
+        }
+        const nrm = Math.hypot(...cand);
+        if (nrm > 1e-7) {
+          Ucols.push(cand.map((v) => v / nrm));
+          added = true;
+          break;
+        }
+      }
+      if (!added) return null;
+    }
+  }
+
+  // Canonical sign convention: first non-zero entry of each V column is positive
+  for (let j = 0; j < k; j++) {
+    const firstNz = Vcols[j].find((v) => Math.abs(v) > 1e-9);
+    if (firstNz !== undefined && firstNz < 0) {
+      for (let c = 0; c < n; c++) Vcols[j][c] = -Vcols[j][c];
+      for (let r = 0; r < m; r++) Ucols[j][r] = -Ucols[j][r];
+    }
+  }
+
+  // Fail-closed verification: ||U Sigma V^T - A||_F, ||U^T U - I_k||_F, ||V^T V - I_k||_F
+  let reconSq = 0;
+  let normASq = 0;
+  for (let r = 0; r < m; r++) {
+    for (let c = 0; c < n; c++) {
+      let approx = 0;
+      for (let j = 0; j < k; j++) approx += Ucols[j][r] * sigmas[j] * Vcols[j][c];
+      const d = approx - A[r][c];
+      reconSq += d * d;
+      normASq += A[r][c] * A[r][c];
+    }
+  }
+  let orthUSq = 0;
+  let orthVSq = 0;
+  for (let i = 0; i < k; i++) {
+    for (let j = 0; j < k; j++) {
+      const du = Ucols[i].reduce((acc, v, r) => acc + v * Ucols[j][r], 0) - (i === j ? 1 : 0);
+      const dv = Vcols[i].reduce((acc, v, c) => acc + v * Vcols[j][c], 0) - (i === j ? 1 : 0);
+      orthUSq += du * du;
+      orthVSq += dv * dv;
+    }
+  }
+  const reconErr = Math.sqrt(reconSq);
+  const orthErr = Math.max(Math.sqrt(orthUSq), Math.sqrt(orthVSq));
+  const frobNorm = Math.sqrt(normASq);
+  if (reconErr > 1e-8 * Math.max(1, frobNorm) || orthErr > 1e-8) {
+    return null;
+  }
+
+  const nuclearNorm = sigmas.reduce((a, b) => a + b, 0);
+  const sigmaMinFull = sigmas[k - 1] ?? 0;
+  let condDisplay = "∞ (rank-deficient / singular)";
+  if (sigmaMinFull > tol) {
+    const kappa = sigmaMax / sigmaMinFull;
+    const ratK = approxRationalDisplay(kappa, 360);
+    condDisplay = ratK && ratK !== fmtNum(kappa, 6) ? `\`${ratK}\` (${fmtNum(kappa, 6)})` : `${fmtNum(kappa, 6)}`;
+  }
+
+  const Umat = Array.from({ length: m }, (_, r) => Array.from({ length: k }, (__, j) => (Math.abs(Ucols[j][r]) < 1e-12 ? 0 : Ucols[j][r])));
+  const VtMat = Array.from({ length: k }, (_, j) => Array.from({ length: n }, (__, c) => (Math.abs(Vcols[j][c]) < 1e-12 ? 0 : Vcols[j][c])));
+  const fmtU = `[${Umat.map((row) => `[${row.map((v) => fmtNum(v, 6)).join(", ")}]`).join(", ")}]`;
+  const fmtVt = `[${VtMat.map((row) => `[${row.map((v) => fmtNum(v, 6)).join(", ")}]`).join(", ")}]`;
+  const fmtSig = `[${sigmas.map((s) => approxRationalDisplay(s, 360) || fmtNum(s, 6)).join(", ")}]`;
+
+  return {
+    handled: true,
+    route: "math:svd_decomposition",
+    answer:
+      `**Thin Singular Value Decomposition** $A = U \\Sigma V^\\top$ ($${m}\\times ${n}$, $\\operatorname{rank}(A) = ${rank}$):\n\n` +
+      `• **Singular Values $\\sigma =$** **\`${fmtSig}\`**\n` +
+      `• **2-Norm Condition Number $\\kappa_2(A) = \\sigma_1 / \\sigma_{${k}} =$** **${condDisplay}**\n` +
+      `• **Matrix Norms:** $\\|A\\|_2 = ${fmtNum(sigmaMax, 6)}$ · $\\|A\\|_* = ${fmtNum(nuclearNorm, 6)}$ · $\\|A\\|_F = ${fmtNum(frobNorm, 6)}$\n` +
+      `• **$U$ ($${m}\\times ${k}$) $=$** \`${fmtU}\`\n` +
+      `• **$V^\\top$ ($${k}\\times ${n}$) $=$** \`${fmtVt}\`\n` +
+      `• **Verification:** $\\|U \\Sigma V^\\top - A\\|_F = ${reconErr.toExponential(2)}$, $\\max(\\|U^\\top U - I\\|_F, \\|V^\\top V - I\\|_F) = ${orthErr.toExponential(2)}$`,
+  };
+}
+
+function trySolveFourierSeriesCoefficients(prompt: string): GeneralCognitionResult | null {
+  const lo = prompt.toLowerCase();
+  if (!/\bfourier\s+series(?:\s+coefficients?)?\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) {
+    return null;
+  }
+
+  const nHarmM =
+    /\bfirst\s+(\d+)\s+fourier\s+series\b/i.exec(prompt) ||
+    /\bup\s+to\s+(?:n\s*=\s*|order\s+|harmonic\s+)(\d+)\b/i.exec(prompt) ||
+    /\b(\d+)\s+harmonics?\b/i.exec(prompt);
+  const N = Math.min(12, Math.max(1, nHarmM ? Number(nHarmM[1]) : 3));
+
+  const intM = /\b(?:on|over|in)\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]/i.exec(prompt);
+  const aBound = intM ? parseBoundScalarExpr(intM[1]) : -Math.PI;
+  const bBound = intM ? parseBoundScalarExpr(intM[2]) : Math.PI;
+  if (aBound === null || bBound === null || !(bBound > aBound)) return null;
+  const period = bBound - aBound;
+  const L = period / 2;
+
+  const exprM =
+    /\bof\s+(?:f\s*\(\s*x\s*\)\s*=\s*|g\s*\(\s*x\s*\)\s*=\s*|y\s*=\s*)?(.+?)(?:\s+(?:on|over|in)\s*\[|\s+up\s+to\b|[?.!]*$)/i.exec(
+      prompt,
+    );
+  if (!exprM) return null;
+  const exprStr = exprM[1].trim();
+  const fAst = parseSymExpr(exprStr);
+  if (!fAst) return null;
+
+  const integrate1D = (fn: (x: number) => number, panels: number): number | null => {
+    const h = (bBound - aBound) / panels;
+    let acc = 0;
+    for (let i = 0; i <= panels; i++) {
+      const w = i === 0 || i === panels ? 1 : i % 2 === 1 ? 4 : 2;
+      const v = fn(aBound + i * h);
+      if (!Number.isFinite(v)) return null;
+      acc += w * v;
+    }
+    return (acc * h) / 3;
+  };
+
+  const a0Coarse = integrate1D((x) => evalSymNode(fAst, { x }), 400);
+  const a0Fine = integrate1D((x) => evalSymNode(fAst, { x }), 800);
+  const eSqFine = integrate1D((x) => {
+    const y = evalSymNode(fAst, { x });
+    return y * y;
+  }, 800);
+  if (a0Coarse === null || a0Fine === null || eSqFine === null) return null;
+  const a0 = a0Fine / L;
+  let maxQuadErr = Math.abs(a0Fine - a0Coarse) / L;
+
+  const aCoeffs: number[] = [];
+  const bCoeffs: number[] = [];
+  for (let n = 1; n <= N; n++) {
+    const omega = (n * Math.PI) / L;
+    const acC = integrate1D((x) => evalSymNode(fAst, { x }) * Math.cos(omega * x), 400);
+    const acF = integrate1D((x) => evalSymNode(fAst, { x }) * Math.cos(omega * x), 800);
+    const bsC = integrate1D((x) => evalSymNode(fAst, { x }) * Math.sin(omega * x), 400);
+    const bsF = integrate1D((x) => evalSymNode(fAst, { x }) * Math.sin(omega * x), 800);
+    if (acC === null || acF === null || bsC === null || bsF === null) return null;
+    const an = acF / L;
+    const bn = bsF / L;
+    maxQuadErr = Math.max(maxQuadErr, Math.abs(acF - acC) / L, Math.abs(bsF - bsC) / L);
+    aCoeffs.push(Math.abs(an) < 1e-11 ? 0 : an);
+    bCoeffs.push(Math.abs(bn) < 1e-11 ? 0 : bn);
+  }
+
+  // Fail-closed Bessel-Parseval Inequality Check: a0^2 / 2 + sum_{n=1}^N (a_n^2 + b_n^2) <= (1/L) \int_a^b f(x)^2 dx
+  const parsevalExact = eSqFine / L;
+  const parsevalPartial =
+    0.5 * a0 * a0 + aCoeffs.reduce((acc, an, idx) => acc + an * an + bCoeffs[idx] * bCoeffs[idx], 0);
+  if (maxQuadErr > 1e-5 * Math.max(1, Math.sqrt(parsevalExact)) || parsevalPartial > parsevalExact + 1e-7 * Math.max(1, parsevalExact)) {
+    return null;
+  }
+
+  const fmtCoeff = (v: number): string => {
+    const clean = Math.abs(v) < 1e-11 ? 0 : v;
+    const ex = formatExactPiOrRational(clean, false);
+    return ex && ex !== fmtNum(clean, 6) ? `\`${ex}\` (${fmtNum(clean, 6)})` : `\`${fmtNum(clean, 6)}\``;
+  };
+  const meanTerm = a0 / 2;
+  const harmonicLines = Array.from(
+    { length: N },
+    (_, i) => `• **$n = ${i + 1}$:** $a_{${i + 1}} =$ **${fmtCoeff(aCoeffs[i])}**, $b_{${i + 1}} =$ **${fmtCoeff(bCoeffs[i])}**`,
+  ).join("\n");
+  const energyPct = parsevalExact > 1e-15 ? ((100 * parsevalPartial) / parsevalExact).toFixed(4) : "100.0000";
+
+  return {
+    handled: true,
+    route: "math:fourier_series_coefficients",
+    answer:
+      `**Trigonometric Fourier Series** $f(x) = ${exprStr} \\sim \\frac{a_0}{2} + \\sum_{n=1}^{${N}} \\left(a_n \\cos\\frac{n\\pi x}{L} + b_n \\sin\\frac{n\\pi x}{L}\\right)$ on $[${intM ? intM[1].trim() : "-\\pi"}, ${intM ? intM[2].trim() : "\\pi"}]$ ($L = ${fmtNum(L, 6)}$):\n\n` +
+      `• **DC Mean Term $\\frac{a_0}{2} =$** **${fmtCoeff(meanTerm)}** ($a_0 =$ ${fmtCoeff(a0)})\n` +
+      `${harmonicLines}\n` +
+      `• **Bessel–Parseval Energy Invariant:** $E_{${N}} = ${fmtNum(parsevalPartial, 6)} \\le E_{\\text{exact}} = ${fmtNum(parsevalExact, 6)}$ (**${energyPct}%** $L^2$ energy captured, $|\\Delta_{\\text{quad}}| = ${maxQuadErr.toExponential(2)}$)`,
+  };
+}
+
 function trySolveOverdeterminedLeastSquares(prompt: string): GeneralCognitionResult | null {
   const lo = prompt.toLowerCase();
   if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) return null;
@@ -4979,8 +5517,12 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   if (cholHit) return cholHit;
   const expmHit = trySolveMatrixExponential(prompt);
   if (expmHit) return expmHit;
+  const svdHit = trySolveSvdDecomposition(prompt);
+  if (svdHit) return svdHit;
   const pinvHit = trySolveMoorePenrosePseudoinverse(prompt);
   if (pinvHit) return pinvHit;
+  const fourierSerHit = trySolveFourierSeriesCoefficients(prompt);
+  if (fourierSerHit) return fourierSerHit;
   const lsHit = trySolveOverdeterminedLeastSquares(prompt);
   if (lsHit) return lsHit;
   const odeSysHit = trySolveLinearOdeSystem2x2(prompt);
@@ -4991,6 +5533,8 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
   if (divThmHit) return divThmHit;
   const greenHit = trySolveGreensTheoremCirculation(prompt);
   if (greenHit) return greenHit;
+  const trpIntHit = trySolveTripleIntegral3D(prompt);
+  if (trpIntHit) return trpIntHit;
   const dblIntHit = trySolveDoubleIntegral2D(prompt);
   if (dblIntHit) return dblIntHit;
   const critHit = trySolveCriticalPoints2D(prompt);

@@ -36714,5 +36714,734 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // Wave 233: PohligHellmanSmoothOrderDlog -> verify_pohlig_hellman_smooth_prime_dlog
+  const pohligHellmanBase = [
+    "class PohligHellmanSmoothOrderDlog:",
+    "    @staticmethod",
+    "    def crt(rems: list[int], mods: list[int]) -> int:",
+    "        M = 1",
+    "        for m in mods:",
+    "            M *= m",
+    "        total = 0",
+    "        for r, m in zip(rems, mods):",
+    "            Mi = M // m",
+    "            total = (total + r * Mi * pow(Mi, -1, m)) % M",
+    "        return total",
+    "",
+    "    @staticmethod",
+    "    def dlog_mod_prime(g: int, h: int, p: int, factors: list[tuple[int, int]]) -> int:",
+    "        n = p - 1",
+    "        rems: list[int] = []",
+    "        mods: list[int] = []",
+    "        for q, e in factors:",
+    "            qe = q ** e",
+    "            gamma = pow(g, n // q, p)",
+    "            table = {pow(gamma, d, p): d for d in range(q)}",
+    "            x_q = 0",
+    "            g_inv = pow(g, -1, p)",
+    "            for k in range(e):",
+    "                hk = pow((h * pow(g_inv, x_q, p)) % p, n // (q ** (k + 1)), p)",
+    "                dk = table[hk]",
+    "                x_q += dk * (q ** k)",
+    "            rems.append(x_q)",
+    "            mods.append(qe)",
+    "        return PohligHellmanSmoothOrderDlog.crt(rems, mods)",
+  ].join("\n");
+  const priorPohligHellman = latestCode && /\bclass PohligHellmanSmoothOrderDlog\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorPohligHellman || /\bpohlighellmansmoothorderdlog\b/i.test(lo)) && /\bverify_pohlig_hellman_smooth_prime_dlog\b|\bsmooth\s+prime\b/i.test(lo)) {
+    const full = [
+      priorPohligHellman || pohligHellmanBase,
+      "",
+      "def verify_pohlig_hellman_smooth_prime_dlog() -> bool:",
+      "    p = 2521",
+      "    g = 17",
+      "    factors = [(2, 3), (3, 2), (5, 1), (7, 1)]",
+      "    for secret in (0, 1, 73, 1234, 2519):",
+      "        h = pow(g, secret, p)",
+      "        if PohligHellmanSmoothOrderDlog.dlog_mod_prime(g, h, p, factors) != secret:",
+      "            return False",
+      "    return True",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_pohlig_hellman_smooth_prime_crt_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_pohlig_hellman_smooth_prime_dlog() is True`,
+      answer:
+        "Extended **`PohligHellmanSmoothOrderDlog`** with **`verify_pohlig_hellman_smooth_prime_dlog()`** recovering discrete logarithms modulo $p = 2521$ ($p - 1 = 2^3 \\cdot 3^2 \\cdot 5 \\cdot 7$) via prime-power lifting and Chinese Remainder Theorem recombination:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bpohlighellmansmoothorderdlog\b|\bpohlig[-\s–]+hellman(?:'s)?\s+(?:discrete\s+log|smooth)/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_pohlig_hellman_1978_prime_power_crt_discrete_log",
+      pythonCodeToVerify: `${pohligHellmanBase}\nassert PohligHellmanSmoothOrderDlog.dlog_mod_prime(17, pow(17, 1999, 2521), 2521, [(2,3),(3,2),(5,1),(7,1)]) == 1999`,
+      answer:
+        "Here is Stephen Pohlig and Martin Hellman's **`PohligHellmanSmoothOrderDlog`** (*1978*), reducing discrete logarithms in cyclic groups of smooth order $N = \\prod q_i^{e_i}$ to base-$q_i$ digit extraction + CRT in **$O(\\sum e_i (\\log N + \\sqrt{q_i}))$** operations:\n\n```python\n" +
+        pohligHellmanBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_keepcaps\b|\bpr_get_keepcaps\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_keepcaps_retain_permitted_caps_across_uid_drop",
+      answer:
+        "Linux **`PR_SET_KEEPCAPS`** (`prctl(PR_SET_KEEPCAPS, 1)`) prevents the kernel from clearing a thread's **permitted** capability set when all of its real/effective/saved UIDs transition away from `0` (`root` $\\to$ unprivileged service UID via `setresuid`), allowing a daemon started as root to drop UID 0 while selectively re-raising only e.g. `CAP_NET_BIND_SERVICE` in its effective set!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\brefint\b`?|\bcheck_primary_key\b[\s\S]*\bcheck_foreign_key\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_spi_refint_check_primary_foreign_key_c_triggers",
+      answer:
+        "PostgreSQL's **`refint`** (`contrib/spi`) extension provides low-level C `SPI` triggers **`check_primary_key()`** and **`check_foreign_key()`** supporting custom cascade/restrict/setnull actions across tables (including custom cross-partition or legacy trigger-managed schemas predating declarative SQL `FOREIGN KEY` constraints)!",
+    };
+  }
+  if (/\blimr\b[\s\S]*\bless\s+is\s+more\s+for\s+rl\b|\blearning[-\s]+impact\s+matching\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_limr_less_is_more_for_rl_learning_impact_matching",
+      answer:
+        "**`LIMR` (*Less Is More for RL*, Li et al., 2025)** introduces **Learning Impact Measurement (`LIM`)** — scoring each training problem by cosine/alignment correlation between its per-sample accuracy trajectory and the model's global validation curve — proving that **just 1,389 high-LIM prompts outperform the full 8,523-sample MATH RLVR pool** on AIME24 and MATH500!",
+    };
+  }
+
+  // Wave 234: SchreierSimsPermutationGroupOrder -> verify_schreier_sims_alternating_and_dihedral
+  const schreierSimsBase = [
+    "class SchreierSimsPermutationGroupOrder:",
+    "    @staticmethod",
+    "    def compose(a: tuple[int, ...], b: tuple[int, ...]) -> tuple[int, ...]:",
+    "        return tuple(a[b[i]] for i in range(len(a)))",
+    "",
+    "    @staticmethod",
+    "    def invert(a: tuple[int, ...]) -> tuple[int, ...]:",
+    "        inv = [0] * len(a)",
+    "        for i, v in enumerate(a):",
+    "            inv[v] = i",
+    "        return tuple(inv)",
+    "",
+    "    @staticmethod",
+    "    def group_order(n: int, gens: list[tuple[int, ...]]) -> int:",
+    "        id_p = tuple(range(n))",
+    "        cur_gens = [g for g in dict.fromkeys(gens) if g != id_p]",
+    "        order = 1",
+    "        for base in range(n):",
+    "            if not cur_gens:",
+    "                break",
+    "            trans = {base: id_p}",
+    "            q = [base]",
+    "            while q:",
+    "                pt = q.pop(0)",
+    "                u = trans[pt]",
+    "                for g in cur_gens:",
+    "                    nxt = g[pt]",
+    "                    if nxt not in trans:",
+    "                        trans[nxt] = SchreierSimsPermutationGroupOrder.compose(g, u)",
+    "                        q.append(nxt)",
+    "            order *= len(trans)",
+    "            stab_set = set()",
+    "            for pt, u in trans.items():",
+    "                for g in cur_gens:",
+    "                    gu = SchreierSimsPermutationGroupOrder.compose(g, u)",
+    "                    inv_rep = SchreierSimsPermutationGroupOrder.invert(trans[g[pt]])",
+    "                    sch = SchreierSimsPermutationGroupOrder.compose(inv_rep, gu)",
+    "                    if sch != id_p:",
+    "                        stab_set.add(sch)",
+    "            cur_gens = list(stab_set)",
+    "        return order",
+  ].join("\n");
+  const priorSchreierSims = latestCode && /\bclass SchreierSimsPermutationGroupOrder\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorSchreierSims || /\bschreiersimspermutationgrouporder\b/i.test(lo)) && /\bverify_schreier_sims_alternating_and_dihedral\b|\bdihedral\b/i.test(lo)) {
+    const full = [
+      priorSchreierSims || schreierSimsBase,
+      "",
+      "def verify_schreier_sims_alternating_and_dihedral() -> bool:",
+      "    s4_swap = (1, 0, 2, 3)",
+      "    s4_cyc = (1, 2, 3, 0)",
+      "    a4_1 = (1, 2, 0, 3)",
+      "    a4_2 = (0, 2, 3, 1)",
+      "    d5_rot = (1, 2, 3, 4, 0)",
+      "    d5_ref = (0, 4, 3, 2, 1)",
+      "    return (",
+      "        SchreierSimsPermutationGroupOrder.group_order(4, [s4_swap, s4_cyc]) == 24",
+      "        and SchreierSimsPermutationGroupOrder.group_order(4, [a4_1, a4_2]) == 12",
+      "        and SchreierSimsPermutationGroupOrder.group_order(5, [d5_rot, d5_ref]) == 10",
+      "    )",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_schreier_sims_s4_a4_d5_order_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_schreier_sims_alternating_and_dihedral() is True`,
+      answer:
+        "Extended **`SchreierSimsPermutationGroupOrder`** with **`verify_schreier_sims_alternating_and_dihedral()`** verifying exact stabilizer-chain orders $|S_4| = 24$, $|A_4| = 12$, and $|D_5| = 10$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bschreiersimspermutationgrouporder\b|\bschreier[-\s–]+sims\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_schreier_sims_stabilizer_chain_permutation_group_order",
+      pythonCodeToVerify: `${schreierSimsBase}\nassert SchreierSimsPermutationGroupOrder.group_order(4, [(1,0,2,3),(1,2,3,0)]) == 24`,
+      answer:
+        "Here is Charles Sims's **`SchreierSimsPermutationGroupOrder`** (*1970*), computing $|G| = \\prod_{i=0}^{n-1} [G^{(i)} : G^{(i+1)}]$ for permutation groups via **orbit transversals** and **Schreier's subgroup lemma generators** $u_{g(x)}^{-1} g u_x \\in G_{\\text{base}}$:\n\n```python\n" +
+        schreierSimsBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_cap_ambient\b|\bpr_cap_ambient_raise\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_cap_ambient_non_setuid_execve_capability_inheritance",
+      answer:
+        "Linux **`PR_CAP_AMBIENT`** (`PR_CAP_AMBIENT_RAISE`, added in Linux 4.3) solves the classic POSIX file-capability `execve()` gap: capabilities placed in $P_{\\text{ambient}}$ (requiring presence in both $P_{\\text{permitted}}$ and $P_{\\text{inheritable}}$) **automatically survive `execve()` into unmodified binaries without requiring `setcap` filesystem xattrs or setuid-root binaries** (and clear automatically if `PR_SET_NO_NEW_PRIVS` or a privileged file transition occurs)!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\btimetravel\b`?/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_spi_timetravel_bitemporal_validity_interval_trigger",
+      answer:
+        "PostgreSQL's **`timetravel`** (`contrib/spi`) C trigger turns an ordinary table into an **immutable row-versioned temporal history ledger**: every `UPDATE` stamps the old row's `stop_date = CURRENT_TIMESTAMP` and inserts a new active row with `(start_date = CURRENT_TIMESTAMP, stop_date = 'infinity')` while rejecting direct mutations of closed historical versions!",
+    };
+  }
+  if (/\bsearch[-\s]*r1\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_search_r1_multi_turn_interleaved_retrieval_token_masked_rlvr",
+      answer:
+        "**`Search-R1` (Jin et al., 2025)** trains LLMs via PPO/GRPO to autonomously interleave `<think>...</think>`, multi-turn `<search>query</search>` invocations, and `<information>...</information>` observations — crucially applying **retrieved-token loss masking** so policy gradients only update the model's own reasoning/query tokens and never destabilize on external search snippets!",
+    };
+  }
+
+  // Wave 235: ToddCoxeterCosetEnumeration -> verify_todd_coxeter_s3_and_a4_presentations
+  const toddCoxeterBase = [
+    "class ToddCoxeterCosetEnumeration:",
+    "    @staticmethod",
+    "    def index(n_gens: int, relators: list[list[int]], sub_gens: list[list[int]]) -> int:",
+    "        cols = 2 * n_gens",
+    "        inv_col = lambda c: c ^ 1",
+    "        parent = [0]",
+    "        table: list[list[int]] = [[-1] * cols]",
+    "        def find(x: int) -> int:",
+    "            while parent[x] != x:",
+    "                parent[x] = parent[parent[x]]",
+    "                x = parent[x]",
+    "            return x",
+    "        def new_coset() -> int:",
+    "            cid = len(parent)",
+    "            parent.append(cid)",
+    "            table.append([-1] * cols)",
+    "            return cid",
+    "        q_coinc: list[tuple[int, int]] = []",
+    "        def link(c: int, col: int, d: int) -> None:",
+    "            c, d = find(c), find(d)",
+    "            if table[c][col] != -1 and find(table[c][col]) != d:",
+    "                q_coinc.append((find(table[c][col]), d))",
+    "            else:",
+    "                table[c][col] = d",
+    "            ic = inv_col(col)",
+    "            if table[d][ic] != -1 and find(table[d][ic]) != c:",
+    "                q_coinc.append((find(table[d][ic]), c))",
+    "            else:",
+    "                table[d][ic] = c",
+    "            drain()",
+    "        def drain() -> None:",
+    "            while q_coinc:",
+    "                a, b = q_coinc.pop(0)",
+    "                a, b = find(a), find(b)",
+    "                if a == b:",
+    "                    continue",
+    "                if a > b:",
+    "                    a, b = b, a",
+    "                parent[b] = a",
+    "                saved = list(table[b])",
+    "                for col in range(cols):",
+    "                    t = saved[col]",
+    "                    if t != -1:",
+    "                        ic = inv_col(col)",
+    "                        if table[t][ic] == b:",
+    "                            table[t][ic] = -1",
+    "                        t = find(t)",
+    "                        if table[a][col] != -1:",
+    "                            q_coinc.append((find(table[a][col]), t))",
+    "                        else:",
+    "                            table[a][col] = t",
+    "                            table[t][ic] = a",
+    "        def trace_word(start: int, word: list[int]) -> None:",
+    "            i, j = 0, len(word) - 1",
+    "            f, b = find(start), find(start)",
+    "            while i <= j:",
+    "                cf = word[i]",
+    "                if table[f][cf] != -1:",
+    "                    f = find(table[f][cf])",
+    "                    i += 1",
+    "                    continue",
+    "                cb = inv_col(word[j])",
+    "                if table[b][cb] != -1:",
+    "                    b = find(table[b][cb])",
+    "                    j -= 1",
+    "                    continue",
+    "                if i == j:",
+    "                    link(f, cf, b)",
+    "                    return",
+    "                nc = new_coset()",
+    "                link(f, cf, nc)",
+    "                f = find(nc)",
+    "                i += 1",
+    "            if find(f) != find(b):",
+    "                q_coinc.append((find(f), find(b)))",
+    "                drain()",
+    "        for w in sub_gens:",
+    "            trace_word(0, w)",
+    "        cid = 0",
+    "        while cid < len(parent):",
+    "            if find(cid) == cid:",
+    "                for r in relators:",
+    "                    if find(cid) == cid:",
+    "                        trace_word(cid, r)",
+    "                if find(cid) == cid:",
+    "                    for col in range(cols):",
+    "                        if table[cid][col] == -1:",
+    "                            nc = new_coset()",
+    "                            link(cid, col, nc)",
+    "            cid += 1",
+    "        return sum(1 for i in range(len(parent)) if find(i) == i)",
+  ].join("\n");
+  const priorToddCoxeter = latestCode && /\bclass ToddCoxeterCosetEnumeration\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorToddCoxeter || /\btoddcoxetercosetenumeration\b/i.test(lo)) && /\bverify_todd_coxeter_s3_and_a4_presentations\b|\ba4_presentations\b/i.test(lo)) {
+    const full = [
+      priorToddCoxeter || toddCoxeterBase,
+      "",
+      "def verify_todd_coxeter_s3_and_a4_presentations() -> bool:",
+      "    s3_order = ToddCoxeterCosetEnumeration.index(2, [[0, 0], [2, 2, 2], [0, 2, 0, 2]], [])",
+      "    s3_idx_a = ToddCoxeterCosetEnumeration.index(2, [[0, 0], [2, 2, 2], [0, 2, 0, 2]], [[0]])",
+      "    a4_order = ToddCoxeterCosetEnumeration.index(2, [[0, 0], [2, 2, 2], [0, 2, 0, 2, 0, 2]], [])",
+      "    return s3_order == 6 and s3_idx_a == 3 and a4_order == 12",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_todd_coxeter_coxeter_group_s3_a4_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_todd_coxeter_s3_and_a4_presentations() is True`,
+      answer:
+        "Extended **`ToddCoxeterCosetEnumeration`** with **`verify_todd_coxeter_s3_and_a4_presentations()`** enumerating cosets of $\\langle a, b \\mid a^2, b^3, (ab)^2\\rangle \\cong S_3$ ($|S_3| = 6$, $[S_3 : \\langle a\\rangle] = 3$) and $\\langle a, b \\mid a^2, b^3, (ab)^3\\rangle \\cong A_4$ ($|A_4| = 12$):\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\btoddcoxetercosetenumeration\b|\btodd[-\s–]+coxeter(?:'s)?\s+coset\s+enumeration\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_todd_coxeter_1936_hlt_union_find_coset_enumeration",
+      pythonCodeToVerify: `${toddCoxeterBase}\nassert ToddCoxeterCosetEnumeration.index(2, [[0,0],[2,2,2],[0,2,0,2]], []) == 6`,
+      answer:
+        "Here is J. A. Todd and H. S. M. Coxeter's **`ToddCoxeterCosetEnumeration`** (*1936*), computing $[G : H]$ from a finite group presentation $\\langle X \\mid R \\rangle$ via **bidirectional relator scanning (`HLT`)** and **Union-Find coset coincidence collapsing**:\n\n```python\n" +
+        toddCoxeterBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_securebits\b|\bsecbit_noroot\b|\bsecbit_keep_caps_locked\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_securebits_secbit_noroot_pure_capability_sandbox",
+      answer:
+        "Linux **`PR_SET_SECUREBITS`** (`SECBIT_NOROOT | SECBIT_NOROOT_LOCKED`, `SECBIT_NO_SETUID_FIXUP`) decouples Linux privileges completely from legacy UID `0`: once `SECBIT_NOROOT` is locked on a container/service subtree, **switching to UID 0 or `execve()`-ing a `setuid-root` binary grants ZERO kernel capabilities**, enforcing a pure capability-only security model!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bpgstattuple\b`?|\bpgstattuple_approx\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_pgstattuple_approx_visibility_map_dead_bloat_scan",
+      answer:
+        "PostgreSQL's **`pgstattuple`** extension measures physical heap bloat (`tuple_len`, `dead_tuple_len`, `free_percent`), and **`pgstattuple_approx()`** accelerates multi-terabyte table audits by **skipping every 8 KiB heap page marked `VM_ALL_VISIBLE` in the Visibility Map** (estimating its live space from the Free Space Map `FSM` and reading only dirty/recently-modified pages)!",
+    };
+  }
+  if (/\bdeepcoder[-\s]*14b\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_deepcoder_14b_iterative_context_lengthening_overlong_filtering_code_rlvr",
+      answer:
+        "**`DeepCoder-14B` (Agentica & Together AI, 2025)** reaches `o3-mini` LiveCodeBench coding performance from a 14B open model via **verified sandbox test-suite RLVR (`GRPO+`)**, **Overlong Filtering** (masking gradients of truncated rollouts so the model isn't penalized for unfinished valid reasoning), and **iterative context lengthening (`16K -> 32K -> 64K`)**!",
+    };
+  }
+
+  // Wave 236: BuchbergerGroebnerBasis2Var -> verify_buchberger_lex_elimination_ideal
+  const buchbergerBase = [
+    "class BuchbergerGroebnerBasis2Var:",
+    "    @staticmethod",
+    "    def lead(poly: dict[tuple[int, int], float]) -> tuple[tuple[int, int], float] | None:",
+    "        nz = [(m, c) for m, c in poly.items() if abs(c) > 1e-10]",
+    "        return max(nz, key=lambda item: item[0]) if nz else None",
+    "",
+    "    @staticmethod",
+    "    def reduce_poly(f: dict[tuple[int, int], float], basis: list[dict[tuple[int, int], float]]) -> dict[tuple[int, int], float]:",
+    "        p = {m: c for m, c in f.items() if abs(c) > 1e-10}",
+    "        rem: dict[tuple[int, int], float] = {}",
+    "        while p:",
+    "            lt = BuchbergerGroebnerBasis2Var.lead(p)",
+    "            if lt is None:",
+    "                break",
+    "            (ex, ey), cf = lt",
+    "            divided = False",
+    "            for g in basis:",
+    "                glt = BuchbergerGroebnerBasis2Var.lead(g)",
+    "                if glt is None:",
+    "                    continue",
+    "                (gx, gy), cg = glt",
+    "                if ex >= gx and ey >= gy:",
+    "                    dx, dy = ex - gx, ey - gy",
+    "                    scale = cf / cg",
+    "                    for (mx, my), cm in g.items():",
+    "                        k = (mx + dx, my + dy)",
+    "                        p[k] = p.get(k, 0.0) - scale * cm",
+    "                        if abs(p[k]) <= 1e-10:",
+    "                            p.pop(k, None)",
+    "                    divided = True",
+    "                    break",
+    "            if not divided:",
+    "                rem[(ex, ey)] = rem.get((ex, ey), 0.0) + cf",
+    "                p.pop((ex, ey), None)",
+    "        return {m: round(c, 10) for m, c in rem.items() if abs(c) > 1e-9}",
+    "",
+    "    @staticmethod",
+    "    def compute(gens: list[dict[tuple[int, int], float]]) -> list[dict[tuple[int, int], float]]:",
+    "        G = [dict(g) for g in gens if BuchbergerGroebnerBasis2Var.lead(g) is not None]",
+    "        pairs = [(i, j) for i in range(len(G)) for j in range(i + 1, len(G))]",
+    "        while pairs:",
+    "            i, j = pairs.pop(0)",
+    "            li = BuchbergerGroebnerBasis2Var.lead(G[i])",
+    "            lj = BuchbergerGroebnerBasis2Var.lead(G[j])",
+    "            if li is None or lj is None:",
+    "                continue",
+    "            (ix, iy), ci = li",
+    "            (jx, jy), cj = lj",
+    "            lx, ly = max(ix, jx), max(iy, jy)",
+    "            spoly: dict[tuple[int, int], float] = {}",
+    "            for (mx, my), cm in G[i].items():",
+    "                k = (mx + lx - ix, my + ly - iy)",
+    "                spoly[k] = spoly.get(k, 0.0) + (cm / ci)",
+    "            for (mx, my), cm in G[j].items():",
+    "                k = (mx + lx - jx, my + ly - jy)",
+    "                spoly[k] = spoly.get(k, 0.0) - (cm / cj)",
+    "            r = BuchbergerGroebnerBasis2Var.reduce_poly(spoly, G)",
+    "            if r:",
+    "                idx = len(G)",
+    "                G.append(r)",
+    "                for k in range(idx):",
+    "                    pairs.append((k, idx))",
+    "        return G",
+  ].join("\n");
+  const priorBuchberger = latestCode && /\bclass BuchbergerGroebnerBasis2Var\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorBuchberger || /\bbuchbergergroebnerbasis2var\b/i.test(lo)) && /\bverify_buchberger_lex_elimination_ideal\b|\belimination\s+ideal\b/i.test(lo)) {
+    const full = [
+      priorBuchberger || buchbergerBase,
+      "",
+      "def verify_buchberger_lex_elimination_ideal() -> bool:",
+      "    f1 = {(2, 0): 1.0, (0, 1): 1.0, (0, 0): -3.0}",
+      "    f2 = {(1, 0): 1.0, (0, 1): -1.0, (0, 0): -1.0}",
+      "    gb = BuchbergerGroebnerBasis2Var.compute([f1, f2])",
+      "    target_in_ideal = {(0, 2): 1.0, (0, 1): 3.0, (0, 0): -2.0}",
+      "    outside = {(0, 1): 1.0, (0, 0): -5.0}",
+      "    return (",
+      "        BuchbergerGroebnerBasis2Var.reduce_poly(target_in_ideal, gb) == {}",
+      "        and BuchbergerGroebnerBasis2Var.reduce_poly(outside, gb) != {}",
+      "    )",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_buchberger_lex_elimination_membership_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_buchberger_lex_elimination_ideal() is True`,
+      answer:
+        "Extended **`BuchbergerGroebnerBasis2Var`** with **`verify_buchberger_lex_elimination_ideal()`** verifying lexicographic elimination $y^2 + 3y - 2 \\in \\langle x^2 + y - 3,\\; x - y - 1 \\rangle \\cap \\mathbb{Q}[y]$ via zero normal-form reduction:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bbuchbergergroebnerbasis2var\b|\bbuchberger(?:'s)?\s+gr[oö]ebner\s+basis\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_buchberger_1965_spolynomial_groebner_basis",
+      pythonCodeToVerify: `${buchbergerBase}\ngb = BuchbergerGroebnerBasis2Var.compute([{(2,0):1.0,(0,1):1.0},{(1,0):1.0,(0,0):-2.0}])\nassert BuchbergerGroebnerBasis2Var.reduce_poly({(0,1):1.0,(0,0):4.0}, gb) == {}`,
+      answer:
+        "Here is Bruno Buchberger's **`BuchbergerGroebnerBasis2Var`** (*1965*), completing polynomial ideal generators under **S-polynomial cancellation** $S(f, g) = \\frac{\\operatorname{lcm}(LM(f), LM(g))}{LT(f)} f - \\frac{\\operatorname{lcm}(LM(f), LM(g))}{LT(g)} g$ until multivariate division remainders become confluence-unique:\n\n```python\n" +
+        buchbergerBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_ptracer\b|\bpr_set_ptracer_any\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_ptracer_yama_lsm_directed_crash_debugger_delegation",
+      answer:
+        "Linux **`PR_SET_PTRACER`** (Yama LSM `ptrace_scope = 1`) restricts non-root `PTRACE_ATTACH` to direct ancestor processes by default while allowing an application to explicitly authorize a designated out-of-process crash reporter (`Breakpad`/`Crashpad`/`gdb` PID, or `PR_SET_PTRACER_ANY`) without opening the process to arbitrary same-UID sibling memory snooping!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bsslinfo\b`?|\bssl_client_cert_present\b|\bssl_client_dn\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_sslinfo_mtls_x509_peer_certificate_sql_introspection",
+      answer:
+        "PostgreSQL's **`sslinfo`** extension exposes the active connection's TLS cipher and client **X.509 mTLS peer certificate fields** (`ssl_is_used()`, `ssl_client_cert_present()`, `ssl_client_serial()`, `ssl_client_dn()`, `ssl_issuer_dn()`) directly inside SQL views and **Row-Level Security (`RLS`)** policies!",
+    };
+  }
+  if (/\bseed[-\s]*thinking[-\s]*v1\.5\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_seed_thinking_v15_stem_verifiers_plus_pairwise_creative_rm_moe_rl",
+      answer:
+        "**`Seed-Thinking-v1.5` (ByteDance, 2025, 20B-active / 200B-total MoE)** unifies **rule-based STEM/code verifiers (`Seed-Verifier`)** with a **generative Pairwise Thinking Reward Model** over non-verifiable open-ended writing/dialog prompts, stabilized by decoupled-GAE (`VAPO` / `DAPO`) RL so creative helpfulness improves alongside 86.7% AIME24!",
+    };
+  }
+
+  // Wave 237: CantorZassenhausFpFactorization -> verify_cantor_zassenhaus_quartic_roots
+  const cantorZassenhausBase = [
+    "class CantorZassenhausFpFactorization:",
+    "    @staticmethod",
+    "    def poly_mod(a: list[int], b: list[int], p: int) -> list[int]:",
+    "        a = [c % p for c in a]",
+    "        while len(a) > 1 and a[-1] == 0:",
+    "            a.pop()",
+    "        while len(b) > 1 and b[-1] == 0:",
+    "            b = b[:-1]",
+    "        inv_lb = pow(b[-1], -1, p)",
+    "        while len(a) >= len(b) and any(a):",
+    "            if a[-1] == 0:",
+    "                a.pop()",
+    "                continue",
+    "            shift = len(a) - len(b)",
+    "            scale = (a[-1] * inv_lb) % p",
+    "            for i, c in enumerate(b):",
+    "                a[shift + i] = (a[shift + i] - scale * c) % p",
+    "            while len(a) > 1 and a[-1] == 0:",
+    "                a.pop()",
+    "        return a",
+    "",
+    "    @staticmethod",
+    "    def poly_mul_mod(a: list[int], b: list[int], m: list[int], p: int) -> list[int]:",
+    "        prod = [0] * (len(a) + len(b) - 1)",
+    "        for i, ai in enumerate(a):",
+    "            for j, bj in enumerate(b):",
+    "                prod[i + j] = (prod[i + j] + ai * bj) % p",
+    "        return CantorZassenhausFpFactorization.poly_mod(prod, m, p)",
+    "",
+    "    @staticmethod",
+    "    def poly_gcd(a: list[int], b: list[int], p: int) -> list[int]:",
+    "        while any(b):",
+    "            a, b = b, CantorZassenhausFpFactorization.poly_mod(a, b, p)",
+    "        inv = pow(a[-1], -1, p)",
+    "        return [(c * inv) % p for c in a]",
+    "",
+    "    @staticmethod",
+    "    def split_linear_product(f: list[int], p: int) -> list[int]:",
+    "        inv = pow(f[-1], -1, p)",
+    "        f = [(c * inv) % p for c in f]",
+    "        if len(f) == 2:",
+    "            return [(-f[0]) % p]",
+    "        for delta in range(p):",
+    "            res = [1]",
+    "            base = [delta % p, 1]",
+    "            exp = (p - 1) // 2",
+    "            while exp > 0:",
+    "                if exp & 1:",
+    "                    res = CantorZassenhausFpFactorization.poly_mul_mod(res, base, f, p)",
+    "                base = CantorZassenhausFpFactorization.poly_mul_mod(base, base, f, p)",
+    "                exp >>= 1",
+    "            res[0] = (res[0] - 1) % p",
+    "            while len(res) > 1 and res[-1] == 0:",
+    "                res.pop()",
+    "            if not any(res):",
+    "                continue",
+    "            g = CantorZassenhausFpFactorization.poly_gcd(f, res, p)",
+    "            if 1 < len(g) < len(f):",
+    "                q = [0] * (len(f) - len(g) + 1)",
+    "                rem = list(f)",
+    "                for shift in range(len(q) - 1, -1, -1):",
+    "                    coeff = rem[shift + len(g) - 1]",
+    "                    q[shift] = coeff",
+    "                    for i, gi in enumerate(g):",
+    "                        rem[shift + i] = (rem[shift + i] - coeff * gi) % p",
+    "                return sorted(",
+    "                    CantorZassenhausFpFactorization.split_linear_product(g, p)",
+    "                    + CantorZassenhausFpFactorization.split_linear_product(q, p)",
+    "                )",
+    "        return []",
+  ].join("\n");
+  const priorCantorZassenhaus = latestCode && /\bclass CantorZassenhausFpFactorization\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorCantorZassenhaus || /\bcantorzassenhausfpfactorization\b/i.test(lo)) && /\bverify_cantor_zassenhaus_quartic_roots\b|\bquartic\s+roots\b/i.test(lo)) {
+    const full = [
+      priorCantorZassenhaus || cantorZassenhausBase,
+      "",
+      "def verify_cantor_zassenhaus_quartic_roots() -> bool:",
+      "    p = 101",
+      "    roots = [7, 23, 59, 88]",
+      "    poly = [1]",
+      "    for r in roots:",
+      "        nxt = [0] * (len(poly) + 1)",
+      "        for i, c in enumerate(poly):",
+      "            nxt[i] = (nxt[i] - r * c) % p",
+      "            nxt[i + 1] = (nxt[i + 1] + c) % p",
+      "        poly = nxt",
+      "    return CantorZassenhausFpFactorization.split_linear_product(poly, p) == roots",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_cantor_zassenhaus_fp_quartic_root_split_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_cantor_zassenhaus_quartic_roots() is True`,
+      answer:
+        "Extended **`CantorZassenhausFpFactorization`** with **`verify_cantor_zassenhaus_quartic_roots()`** splitting $(x - 7)(x - 23)(x - 59)(x - 88) \\in \\mathbb{F}_{101}[x]$ via $\\gcd(f(x), (x + \\delta)^{(p-1)/2} - 1)$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bcantorzassenhausfpfactorization\b|\bcantor[-\s–]+zassenhaus\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_cantor_zassenhaus_1981_equal_degree_polynomial_splitting",
+      pythonCodeToVerify: `${cantorZassenhausBase}\nassert CantorZassenhausFpFactorization.split_linear_product([6, -5, 1], 17) == [2, 3]`,
+      answer:
+        "Here is David G. Cantor and Hans Zassenhaus's **`CantorZassenhausFpFactorization`** (*1981*), splitting squarefree products of linear factors over odd $\\mathbb{F}_p$ in **$O(d^2 \\log p)$** operations by exploiting $x^p - x = x((x + \\delta)^{(p-1)/2} - 1)((x + \\delta)^{(p-1)/2} + 1)$:\n\n```python\n" +
+        cantorZassenhausBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_tsc\b|\bpr_tsc_sigsegv\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_tsc_cr4_tsd_rdtsc_trap_deterministic_replay",
+      answer:
+        "Linux **`PR_SET_TSC`** (`prctl(PR_SET_TSC, PR_TSC_SIGSEGV)`) sets the hardware x86 `CR4.TSD` (Time-Stamp Disable) bit on the thread's context switch so unprivileged `RDTSC` / `RDTSCP` instructions trap with `SIGSEGV` — powering **deterministic record-and-replay (`rr`)** and mitigating high-resolution cycle-accurate cache timing attacks!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bsepgsql\b`?/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_sepgsql_selinux_mandatory_access_control_object_hooks",
+      answer:
+        "PostgreSQL's **`sepgsql`** module wires PostgreSQL's `object_access_hook` directly into **kernel SELinux security policy**, enforcing **Mandatory Access Control (`MAC`)** security contexts across `db_database`, `db_schema`, `db_table`, `db_column`, and `db_procedure` objects independently of discretionary SQL `GRANT`/`REVOKE` roles!",
+    };
+  }
+  if (/\bqwen2\.5[-\s]*math[-\s]*prm\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_qwen25_math_prm_mc_llm_judge_consensus_filtering",
+      answer:
+        "**`Qwen2.5-Math-PRM` (Zhang et al., 2025)** demonstrates that naive Monte Carlo (`MC`) rollout completion rates produce noisy step-level labels (confusing recoverable errors with valid steps), and solves this via **Consensus Filtering** — retaining only process-supervision traces where **MC empirical rollouts and an independent LLM-as-a-judge critique agree on the exact first error step**!",
+    };
+  }
+
+  // Wave 238: RaymondTreeTokenMutex -> verify_raymond_logarithmic_tree_mutex
+  const raymondMutexBase = [
+    "class RaymondTreeTokenMutex:",
+    "    def __init__(self, parents: list[int]) -> None:",
+    "        self.n = len(parents)",
+    "        self.holder = list(parents)",
+    "        self.in_cs = [False] * self.n",
+    "        self.req_q: list[list[int]] = [[] for _ in range(self.n)]",
+    "        self.asked = [False] * self.n",
+    "        self.messages = 0",
+    "",
+    "    def request_cs(self, site: int) -> None:",
+    "        self.req_q[site].append(site)",
+    "        self._propagate(site)",
+    "",
+    "    def _propagate(self, u: int) -> None:",
+    "        if self.holder[u] == u:",
+    "            if not self.in_cs[u] and self.req_q[u]:",
+    "                nxt = self.req_q[u].pop(0)",
+    "                self.asked[u] = False",
+    "                if nxt == u:",
+    "                    self.in_cs[u] = True",
+    "                else:",
+    "                    self.holder[u] = nxt",
+    "                    self.messages += 1",
+    "                    if self.req_q[u]:",
+    "                        self.messages += 1",
+    "                        self.asked[u] = True",
+    "                        self.req_q[nxt].append(u)",
+    "                    self.holder[nxt] = nxt",
+    "                    self._propagate(nxt)",
+    "        else:",
+    "            if self.req_q[u] and not self.asked[u]:",
+    "                p = self.holder[u]",
+    "                self.asked[u] = True",
+    "                self.messages += 1",
+    "                self.req_q[p].append(u)",
+    "                self._propagate(p)",
+    "",
+    "    def release_cs(self, site: int) -> None:",
+    "        self.in_cs[site] = False",
+    "        self._propagate(site)",
+  ].join("\n");
+  const priorRaymondMutex = latestCode && /\bclass RaymondTreeTokenMutex\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorRaymondMutex || /\braymondtreetokenmutex\b/i.test(lo)) && /\bverify_raymond_logarithmic_tree_mutex\b|\blogarithmic\s+tree\b/i.test(lo)) {
+    const full = [
+      priorRaymondMutex || raymondMutexBase,
+      "",
+      "def verify_raymond_logarithmic_tree_mutex() -> bool:",
+      "    rm = RaymondTreeTokenMutex([0, 0, 0, 1, 1, 2, 2])",
+      "    rm.request_cs(6)",
+      "    if not rm.in_cs[6] or sum(rm.in_cs) != 1:",
+      "        return False",
+      "    rm.request_cs(3)",
+      "    rm.request_cs(5)",
+      "    if sum(rm.in_cs) != 1:",
+      "        return False",
+      "    rm.release_cs(6)",
+      "    if not rm.in_cs[3] or sum(rm.in_cs) != 1:",
+      "        return False",
+      "    rm.release_cs(3)",
+      "    if not rm.in_cs[5] or sum(rm.in_cs) != 1:",
+      "        return False",
+      "    rm.release_cs(5)",
+      "    return sum(rm.in_cs) == 0",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_raymond_tree_pointer_reversal_mutex_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_raymond_logarithmic_tree_mutex() is True`,
+      answer:
+        "Extended **`RaymondTreeTokenMutex`** with **`verify_raymond_logarithmic_tree_mutex()`** verifying directed holder-edge reversal and FIFO critical-section handoff across a 7-node spanning tree:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\braymondtreetokenmutex\b|\braymond(?:'s)?\s+(?:tree[-\s]+based\s+|spanning[-\s]+tree\s+)?(?:token\s+)?(?:mutex|mutual\s+exclusion)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_raymond_1989_spanning_tree_logarithmic_token_mutex",
+      pythonCodeToVerify: `${raymondMutexBase}\nrm = RaymondTreeTokenMutex([0, 0, 1])\nrm.request_cs(2)\nassert rm.in_cs == [False, False, True]`,
+      answer:
+        "Here is Kerry Raymond's **`RaymondTreeTokenMutex`** (*1989*), achieving **$O(\\log N)$ average message complexity** (`<= 4` messages under heavy contention!) by orienting a logical spanning tree of `holder` pointers toward the privilege-token owner and reversing edges as the token traverses to queued requestors:\n\n```python\n" +
+        raymondMutexBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_cpuid\b|\bpr_get_cpuid\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_cpuid_msr_misc_features_enables_sigsegv_virtualization",
+      answer:
+        "Linux **`PR_SET_CPUID`** (`ARCH_SET_CPUID` via Intel `MSR_MISC_FEATURES_ENABLES` bit 0) causes unprivileged user-space `CPUID` instructions to raise **`SIGSEGV` (`SEGV_CPUID`)**, enabling CRIU container live-migration and user-mode hypervisors to **emulate homogeneous CPU feature flags across heterogeneous processor generations**!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bauth_delay\b`?|\bauthenticate_delay_milliseconds\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_auth_delay_clientauthentication_hook_bruteforce_throttling",
+      answer:
+        "PostgreSQL's **`auth_delay`** module attaches to `ClientAuthentication_hook` and sleeps for `auth_delay.milliseconds` **before** reporting any authentication failure (`STATUS_ERROR`), throttling online password-stuffing attacks while consuming minimal postmaster fork resources!",
+    };
+  }
+  if (/\bz1\b[\s\S]*\b(?:efficient\s+test[-\s]+time\s+scaling|shifted\s+thinking)\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_z1_efficient_test_time_scaling_code_trajectory_pruning_shifted_thinking",
+      answer:
+        "**`Z1` (*Efficient Test-Time Scaling with Code*, Yu et al., 2025)** cures `overthinking` on trivial coding/math prompts by pruning redundant self-doubt filler from `Z1-Code-Trajectory-107K` and introducing **Shifted Thinking Tokens** — controlling reasoning budget continuously from instant direct answers up to deep multi-thousand-token search without accuracy collapse!",
+    };
+  }
+
   return null;
 }

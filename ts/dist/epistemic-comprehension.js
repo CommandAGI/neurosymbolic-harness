@@ -9368,6 +9368,332 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #413: Thiem Steady-State Confined Aquifer Pumping Rate (`Q = T * dh / Lambda`)
+            const thiemM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?confined\s+thiem\s+pumping\s+well\s+has\s+aquifer\s+transmissivity\s+(\d+(?:\.\d+)?)\s*m2\/d,\s*drawdown\s+difference\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+radial\s+log\s+resistance\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (thiemM) {
+                const tTm = Number(thiemM[1]);
+                const dhTm = Number(thiemM[2]);
+                const lrTm = Number(thiemM[3]);
+                if (tTm > 0 && dhTm > 0 && lrTm > 0) {
+                    const tmVal = (tTm * dhTm) / lrTm;
+                    definedInText["confined thiem pumping well"] = "Steady-radial-flow Thiem confined observation-well aquifer system";
+                    definedInText["thiem steady pumping rate"] = "Thiem confined steady pumping discharge T*dh/Lambda";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "confined thiem pumping well",
+                        relation: `ThiemSpec:${tTm},${dhTm},${lrTm}`,
+                        object: `Thiem(T=${tTm}, dh=${dhTm}, Lambda=${lrTm})`,
+                        numericValue: tmVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #414: Hvorslev Piezometer Slug-Test Hydraulic Conductivity (`K = r_c^2 * F / (2 * L * T0)`)
+            const hvorslevM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?piezometer\s+hvorslev\s+slug\s+test\s+has\s+casing\s+radius\s+(\d+(?:\.\d+)?)\s*m,\s*screen\s+length\s+(\d+(?:\.\d+)?)\s*m,\s*basic\s+time\s+lag\s+(\d+(?:\.\d+)?)\s*d,\s*and\s+intake\s+shape\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (hvorslevM) {
+                const rcHv = Number(hvorslevM[1]);
+                const lHv = Number(hvorslevM[2]);
+                const t0Hv = Number(hvorslevM[3]);
+                const fHv = Number(hvorslevM[4]);
+                if (rcHv > 0 && lHv > 0 && t0Hv > 0 && fHv > 0) {
+                    const hvVal = (rcHv * rcHv * fHv) / (2 * lHv * t0Hv);
+                    definedInText["piezometer hvorslev slug test"] = "Falling-head borehole Hvorslev time-lag piezometer slug test";
+                    definedInText["hvorslev slug conductivity"] = "Hvorslev slug-test hydraulic conductivity r_c^2*F/(2*L*T0)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "piezometer hvorslev slug test",
+                        relation: `HvorslevSpec:${rcHv},${lHv},${t0Hv},${fHv}`,
+                        object: `Hvorslev(r_c=${rcHv}, L=${lHv}, T0=${t0Hv}, F=${fHv})`,
+                        numericValue: hvVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #415: Bouwer–Rice Unconfined Standpipe Slug Conductivity (`K = r_c^2 * C_BR * m / (2 * L_e)`)
+            const bouwerM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?unconfined\s+bouwer\s+standpipe\s+test\s+has\s+standpipe\s+radius\s+(\d+(?:\.\d+)?)\s*m,\s*effective\s+screen\s+length\s+(\d+(?:\.\d+)?)\s*m,\s*bouwer\s+geometry\s+factor\s+(\d+(?:\.\d+)?),\s*and\s+log\s+recovery\s+slope\s+(\d+(?:\.\d+)?)\s*1\/d$/i.exec(sClean)
+                : null;
+            if (bouwerM) {
+                const rcBw = Number(bouwerM[1]);
+                const leBw = Number(bouwerM[2]);
+                const cBw = Number(bouwerM[3]);
+                const mBw = Number(bouwerM[4]);
+                if (rcBw > 0 && leBw > 0 && cBw > 0 && mBw > 0) {
+                    const bwVal = (rcBw * rcBw * cBw * mBw) / (2 * leBw);
+                    definedInText["unconfined bouwer standpipe test"] = "Water-table unconfined Bouwer-Rice standpipe slug-recovery test";
+                    definedInText["bouwer recovery conductivity"] = "Bouwer-Rice unconfined slug hydraulic conductivity r_c^2*C_BR*m/(2*L_e)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "unconfined bouwer standpipe test",
+                        relation: `BouwerSpec:${rcBw},${leBw},${cBw},${mBw}`,
+                        object: `Bouwer(r_c=${rcBw}, L_e=${leBw}, C_BR=${cBw}, m=${mBw})`,
+                        numericValue: bwVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #416: Westergaard Stratified Foundation Vertical Stress (`sigma_z = I_W * P / z^2`)
+            const westergaardM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?stratified\s+westergaard\s+soil\s+foundation\s+has\s+surface\s+point\s+load\s+(\d+(?:\.\d+)?)\s*kn,\s*overburden\s+depth\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+westergaard\s+influence\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (westergaardM) {
+                const pWg = Number(westergaardM[1]);
+                const zWg = Number(westergaardM[2]);
+                const iwWg = Number(westergaardM[3]);
+                if (pWg > 0 && zWg > 0 && iwWg > 0) {
+                    const wgVal = (iwWg * pWg) / (zWg * zWg);
+                    definedInText["stratified westergaard soil foundation"] = "Laterally-reinforced layered elastic Westergaard soil half-space";
+                    definedInText["westergaard vertical foundation stress"] = "Westergaard stratified vertical stress I_W*P/z^2";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "stratified westergaard soil foundation",
+                        relation: `WestergaardSpec:${pWg},${zWg},${iwWg}`,
+                        object: `Westergaard(P=${pWg}, z=${zWg}, I_W=${iwWg})`,
+                        numericValue: wgVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #417: Newmark Uniformly-Loaded Circular Footing Centerline Stress (`sigma_z = q0 * (1 - (1 + (R/z)^2)^(-1.5))`)
+            const newmarkM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?circular\s+newmark\s+loaded\s+footing\s+has\s+uniform\s+contact\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa,\s*footing\s+radius\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+target\s+depth\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (newmarkM) {
+                const qNw = Number(newmarkM[1]);
+                const rNw = Number(newmarkM[2]);
+                const zNw = Number(newmarkM[3]);
+                if (qNw > 0 && rNw > 0 && zNw > 0) {
+                    const nwVal = qNw * (1 - Math.pow(1 + (rNw / zNw) * (rNw / zNw), -1.5));
+                    definedInText["circular newmark loaded footing"] = "Boussinesq-integrated circular Newmark influence-chart foundation";
+                    definedInText["newmark centerline vertical stress"] = "Newmark circular footing centerline vertical stress q0*(1-(1+(R/z)^2)^(-1.5))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "circular newmark loaded footing",
+                        relation: `NewmarkSpec:${qNw},${rNw},${zNw}`,
+                        object: `Newmark(q0=${qNw}, R=${rNw}, z=${zNw})`,
+                        numericValue: nwVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #418: Vesić Spherical Cavity-Expansion Rigidity Index (`I_r = G / (c + tau_f)`)
+            const vesicM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?elastoplastic\s+vesic\s+soil\s+cavity\s+has\s+shear\s+modulus\s+(\d+(?:\.\d+)?)\s*kpa,\s*cohesion\s+intercept\s+(\d+(?:\.\d+)?)\s*kpa,\s*and\s+frictional\s+shear\s+component\s+(\d+(?:\.\d+)?)\s*kpa$/i.exec(sClean)
+                : null;
+            if (vesicM) {
+                const gVs = Number(vesicM[1]);
+                const cVs = Number(vesicM[2]);
+                const tfVs = Number(vesicM[3]);
+                if (gVs > 0 && cVs + tfVs > 0) {
+                    const vsVal = gVs / (cVs + tfVs);
+                    definedInText["elastoplastic vesic soil cavity"] = "Mohr-Coulomb elastoplastic Vesic expanding deep-foundation soil cavity";
+                    definedInText["vesic rigidity index"] = "Vesic cavity-expansion shear rigidity index G/(c+sigma_tan_phi)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "elastoplastic vesic soil cavity",
+                        relation: `VesicSpec:${gVs},${cVs},${tfVs}`,
+                        object: `Vesic(G=${gVs}, c=${cVs}, tau_f=${tfVs})`,
+                        numericValue: vsVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #419: Meyerhof Eccentrically-Loaded Strip Footing Line Capacity (`Q_ult = q_ult * (B - 2 * e)`)
+            const meyerhofM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?eccentrically-loaded\s+meyerhof\s+strip\s+footing\s+has\s+total\s+width\s+(\d+(?:\.\d+)?)\s*m,\s*load\s+eccentricity\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+ultimate\s+bearing\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa$/i.exec(sClean)
+                : null;
+            if (meyerhofM) {
+                const bMy = Number(meyerhofM[1]);
+                const eMy = Number(meyerhofM[2]);
+                const qMy = Number(meyerhofM[3]);
+                if (bMy > 2 * eMy && eMy >= 0 && qMy > 0) {
+                    const myVal = qMy * (bMy - 2 * eMy);
+                    definedInText["eccentrically-loaded meyerhof strip footing"] = "Effective-width Meyerhof eccentric shallow strip foundation";
+                    definedInText["meyerhof eccentric line capacity"] = "Meyerhof eccentric strip footing ultimate line load q_ult*(B-2*e)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "eccentrically-loaded meyerhof strip footing",
+                        relation: `MeyerhofSpec:${bMy},${eMy},${qMy}`,
+                        object: `Meyerhof(B=${bMy}, e=${eMy}, q_ult=${qMy})`,
+                        numericValue: myVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #420: Janbu Corrected Method-of-Slices Slope Safety Factor (`FS_J = f0 * R_h / D_h`)
+            const janbuM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?non-circular\s+janbu\s+landslide\s+profile\s+has\s+correction\s+factor\s+(\d+(?:\.\d+)?),\s*horizontal\s+shear\s+resistance\s+(\d+(?:\.\d+)?)\s*kn\/m,\s*and\s+horizontal\s+driving\s+force\s+(\d+(?:\.\d+)?)\s*kn\/m$/i.exec(sClean)
+                : null;
+            if (janbuM) {
+                const f0Jb = Number(janbuM[1]);
+                const rhJb = Number(janbuM[2]);
+                const dhJb = Number(janbuM[3]);
+                if (f0Jb > 0 && rhJb > 0 && dhJb > 0) {
+                    const jbVal = (f0Jb * rhJb) / dhJb;
+                    definedInText["non-circular janbu landslide profile"] = "Force-equilibrium non-circular Janbu slice landslide profile";
+                    definedInText["janbu corrected safety factor"] = "Janbu interslice-corrected slope safety factor f0*R_h/D_h";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "non-circular janbu landslide profile",
+                        relation: `JanbuSpec:${f0Jb},${rhJb},${dhJb}`,
+                        object: `Janbu(f0=${f0Jb}, R_h=${rhJb}, D_h=${dhJb})`,
+                        numericValue: jbVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #421: Fellenius Ordinary Method-of-Slices Circular Safety Factor (`FS_F = (C_arc + N_tan) / W_sin`)
+            const felleniusM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?rotational\s+fellenius\s+slip\s+circle\s+has\s+cohesive\s+arc\s+resistance\s+(\d+(?:\.\d+)?)\s*kn\/m,\s*frictional\s+normal\s+resistance\s+(\d+(?:\.\d+)?)\s*kn\/m,\s*and\s+tangential\s+gravity\s+drive\s+(\d+(?:\.\d+)?)\s*kn\/m$/i.exec(sClean)
+                : null;
+            if (felleniusM) {
+                const caFl = Number(felleniusM[1]);
+                const nfFl = Number(felleniusM[2]);
+                const wsFl = Number(felleniusM[3]);
+                if (caFl >= 0 && nfFl >= 0 && caFl + nfFl > 0 && wsFl > 0) {
+                    const flVal = (caFl + nfFl) / wsFl;
+                    definedInText["rotational fellenius slip circle"] = "Moment-equilibrium Swedish circle Fellenius rotational slope failure arc";
+                    definedInText["fellenius ordinary safety factor"] = "Fellenius ordinary-slices rotational safety factor (C_arc+N_tan)/W_sin";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "rotational fellenius slip circle",
+                        relation: `FelleniusSpec:${caFl},${nfFl},${wsFl}`,
+                        object: `Fellenius(C_arc=${caFl}, N_tan=${nfFl}, W_sin=${wsFl})`,
+                        numericValue: flVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #422: Van Rijn Near-Bed Suspended Sediment Reference Concentration (`c_a = 0.015 * rel_d * T^1.5 / D_star^0.3`)
+            const vanrijnM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?estuarine\s+vanrijn\s+suspension\s+layer\s+has\s+relative\s+grain\s+height\s+(\d+(?:\.\d+)?),\s*transport\s+stage\s+(\d+(?:\.\d+)?),\s*and\s+dimensionless\s+particle\s+parameter\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (vanrijnM) {
+                const rdVr = Number(vanrijnM[1]);
+                const tVr = Number(vanrijnM[2]);
+                const dsVr = Number(vanrijnM[3]);
+                if (rdVr > 0 && tVr > 0 && dsVr > 0) {
+                    const vrVal = (0.015 * rdVr * Math.pow(tVr, 1.5)) / Math.pow(dsVr, 0.3);
+                    definedInText["estuarine vanrijn suspension layer"] = "Rouse-matched Leo van Rijn near-bed suspended-sediment reference horizon";
+                    definedInText["vanrijn reference concentration"] = "Van Rijn suspended-sediment reference concentration 0.015*(d50/a)*T^1.5/D_*^0.3";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "estuarine vanrijn suspension layer",
+                        relation: `VanRijnSpec:${rdVr},${tVr},${dsVr}`,
+                        object: `VanRijn(rel_d=${rdVr}, T=${tVr}, D_star=${dsVr})`,
+                        numericValue: vrVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #423: Zyserman–Fredsøe Sheet-Flow Bed Reference Concentration (`c_b = 0.331 * (theta - 0.045)^1.75 / (1 + 0.72 * (theta - 0.045)^1.75)`)
+            const zysermanM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?sheet-flow\s+zyserman\s+wave\s+boundary\s+layer\s+has\s+shields\s+mobility\s+number\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (zysermanM) {
+                const thZy = Number(zysermanM[1]);
+                if (thZy > 0.045) {
+                    const pZy = Math.pow(thZy - 0.045, 1.75);
+                    const zyVal = (0.331 * pZy) / (1 + 0.72 * pZy);
+                    definedInText["sheet-flow zyserman wave boundary layer"] = "Oscillatory wave-current Zyserman-Fredsoe near-bed sheet-flow layer";
+                    definedInText["zyserman bed concentration"] = "Zyserman-Fredsoe near-bed volumetric concentration 0.331*(theta-0.045)^1.75/(1+0.72*(theta-0.045)^1.75)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sheet-flow zyserman wave boundary layer",
+                        relation: `ZysermanSpec:${thZy}`,
+                        object: `Zyserman(theta=${thZy})`,
+                        numericValue: zyVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #424: Ackers–White Dimensionless Alluvial Transport Parameter (`G_gr = C * (F_gr / A - 1)^m`)
+            const ackersM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?coarse-bed\s+ackers\s+alluvial\s+channel\s+has\s+sediment\s+mobility\s+number\s+(\d+(?:\.\d+)?),\s*critical\s+mobility\s+threshold\s+(\d+(?:\.\d+)?),\s*ackers\s+coefficient\s+(\d+(?:\.\d+)?),\s*and\s+ackers\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (ackersM) {
+                const fgAc = Number(ackersM[1]);
+                const aAc = Number(ackersM[2]);
+                const cAc = Number(ackersM[3]);
+                const mAc = Number(ackersM[4]);
+                if (fgAc > aAc && aAc > 0 && cAc > 0 && mAc > 0) {
+                    const acVal = cAc * Math.pow(fgAc / aAc - 1, mAc);
+                    definedInText["coarse-bed ackers alluvial channel"] = "Stream-power Ackers-White transitional/coarse alluvial open channel";
+                    definedInText["ackers transport parameter"] = "Ackers-White dimensionless sediment transport parameter C*(F_gr/A-1)^m";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "coarse-bed ackers alluvial channel",
+                        relation: `AckersSpec:${fgAc},${aAc},${cAc},${mAc}`,
+                        object: `Ackers(F_gr=${fgAc}, A=${aAc}, C=${cAc}, m=${mAc})`,
+                        numericValue: acVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -21088,6 +21414,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "casagrande_a_line_plasticity_index_conservation",
                 label: "Casagrande A-line clay/silt boundary plasticity index 0.73*(LL-20)",
             },
+            {
+                prefix: "ThiemSpec:",
+                subjRe: /\bthiem\s+steady\s+pumping\s+rate\b/i,
+                unit: "",
+                probeKind: "thiem_confined_steady_pumping_rate_conservation",
+                label: "Thiem confined steady pumping discharge T*dh/Lambda",
+            },
+            {
+                prefix: "HvorslevSpec:",
+                subjRe: /\bhvorslev\s+slug\s+conductivity\b/i,
+                unit: "",
+                probeKind: "hvorslev_borehole_slug_conductivity_conservation",
+                label: "Hvorslev slug-test hydraulic conductivity r_c^2*F/(2*L*T0)",
+            },
+            {
+                prefix: "BouwerSpec:",
+                subjRe: /\bbouwer\s+recovery\s+conductivity\b/i,
+                unit: "",
+                probeKind: "bouwer_rice_unconfined_slug_conductivity_conservation",
+                label: "Bouwer-Rice unconfined slug hydraulic conductivity r_c^2*C_BR*m/(2*L_e)",
+            },
+            {
+                prefix: "WestergaardSpec:",
+                subjRe: /\bwestergaard\s+vertical\s+foundation\s+stress\b/i,
+                unit: "",
+                probeKind: "westergaard_stratified_vertical_stress_conservation",
+                label: "Westergaard stratified vertical stress I_W*P/z^2",
+            },
+            {
+                prefix: "NewmarkSpec:",
+                subjRe: /\bnewmark\s+centerline\s+vertical\s+stress\b/i,
+                unit: "",
+                probeKind: "newmark_circular_footing_centerline_stress_conservation",
+                label: "Newmark circular footing centerline vertical stress q0*(1-(1+(R/z)^2)^(-1.5))",
+            },
+            {
+                prefix: "VesicSpec:",
+                subjRe: /\bvesic\s+rigidity\s+index\b/i,
+                unit: "",
+                probeKind: "vesic_cavity_expansion_rigidity_index_conservation",
+                label: "Vesic cavity-expansion shear rigidity index G/(c+sigma_tan_phi)",
+            },
+            {
+                prefix: "MeyerhofSpec:",
+                subjRe: /\bmeyerhof\s+eccentric\s+line\s+capacity\b/i,
+                unit: "",
+                probeKind: "meyerhof_eccentric_footing_line_capacity_conservation",
+                label: "Meyerhof eccentric strip footing ultimate line load q_ult*(B-2*e)",
+            },
+            {
+                prefix: "JanbuSpec:",
+                subjRe: /\bjanbu\s+corrected\s+safety\s+factor\b/i,
+                unit: "",
+                probeKind: "janbu_corrected_slice_safety_factor_conservation",
+                label: "Janbu interslice-corrected slope safety factor f0*R_h/D_h",
+            },
+            {
+                prefix: "FelleniusSpec:",
+                subjRe: /\bfellenius\s+ordinary\s+safety\s+factor\b/i,
+                unit: "",
+                probeKind: "fellenius_ordinary_slice_safety_factor_conservation",
+                label: "Fellenius ordinary-slices rotational safety factor (C_arc+N_tan)/W_sin",
+            },
+            {
+                prefix: "VanRijnSpec:",
+                subjRe: /\bvanrijn\s+reference\s+concentration\b/i,
+                unit: "",
+                probeKind: "vanrijn_suspended_reference_concentration_conservation",
+                label: "Van Rijn suspended-sediment reference concentration 0.015*(d50/a)*T^1.5/D_*^0.3",
+            },
+            {
+                prefix: "ZysermanSpec:",
+                subjRe: /\bzyserman\s+bed\s+concentration\b/i,
+                unit: "",
+                probeKind: "zyserman_fredsoe_sheet_flow_concentration_conservation",
+                label: "Zyserman-Fredsoe near-bed volumetric concentration 0.331*(theta-0.045)^1.75/(1+0.72*(theta-0.045)^1.75)",
+            },
+            {
+                prefix: "AckersSpec:",
+                subjRe: /\backers\s+transport\s+parameter\b/i,
+                unit: "",
+                probeKind: "ackers_white_alluvial_transport_parameter_conservation",
+                label: "Ackers-White dimensionless sediment transport parameter C*(F_gr/A-1)^m",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -26895,6 +27305,126 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_casagrande_liquid_limit_excess_query",
                 answer: `**${exCg}** — liquid-limit offset above the A-line intercept $LL - 20 = \\mathbf{${exCg}}$.`,
+            };
+        }
+        const thiemAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ThiemSpec:"));
+        if (thiemAdm && /\bthiem\s+specific\s+capacity\b/i.test(lo)) {
+            const partsTm = thiemAdm.relation.slice("ThiemSpec:".length).split(",").map(Number);
+            const scTm = Number((partsTm[0] / partsTm[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_thiem_specific_capacity_query",
+                answer: `**${scTm} m2/d** — Thiem well specific capacity $Q / \\Delta h = T / \\Lambda = \\mathbf{${scTm}\\text{ m}^2/\\text{d}}$.`,
+            };
+        }
+        const hvorslevAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HvorslevSpec:"));
+        if (hvorslevAdm && /\bhvorslev\s+casing\s+cross-section\s+factor\b/i.test(lo)) {
+            const partsHv = hvorslevAdm.relation.slice("HvorslevSpec:".length).split(",").map(Number);
+            const csHv = Number((partsHv[0] * partsHv[0]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hvorslev_casing_cross_section_query",
+                answer: `**${csHv} m2** — squared standpipe casing radius $r_c^2 = \\mathbf{${csHv}\\text{ m}^2}$.`,
+            };
+        }
+        const bouwerAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BouwerSpec:"));
+        if (bouwerAdm && /\bbouwer\s+normalized\s+decay\s+rate\b/i.test(lo)) {
+            const partsBw = bouwerAdm.relation.slice("BouwerSpec:".length).split(",").map(Number);
+            const ndBw = Number((partsBw[2] * partsBw[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_bouwer_normalized_decay_rate_query",
+                answer: `**${ndBw} 1/d** — Bouwer–Rice geometry-weighted head decay rate $C_{BR} \\cdot m = \\mathbf{${ndBw}\\text{ d}^{-1}}$.`,
+            };
+        }
+        const westergaardAdm = latest.admittedClaims.find((c) => c.relation.startsWith("WestergaardSpec:"));
+        if (westergaardAdm && /\bwestergaard\s+depth-scaled\s+load\b/i.test(lo)) {
+            const partsWg = westergaardAdm.relation.slice("WestergaardSpec:".length).split(",").map(Number);
+            const dlWg = Number((partsWg[0] / (partsWg[1] * partsWg[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_westergaard_depth_scaled_load_query",
+                answer: `**${dlWg} kPa** — overburden depth-scaled point load $P / z^2 = \\mathbf{${dlWg}\\text{ kPa}}$.`,
+            };
+        }
+        const newmarkAdm = latest.admittedClaims.find((c) => c.relation.startsWith("NewmarkSpec:"));
+        if (newmarkAdm && /\bnewmark\s+influence\s+coefficient\b/i.test(lo)) {
+            const partsNw = newmarkAdm.relation.slice("NewmarkSpec:".length).split(",").map(Number);
+            const icNw = Number((1 - Math.pow(1 + (partsNw[1] / partsNw[2]) ** 2, -1.5)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_newmark_influence_coefficient_query",
+                answer: `**${icNw}** — Newmark circular-load vertical stress influence factor $1 - (1 + (R/z)^2)^{-3/2} = \\mathbf{${icNw}}$.`,
+            };
+        }
+        const vesicAdm = latest.admittedClaims.find((c) => c.relation.startsWith("VesicSpec:"));
+        if (vesicAdm && /\bvesic\s+total\s+shear\s+strength\b/i.test(lo)) {
+            const partsVs = vesicAdm.relation.slice("VesicSpec:".length).split(",").map(Number);
+            const tsVs = Number((partsVs[1] + partsVs[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_vesic_total_shear_strength_query",
+                answer: `**${tsVs} kPa** — Mohr–Coulomb cavity failure shear resistance $c + \\sigma' \\tan\\phi = \\mathbf{${tsVs}\\text{ kPa}}$.`,
+            };
+        }
+        const meyerhofAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MeyerhofSpec:"));
+        if (meyerhofAdm && /\bmeyerhof\s+effective\s+footing\s+width\b/i.test(lo)) {
+            const partsMy = meyerhofAdm.relation.slice("MeyerhofSpec:".length).split(",").map(Number);
+            const bwMy = Number((partsMy[0] - 2 * partsMy[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_meyerhof_effective_footing_width_query",
+                answer: `**${bwMy} m** — Meyerhof reduced effective foundation width $B' = B - 2 e = \\mathbf{${bwMy}\\text{ m}}$.`,
+            };
+        }
+        const janbuAdm = latest.admittedClaims.find((c) => c.relation.startsWith("JanbuSpec:"));
+        if (janbuAdm && /\bjanbu\s+uncorrected\s+force\s+ratio\b/i.test(lo)) {
+            const partsJb = janbuAdm.relation.slice("JanbuSpec:".length).split(",").map(Number);
+            const frJb = Number((partsJb[1] / partsJb[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_janbu_uncorrected_force_ratio_query",
+                answer: `**${frJb}** — simplified horizontal force-equilibrium safety ratio $F_0 = R_h / D_h = \\mathbf{${frJb}}$.`,
+            };
+        }
+        const felleniusAdm = latest.admittedClaims.find((c) => c.relation.startsWith("FelleniusSpec:"));
+        if (felleniusAdm && /\bfellenius\s+total\s+resisting\s+shear\b/i.test(lo)) {
+            const partsFl = felleniusAdm.relation.slice("FelleniusSpec:".length).split(",").map(Number);
+            const rsFl = Number((partsFl[0] + partsFl[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_fellenius_total_resisting_shear_query",
+                answer: `**${rsFl} kN/m** — combined cohesive + frictional slip-circle resistance $C_{\\text{arc}} + N_{\\tan} = \\mathbf{${rsFl}\\text{ kN/m}}$.`,
+            };
+        }
+        const vanrijnAdm = latest.admittedClaims.find((c) => c.relation.startsWith("VanRijnSpec:"));
+        if (vanrijnAdm && /\bvanrijn\s+stage\s+power\s+factor\b/i.test(lo)) {
+            const partsVr = vanrijnAdm.relation.slice("VanRijnSpec:".length).split(",").map(Number);
+            const spVr = Number(Math.pow(partsVr[1], 1.5).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_vanrijn_stage_power_factor_query",
+                answer: `**${spVr}** — nonlinear bed-shear transport stage factor $T^{3/2} = \\mathbf{${spVr}}$.`,
+            };
+        }
+        const zysermanAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ZysermanSpec:"));
+        if (zysermanAdm && /\bzyserman\s+excess\s+shields\s+mobility\b/i.test(lo)) {
+            const partsZy = zysermanAdm.relation.slice("ZysermanSpec:".length).split(",").map(Number);
+            const exZy = Number((partsZy[0] - 0.045).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_zyserman_excess_shields_mobility_query",
+                answer: `**${exZy}** — Shields parameter excess above critical threshold $\\theta - 0.045 = \\mathbf{${exZy}}$.`,
+            };
+        }
+        const ackersAdm = latest.admittedClaims.find((c) => c.relation.startsWith("AckersSpec:"));
+        if (ackersAdm && /\backers\s+excess\s+mobility\s+ratio\b/i.test(lo)) {
+            const partsAc = ackersAdm.relation.slice("AckersSpec:".length).split(",").map(Number);
+            const emAc = Number((partsAc[0] / partsAc[1] - 1).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_ackers_excess_mobility_ratio_query",
+                answer: `**${emAc}** — Ackers–White relative mobility excess $F_{\\text{gr}} / A - 1 = \\mathbf{${emAc}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

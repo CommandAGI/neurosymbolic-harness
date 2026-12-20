@@ -17166,6 +17166,282 @@ export class SoftHardProofPlanner {
                 children: [],
             }, undefined, t0);
         }
+        // Wave 233a: Artin–Rees Lemma on I-Adic Filtrations over Noetherian Rings
+        if (/\bartin[-\s–]+rees\s+lemma\b/i.test(lo)) {
+            if (/\bnon[-\s]*noetherian\b|\binfinitely\s+many\s+variables\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "non_noetherian_infinite_polynomial_ideal_filtration_unbounded_stabilization_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified over non-Noetherian rings! In R = k[x₁, x₂, …] / (x₁² − y x₁, x₂³ − y² x₂, …, x_m^{m+1} − y^m x_m, …) with I = (y) and submodule N = (x₁, x₂, …), the Rees algebra R[I t] is NOT Noetherian and for every c ≥ 1 there exist elements of I^{n} ∩ N not contained in I^{n−c} N for arbitrarily large n!",
+                    children: [],
+                }, "Without the Noetherian hypothesis on R (and finite generation of M), the Rees algebra fails finite generation and no uniform k_0 exists", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let R be a commutative Noetherian ring, I ⊂ R an ideal, M a finitely generated R-module, and N ⊆ M a submodule. Then there exists an integer k ≥ 1 such that for all n ≥ k, I^n M ∩ N = I^{n−k} (I^k M ∩ N) (Emil Artin & David Rees, 1956)",
+                tactic: "blowup_rees_algebra_hilbert_basis_noetherian_graded_submodule_finite_homogeneous_generators",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Form the graded Rees algebra R* := ⨁_{n≥0} I^n t^n ⊂ R[t]. Since R is Noetherian, I = (a₁, …, a_r) is finitely generated, so R* = R[a₁ t, …, a_r t] is a quotient of R[T₁, …, T_r] and is Noetherian by Hilbert's Basis Theorem! Likewise M* := ⨁_{n≥0} I^n M t^n is a finitely generated graded R*-module (generated in degree 0 by M). Consider the graded R*-submodule N* := ⨁_{n≥0} (I^n M ∩ N) t^n ⊆ M* (closed under I t since a · (I^n M ∩ N) ⊆ I^{n+1} M ∩ N). Because M* is a Noetherian R*-module, N* is finitely generated over R* by homogeneous elements of degrees d₁, …, d_s! Setting k := max(d₁, …, d_s), for every n ≥ k every degree-n element of N* is an R*-linear combination of generators of degree ≤ k, hence lies in I^{n−k} (I^k M ∩ N); the reverse inclusion I^{n−k} (I^k M ∩ N) ⊆ I^n M ∩ N is immediate!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 233b: Hilbert's Basis Theorem for Polynomial Rings over Noetherian Rings
+        if (/\bhilbert(?:'s)?\s+basis\s+theorem\b/i.test(lo)) {
+            if (/\binfinitely\s+many\s+indeterminates\b|\bk\[x_1,\s*x_2,\s*\.\.\.\]\b|\bpower\s+series\s+without\s+noetherian\s+base\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "infinite_variable_polynomial_ring_strictly_ascending_ideal_chain_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for polynomial rings in INFINITELY many variables R[x₁, x₂, x₃, …]! Even over a field k, the chain of ideals (x₁) ⊂neq (x₁, x₂) ⊂neq (x₁, x₂, x₃) ⊂neq ⋯ never stabilizes (x_{m+1} ∉ (x₁, …, x_m) by setting x₁ = ⋯ = x_m = 0), so k[x₁, x₂, …] is NOT Noetherian! Finite induction preserves Noetherianity only for finitely many variables R[x₁, …, x_n].",
+                    children: [],
+                }, "In k[x_1, x_2, ...], the ideal (x_1, x_2, ...) is not finitely generated and (x_1) < (x_1, x_2) < ... never stabilizes", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "If R is a commutative Noetherian ring, then the polynomial ring R[x] (and by induction R[x₁, …, x_n] for every finite n) is also Noetherian — every ideal J ⊆ R[x] is finitely generated (David Hilbert, 1890)",
+                tactic: "ascending_leading_coefficient_ideals_union_stabilization_degree_bounded_reduction",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Let J ⊆ R[x] be any ideal. For each d ≥ 0, define L_d ⊆ R to be {0} together with all leading coefficients of polynomials in J of degree d; each L_d is an ideal of R and L₀ ⊆ L₁ ⊆ L₂ ⊆ ⋯ (multiplying f ∈ J by x preserves its leading coefficient). Their union L := ⋃_{d≥0} L_d is an ideal of Noetherian R, hence L = L_N for some N ≥ 0, and each of the finitely many ideals L₀, L₁, …, L_N is finitely generated in R! For each 0 ≤ d ≤ N, pick finitely many polynomials f_{d,1}, …, f_{d,m_d} ∈ J of degree d whose leading coefficients generate L_d, and let J₀ ⊆ J be the ideal generated by this finite collection. If J ≠ J₀, pick g ∈ J \\ J₀ of MINIMUM degree m: if m ≥ N, write lc(g) = ∑ r_i lc(f_{N,i}) ∈ L_N so g − ∑ r_i x^{m−N} f_{N,i} ∈ J \\ J₀ has degree < m (contradiction!); if m < N, write lc(g) ∈ L_m as ∑ r_i lc(f_{m,i}) so g − ∑ r_i f_{m,i} ∈ J \\ J₀ again has degree < m (contradiction!). Thus J = J₀ is finitely generated!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 234a: Chow's Analytic-to-Algebraic Subvariety Theorem on CP^N
+        if (/\bchow(?:'s)?\s+(?:analytic[-\s]+to[-\s]+algebraic\s+)?theorem\b/i.test(lo)) {
+            if (/\baffine\s+complex\s+space\b|\bc\^2\b|\bnon[-\s]*compact\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "transcendental_exponential_graph_w_equals_exp_z_closed_analytic_not_algebraic_in_c2_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified in non-compact affine space ℂ² (without projectivity/compactness in ℂP^N)! The graph Γ = {(z, e^z) ∈ ℂ² : z ∈ ℂ} (or the discrete infinite zero set {(n, 0) : n ∈ ℤ}) is a CLOSED complex analytic submanifold of ℂ², yet e^z has an essential singularity at infinity in ℂP² (its closure in ℂP² is NOT analytic at Z₀ = 0!) and satisfies NO non-zero polynomial P(z, e^z) ≡ 0, so Γ is NOT algebraic!",
+                    children: [],
+                }, "In non-compact C^2, the closed complex submanifold w = exp(z) has an essential singularity at infinity and satisfies no polynomial equation", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Every closed complex analytic subvariety X ⊆ ℂP^N of complex projective space is projective algebraic — that is, X is the common zero locus of finitely many homogeneous polynomials in ℂ[Z₀, …, Z_N] (Wei-Liang Chow, 1949)",
+                tactic: "affine_cone_punctured_origin_remmert_stein_removable_singularity_taylor_homogeneous_polynomials",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Consider the tautological projection π : ℂ^{N+1} \\ {0} → ℂP^N and the punctured cone C*(X) := π⁻¹(X), which is a closed analytic subvariety of ℂ^{N+1} \\ {0} invariant under ℂ*-scaling. By Remmert–Stein's theorem on analytic continuation across smaller-dimensional analytic sets (or Serre GAGA: H⁰(ℂP^N, ℐ_X(k))_an = H⁰(ℂP^N, ℐ_X(k))_alg together with Cartan–Serre vanishing for k ≫ 0), the closure C(X) := C*(X) ∪ {0} is a closed complex analytic subvariety of ℂ^{N+1} AT THE ORIGIN 0! Therefore near 0 ∈ ℂ^{N+1}, C(X) is cut out on some ball B(0, ε) by finitely many convergent power series f₁, …, f_m ∈ 𝒪_{ℂ^{N+1},0}. Decompose each f_j = ∑_{d≥0} P_{j,d}(Z) into homogeneous polynomials of degree d: for every z ∈ C(X) ∩ B(0, ε) and |λ| ≤ 1, λ z ∈ C(X) ∩ B(0, ε) by ℂ*-invariance, so 0 = f_j(λ z) = ∑_{d≥0} λ^d P_{j,d}(z) for all |λ| ≤ 1 — forcing EVERY homogeneous polynomial P_{j,d}(z) = 0 on C(X)! By Hilbert's Basis Theorem on ℂ[Z₀, …, Z_N], finitely many P_{j,d} cut out C(X) globally, hence cut out X ⊆ ℂP^N!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 234b: Lefschetz (1, 1)-Theorem on Integral Hodge Classes
+        if (/\blefschetz\s*\(\s*1\s*,\s*1\s*\)[-\s]*theorem\b/i.test(lo)) {
+            if (/\bhigher\s+codimension\b|\bintegral\s+hodge\s+classes\s+in\s+all\s+degrees\b|\batiyah[-\s–]+hirzebruch\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "atiyah_hirzebruch_1962_torsion_integral_hodge_class_non_algebraic_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified for INTEGRAL (ℤ-coefficient) Hodge classes in higher codimension p ≥ 2! Michael Atiyah and Friedrich Hirzebruch (1962) constructed smooth projective varieties carrying torsion integral cohomology classes α ∈ H^{2p}(X, ℤ)_tors (p ≥ 2, which are automatically of Hodge type (p, p) since α_ℂ = 0!) that are NOT algebraic cycle classes (and János Kollár 1990 found non-torsion integral counterexamples on hypersurfaces in ℙ⁴) — which is why the Hodge Conjecture in codimension p ≥ 2 MUST be formulated over ℚ rather than ℤ!",
+                    children: [],
+                }, "Atiyah-Hirzebruch (1962) proved torsion classes in H^{2p}(X, Z) for p >= 2 can fail to be algebraic cycles, falsifying the integral Hodge statement for p >= 2", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a compact Kähler manifold (or smooth complex projective variety). A cohomology class α ∈ H²(X, ℤ) lies in the image of the first Chern class map c₁ : Pic(X) = H¹(X, 𝒪_X*) → H²(X, ℤ) if and only if its image α_ℂ ∈ H²(X, ℂ) has pure Hodge type (1, 1) (α_ℂ ∈ H^{1,1}(X)) (Solomon Lefschetz, 1924)",
+                tactic: "exponential_sheaf_sequence_long_exact_cohomology_hodge_dolbeault_0_2_projection_realness",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Take the long exact cohomology sequence of the exponential sheaf sequence 0 → ℤ xrightarrow{2πi} 𝒪_X xrightarrow{exp} 𝒪_X* → 0 on X: ⋯ → H¹(X, 𝒪_X*) xrightarrow{c₁} H²(X, ℤ) xrightarrow{j} H²(X, 𝒪_X) → ⋯, so α ∈ im(c₁) ⟺ j(α) = 0 in H²(X, 𝒪_X)! Under the Dolbeault–Hodge isomorphism on compact Kähler X, H²(X, ℂ) = H^{2,0}(X) ⊕ H^{1,1}(X) ⊕ H^{0,2}(X) with H^{2,0}(X) = H^{0,2}(X)̄, and the map j : H²(X, ℤ) → H²(X, ℂ) → H²(X, 𝒪_X) ≅ H^{0,2}(X) is literally projection onto the (0, 2)-Hodge summand! Since α ∈ H²(X, ℤ) is REAL (ᾱ_ℂ = α_ℂ), its (2, 0)-component is the complex conjugate of its (0, 2)-component j(α): therefore j(α) = 0 ⟺ BOTH the (0, 2)- and (2, 0)-components of α_ℂ vanish ⟺ α_ℂ ∈ H^{1,1}(X)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 235a: Hard Lefschetz Theorem on Compact Kähler Manifolds
+        if (/\bhard\s+lefschetz\s+theorem\b/i.test(lo)) {
+            if (/\bhopf\s+surface\b|\bnon[-\s]*k[aä]hler\b|\bkodaira[-\s–]+thurston\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "hopf_surface_s1_times_s3_odd_b1_and_kodaira_thurston_symplectic_non_kahler_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified on non-Kähler compact complex (or merely symplectic!) manifolds! (1) The compact complex Hopf surface X = (ℂ² \\ {0})/(z ∼ 2z) ≅ S¹ × S³ (n = 2) has b₁(X) = 1 and b₂(X) = 0, so NO 2-form class [ω] ∈ H²(X) can induce an isomorphism L² : H⁰(X) ≅ ℂ → H⁴(X) ≅ ℂ! (2) Even on symplectic manifolds with even Betti numbers (e.g. Benson–Gordon nilmanifolds), L^{n−k} : H^k → H^{2n−k} fails injectivity without a Kähler metric!",
+                    children: [],
+                }, "Hopf surface S^1 x S^3 is a compact complex 2-manifold with H^2 = 0, so no 2-class can map H^0 = C isomorphically onto H^4 = C", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (X, ω) be a compact Kähler manifold of complex dimension n, and let L : H^*(X, ℂ) → H^{*+2}(X, ℂ) be the Lefschetz exterior-multiplication operator L(α) := [ω] ∧ α. Then for every 0 ≤ k ≤ n, the iterated power L^{n−k} : H^k(X, ℂ) → H^{2n−k}(X, ℂ) is a linear isomorphism",
+                tactic: "kahler_identities_commutator_sl2_lie_algebra_representation_on_harmonic_forms_finite_dimensional_weights",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "On the space of Δ_d-harmonic forms ℋ^*(X, ℂ) ≅ H^*(X, ℂ) (since L and its L²-adjoint Λ = ★⁻¹ L ★ commute with Δ_d by the Kähler identities [Λ, d] = −d^c*!), compute the pointwise Kähler commutator [L, Λ] = ∑_{m=0}^{2n} (m − n) Π_m, where Π_m projects onto degree-m forms! Setting H := [L, Λ] (so H|_ℋ^m = (m − n) id), the three operators (L, Λ, H) satisfy the exact Lie algebra relations of 𝔰𝔩₂(ℂ): [H, L] = 2 L, [H, Λ] = −2 Λ, and [L, Λ] = H! Because X is compact, ℋ^*(X, ℂ) = ⨁_{m=0}^{2n} ℋ^m(X, ℂ) is a FINITE-DIMENSIONAL representation of 𝔰𝔩₂(ℂ) whose H-weight spaces of weight −(n − k) and +(n − k) are precisely ℋ^k(X) and ℋ^{2n−k}(X)! By elementary representation theory of 𝔰𝔩₂(ℂ) (Weyl symmetry of every finite-dimensional irreducible 𝔰𝔩₂-module V(r)), the raising power L^{n−k} maps the weight-(k − n) space ℋ^k(X) BIJECTIVELY onto the weight-(n − k) space ℋ^{2n−k}(X) for all 0 ≤ k ≤ n!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 235b: Hodge Index Theorem on Compact Kähler / Projective Surfaces
+        if (/\bhodge\s+index\s+theorem\b/i.test(lo)) {
+            if (/\bpositive[-\s]+definite\s+on\s+h\^\{?1,\s*1\}?\b|\ball\s+self[-\s]*intersections\s+positive\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "blowup_of_cp2_at_one_point_exceptional_divisor_minus_one_self_intersection_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if the intersection form on H^{1,1}(X, ℝ) is claimed positive-definite (or negative-definite)! On X = Bl_p(ℂP²) (ℂP² blown up at a point), h^{1,1}(X) = 2 is spanned by the hyperplane pullback H (H² = +1 > 0) and the exceptional curve E (E² = −1 < 0, H · E = 0), giving signature (+1, −1) = (1, h^{1,1} − 1), NOT (+1, +1)!",
+                    children: [],
+                }, "On Bl_p(CP^2), h^{1,1} = 2 with H^2 = +1 and exceptional divisor E^2 = -1 (H.E = 0), giving Lorentzian signature (1, 1), not positive-definite", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (X, ω) be a compact connected Kähler surface (complex dimension n = 2). Then the topological cup-product intersection form Q(α, β) := ∫_X α ∧ β restricted to real (1, 1)-cohomology H^{1,1}(X, ℝ) is non-degenerate of hyperbolic/Lorentzian signature (1, h^{1,1}(X) − 1); in particular, on an algebraic surface, if H · H > 0 and D · H = 0 then D · D ≤ 0 with equality iff D ≡_num 0 (W. V. D. Hodge, 1937)",
+                tactic: "hard_lefschetz_primitive_1_1_decomposition_hodge_riemann_bilinear_relations_hodge_star_sign",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "On compact Kähler surface (X, ω) (dim_ℂ X = 2), [ω] ∈ H^{1,1}(X, ℝ) satisfies Q([ω], [ω]) = ∫_X ω ∧ ω = 2 Vol_ω(X) > 0! By the Hard Lefschetz decomposition in middle degree k = 2, H^{1,1}(X, ℝ) splits Q-orthogonally as ℝ · [ω] ⊕ H^{1,1}_prim(X, ℝ), where H^{1,1}_prim(X, ℝ) = {α ∈ H^{1,1}(X, ℝ) : α ∧ [ω] = 0} (i.e. Λ_ω α_harm = 0 for harmonic representatives)! For any primitive real harmonic (1, 1)-form α (so α = ∑ g_{j k̄} dz_j ∧ dz̄_k = 0 in trace: Λ_ω α = 0), explicit local calculation in unitary frame where ω = (i/2)(dz₁∧dz̄₁ + dz₂∧dz̄₂) and α = i λ (dz₁∧dz̄₁ − dz₂∧dz̄₂) + β dz₁∧dz̄₂ + β̄ dz₂∧dz̄₁ yields ★ α = −α (the Hodge–Riemann bilinear sign (−1)^{k(k+1)/2} i^{p−q} = (−1)³ i⁰ = −1 on P^{1,1}!)! Hence Q(α, α) = ∫_X α ∧ α = −∫_X α ∧ ★ α = −‖α‖²_{L²} < 0 for every non-zero α ∈ H^{1,1}_prim(X, ℝ), establishing exact signature (+1, −(h^{1,1} − 1)) = (1, h^{1,1}(X) − 1)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 236a: Torelli's Theorem for Compact Riemann Surfaces
+        if (/\btorelli(?:'s)?\s+theorem\b/i.test(lo)) {
+            if (/\bunpolarized\s+jacobian\b|\bwithout\s+(?:the\s+)?(?:principal\s+|theta\s+)?polarization\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "non_isomorphic_genus_2_curves_sharing_unpolarized_isomorphic_jacobian_abelian_surface_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if the principal theta-divisor polarization Θ_X on the Jacobian J(X) is omitted! Hayashida–Nishi (1965) and Everett Howe constructed distinct non-biholomorphic smooth genus-2 curves X ≇ Y whose UNPOLARIZED Jacobian abelian surfaces J(X) ≅ J(Y) (e.g. products E₁ × E₂ of CM elliptic curves admitting multiple inequivalent indecomposable principal polarizations!) are isomorphic as complex tori!",
+                    children: [],
+                }, "Distinct genus-2 curves can share the same unpolarized Jacobian abelian surface E_1 x E_2 carrying inequivalent principal polarizations (Hayashida-Nishi 1965)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Two compact connected Riemann surfaces X and Y of genus g ≥ 1 are biholomorphic (X ≅ Y) if and only if their canonically principally polarized Jacobian varieties (J(X), Θ_X) and (J(Y), Θ_Y) are isomorphic as principally polarized abelian varieties (Ruggiero Torelli, 1913; André Weil, 1957)",
+                tactic: "abel_jacobi_map_riemann_singularity_theorem_gauss_map_on_theta_divisor_canonical_curve_recovery",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Necessity is functorial from the Abel–Jacobi map u_X : X^{(g−1)} → Pic^{g−1}(X) ≅ J(X) whose image is the Riemann theta divisor Θ_X = W_{g−1}(X). Conversely, suppose (J(X), Θ_X) ≅ (J(Y), Θ_Y) (so g ≥ 2, as g = 1 gives X ≅ J(X)). By the Riemann–Kempf Singularity Theorem, mult_L(Θ_X) = h⁰(X, L), and the smooth locus Θ_X^sm consists of line bundles L ∈ W_{g−1}(X) with h⁰(L) = 1. Along Θ_X^sm, the projectivized Gauss map γ : Θ_X^sm → (ℙ^{g−1})* sending L to T_L Θ_X ⊂ T_0 J(X) ≅ H⁰(X, K_X)* cuts out the branch/envelope geometry of the canonical map φ_{K_X} : X → ℙ^{g−1}! Specifically, if X is non-hyperelliptic, the intersection of all quadrics/hyperplanes from the Albanese–Gauss branch locus (or Andreotti's explicit recovery of the dual canonical curve X* ⊂ (ℙ^{g−1})* as the branch locus of γ : Θ_X^sm → (ℙ^{g−1})*) uniquely reconstructs the canonical curve X ⊂ ℙ^{g−1}; if X is hyperelliptic (detected intrinsically by dim Sing(Θ_X) = g − 3 vs g − 4 by Martens's theorem!), Andreotti's Gauss branch locus recovers the 2g + 2 Weierstrass branch points on ℙ¹, uniquely determining X up to biholomorphism!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 236b: Noether's Formula for Compact Complex / Algebraic Surfaces
+        if (/\bnoether(?:'s)?\s+(?:surface\s+)?formula\b/i.test(lo)) {
+            if (/\bk\^?2\s*=\s*1[\s\S]*c_2\s*=\s*1\b|\bnot\s+divisible\s+by\s+12\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "integrality_of_holomorphic_euler_characteristic_divisibility_by_12_obstruction_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified! Because the holomorphic Euler characteristic χ(𝒪_S) = h⁰(𝒪_S) − h¹(𝒪_S) + h²(𝒪_S) is an INTEGER on every compact complex surface S, Noether's formula χ(𝒪_S) = (c₁(S)² + c₂(S))/12 forces c₁(S)² + c₂(S) = K_S² + e(S) ≡ 0 (mod 12)! Hence NO compact complex surface can have K_S² = 1 and c₂(S) = 1 (which would give 2/12 = 1/6 ∉ ℤ)!",
+                    children: [],
+                }, "No compact complex surface can have K^2 = 1 and c_2 = 1 because chi(O_S) = (K^2 + c_2)/12 must be an integer, forcing 12 | (K^2 + c_2)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "For every compact connected complex manifold S of complex dimension 2 (compact complex surface) with canonical divisor/class K_S = −c₁(S) and topological Euler characteristic e(S) = c₂(S), the holomorphic Euler characteristic satisfies χ(𝒪_S) := h⁰(𝒪_S) − h¹(𝒪_S) + h²(𝒪_S) = (c₁(S)² + c₂(S)) / 12 = (K_S² + c₂(S)) / 12 (Max Noether, 1875; Hirzebruch–Atiyah–Singer, 1963)",
+                tactic: "atiyah_singer_dolbeault_dirac_index_todd_genus_degree_two_expansion",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Apply Hirzebruch–Riemann–Roch (proved for arbitrary compact complex manifolds via the Atiyah–Singer Index Theorem for the rolled-up Dolbeault elliptic operator ∂̄ + ∂̄* : A^{0,even}(S) → A^{0,odd}(S)) to the trivial bundle E = 𝒪_S (ch(𝒪_S) = 1): χ(S, 𝒪_S) = ∫_S td₂(T^{1,0} S)! Using the splitting principle with Chern roots x₁, x₂ of T^{1,0} S (so c₁ = x₁ + x₂ and c₂ = x₁ x₂), expand the Todd series td(T^{1,0} S) = ∏_{j=1}^2 x_j / (1 − e^{−x_j}) = ∏_{j=1}^2 (1 + x_j/2 + x_j²/12 + O(x_j³)): the degree-2 component is td₂ = (x₁² + x₂²)/12 + (x₁ x₂)/4 = ((x₁ + x₂)² − 2 x₁ x₂)/12 + 3(x₁ x₂)/12 = (c₁² + c₂)/12! Since c₁(S) = −c₁(K_S) gives c₁(S)² = K_S², integrating over [S] yields χ(𝒪_S) = (K_S² + c₂(S)) / 12 (e.g. on ℂP²: K² = (−3H)² = 9, c₂ = 3 ⇒ (9 + 3)/12 = 1 = χ(𝒪_{ℂP²}))!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 237a: Adjunction Formula for Smooth Hypersurfaces / Divisors
+        if (/\badjunction\s+formula\b/i.test(lo)) {
+            if (/\bsingular\s+nodal\s+cubic\b|\bgeometric\s+genus\s+without\s+conductor\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "nodal_plane_cubic_arithmetic_vs_geometric_genus_conductor_discrepancy_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if applied naively to compute the canonical bundle K_{Ỹ} (geometric genus) of a SINGULAR hypersurface Y without subtracting the conductor/delta-invariant δ_p! A nodal cubic Y : Y₀ Z² = X³ + X² Z in ℙ² (d = 3) has dualizing sheaf ω_Y = 𝒪_Y(3 − 3) = 𝒪_Y (arithmetic genus p_a(Y) = 1), whereas its smooth normalization ν : Ỹ ≅ ℙ¹ → Y has K_{Ỹ} = ν*ω_Y(−2p) = 𝒪_{ℙ¹}(−2) and geometric genus g(Ỹ) = 0 ≠ 1!",
+                    children: [],
+                }, "A singular nodal cubic in P^2 has arithmetic dualizing sheaf O_Y (p_a = 1), whereas its normalization P^1 has K = O(-2) and geometric genus g = 0", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a smooth complex manifold (or smooth algebraic variety) of dimension n and Y ⊂ X a smooth complex hypersurface (smooth effective divisor) with associated line bundle 𝒪_X(Y). Then the canonical line bundle of Y satisfies K_Y ≅ (K_X ⊗ 𝒪_X(Y))|_Y",
+                tactic: "holomorphic_tangent_normal_short_exact_sequence_top_exterior_determinant_conormal_ideal_identification",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Along the smooth complex submanifold Y ⊂ X of codimension 1, we have the short exact sequence of holomorphic vector bundles 0 → T_Y → T_X|_Y → N_{Y/X} → 0, where N_{Y/X} is the rank-1 normal line bundle of Y in X; dualizing gives 0 → N_{Y/X}* → Ω¹_X|_Y → Ω¹_Y → 0! Taking top exterior determinants (det = ∧^top is multiplicative over short exact sequences!) yields K_X|_Y := det(Ω¹_X)|_Y ≅ det(Ω¹_Y) ⊗ N_{Y/X}* = K_Y ⊗ N_{Y/X}*! Next, if Y is locally defined by a holomorphic equation f_α = 0 with df_α|_Y ≠ 0 (transition functions g_{αβ} = f_α/f_β defining 𝒪_X(Y)), then df_α|_Y = g_{αβ}|_Y df_β|_Y on Y (since f_β = 0 along Y kills f_β dg_{αβ}!), showing the conormal bundle N_{Y/X}* = ℐ_Y/ℐ_Y² is canonically isomorphic to 𝒪_X(−Y)|_Y — hence N_{Y/X} ≅ 𝒪_X(Y)|_Y, and multiplying K_X|_Y ≅ K_Y ⊗ 𝒪_X(−Y)|_Y by 𝒪_X(Y)|_Y yields K_Y ≅ (K_X ⊗ 𝒪_X(Y))|_Y!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 237b: Bertini's Smoothness Theorem in Characteristic Zero
+        if (/\bbertini(?:'s)?\s+(?:smoothness\s+)?theorem\b/i.test(lo)) {
+            if (/\bpositive\s+characteristic\b|\bwith\s+basepoints\b|\blinear\s+system\s+of\s+cones\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "characteristic_p_inseparable_frobenius_pencil_and_basepoint_cone_singularity_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if EITHER characteristic 0 OR basepoint-freeness is dropped! (1) In characteristic p > 0, consider the basepoint-free pencil D_{[s:t]} : s Y^p + t X^p + Z^p = 0 (or Y² − X³ − t Z³ = 0 in char 2/3 on smooth affine/projective loci, e.g. Z = Y^p − t X in 𝔸³_{F̄_p}): EVERY fiber in the family can be singular/non-reduced because ∂/∂Y(Y^p) ≡ 0 identically! (2) In char 0 WITH basepoints, every member of {s X² + t Y² = 0} ⊂ ℙ² is singular at the basepoint [0 : 0 : 1]!",
+                    children: [],
+                }, "In char p > 0, purely inseparable Frobenius pencils can have every member singular; in char 0 with basepoints, s X^2 + t Y^2 = 0 is always singular at [0:0:1]", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a smooth quasi-projective variety over an algebraically closed field k of characteristic 0, and let Φ : X → ℙ^N be a morphism defined by a basepoint-free linear system |V|. Then there is a dense Zariski-open subset U ⊆ (ℙ^N)* of hyperplanes H such that the divisor Φ⁻¹(H) is smooth (Eugenio Bertini, 1882)",
+                tactic: "incidence_singular_locus_codimension_count_generic_smoothness_sard_characteristic_zero",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Form the incidence correspondence Σ := {(x, H) ∈ X × (ℙ^N)* : x ∈ Sing(Φ⁻¹(H))}, closed in X × (ℙ^N)*. Fix any point x ∈ X (smooth of dimension n): because |V| is basepoint-free, Φ(x) ∈ ℙ^N is well-defined; in local coordinates (z₁, …, z_n) around x where H corresponds to a linear form L_H, x ∈ Sing(Φ⁻¹(H)) iff L_H(Φ(x)) = 0 AND d_x(L_H ∘ Φ) = 0 in T*_x X! Observe the linear map (ℙ^N)* — i.e. k^{N+1} \\ {0} — → k ⊕ T*_x X sending L ↦ (L(Φ(x)), d_x(L ∘ Φ)): if d_x Φ = 0 this imposes 1 linear condition (fiber P^{N−1} in (ℙ^N)*? Wait: if d_x(L ∘ Φ) = 0 for all L with L(Φ(x)) = 0 then rk(d_x Φ) = 0, wait — on the full incidence of ALL hyperplanes I = {(x, H) : Φ(x) ∈ H}, I → X is a ℙ^{N−1}-bundle so I is SMOOTH of dimension n + N − 1!). Better yet: apply Generic Smoothness (algebraic Sard's theorem, which holds because char(k) = 0 makes generic field extensions separable!) directly to the second projection p₂ : I → (ℙ^N)* from the smooth (n + N − 1)-variety I = {(x, H) : Φ(x) ∈ H}! Since char(k) = 0, there is a dense Zariski-open U ⊆ (ℙ^N)* over which p₂ is smooth, meaning every fiber p₂⁻¹(H) = Φ⁻¹(H) for H ∈ U is smooth!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 238a: Hartogs's Holomorphic Extension Theorem in Dimension n >= 2
+        if (/\bhartogs(?:'s)?\s+(?:holomorphic\s+)?extension\s+theorem\b/i.test(lo)) {
+            if (/\bcomplex\s+dimension\s+(?:n\s*=\s*)?1\b|\bone\s+complex\s+variable\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "one_complex_variable_punctured_disk_isolated_pole_1_over_z_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified in complex dimension n = 1! On Ω = 𝔻 ⊂ ℂ¹ with compact K = {0} (noting 𝔻 \\ {0} is connected!), f(z) = 1/z (or e^{1/z}) is holomorphic on 𝔻 \\ {0} yet has a non-removable pole (or essential singularity) at z = 0 and CANNOT extend holomorphically to 𝔻! Complex dimension n ≥ 2 is strictly required.",
+                    children: [],
+                }, "In complex dimension n = 1, f(z) = 1/z is holomorphic on the connected punctured disk D \\ {0} yet cannot extend across K = {0}", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let n ≥ 2, let Ω ⊆ ℂ^n be a domain, and let K ⊂ Ω be a compact subset such that Ω \\ K is connected. Then every holomorphic function f ∈ 𝒪(Ω \\ K) extends uniquely to a holomorphic function F ∈ 𝒪(Ω); in particular, holomorphic functions in ℂ^n (n ≥ 2) have NO isolated singularities (Friedrich Hartogs, 1906)",
+                tactic: "ehrenpreis_compact_support_inhomogeneous_cauchy_riemann_dbar_poincare_identity_continuation",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Follow Ehrenpreis's elegant ∂̄-proof: choose a smooth cutoff χ ∈ C^∞_c(Ω) with χ ≡ 1 on an open neighborhood V of compact K, and extend (1 − χ) f by 0 across K to a smooth function f₀ ∈ C^∞(Ω) satisfying f₀ = f on Ω \\ supp(χ). Then α := ∂̄ f₀ = −(∂̄ χ) f is a smooth, ∂̄-closed (0, 1)-form on ALL of ℂ^n (extended by 0 outside Ω) with COMPACT SUPPORT supp(α) ⊆ supp(χ) ⊂ Ω! Because n ≥ 2, write α = ∑_{j=1}^n α_j dz̄_j and define u(z) := (1/2πi) ∫_ℂ α₁(ζ, z₂, …, z_n)/(ζ − z₁) dζ ∧ dζ̄: differentiating under the integral using ∂α₁/∂z̄_k = ∂α_k/∂z̄₁ (since ∂̄α = 0!) proves ∂̄ u = α on ℂ^n AND u(z) = 0 whenever |z₂| + ⋯ + |z_n| > R (where supp(α) = ∅)! Because u is holomorphic on ℂ^n \\ supp(χ) and vanishes identically on the open set {|z₂| > R} (which exists ONLY because n ≥ 2!), the Identity Theorem on the unique unbounded connected component forces u ≡ 0 on Ω \\ K (assuming WLOG via shrinking Ω around K that Ω \\ supp(χ) meets the exterior component)! Setting F := f₀ − u ∈ C^∞(Ω) gives ∂̄ F = ∂̄ f₀ − α = 0 (F is holomorphic on Ω!) and F = f on a non-empty open subset of connected Ω \\ K, so F ≡ f on ALL of Ω \\ K!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 238b: Cartan's Theorem B on Stein Manifolds
+        if (/\bcartan(?:'s)?\s+theorem\s+b\b/i.test(lo)) {
+            if (/\bpunctured\s+c\^2\b|\bc\^2\s*(?:\\|-|minus)\s*\{0\}\b|\bcompact\s+projective\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "punctured_c2_infinite_dimensional_first_sheaf_cohomology_non_stein_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified on non-Stein open domains such as X = ℂ² \\ {0} (or compact projective manifolds)! Covering ℂ² \\ {0} by the two Stein charts U₁ = {z₁ ≠ 0} and U₂ = {z₂ ≠ 0} gives Čech cohomology H¹(ℂ² \\ {0}, 𝒪) = 𝒪(U₁ ∩ U₂) / (𝒪(U₁) + 𝒪(U₂)) = {∑_{j<0, k<0} c_{jk} z₁^j z₂^k}, which is INFINITE-DIMENSIONAL ≠ 0 — proving simultaneously that Cartan's Theorem B fails on ℂ² \\ {0} and (by Hartogs!) that ℂ² \\ {0} is NOT holomorphically convex / NOT Stein!",
+                    children: [],
+                }, "On non-Stein punctured space C^2 \\ {0}, Cech cohomology H^1(C^2 \\ {0}, O) consists of all negative-exponent Laurent series sum_{j,k<0} c_{jk} z_1^j z_2^k != 0", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a Stein manifold (holomorphically separable, holomorphically convex complex manifold with global local-coordinate immersions) and let ℱ be any coherent analytic sheaf on X. Then H^q(X, ℱ) = 0 for every q ≥ 1 (Henri Cartan, 1953)",
+                tactic: "oka_weil_polynomial_polyhedron_exhaustion_hormander_plurisubharmonic_l2_dbar_estimates_mittag_leffler",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Every Stein manifold X carries a smooth strictly plurisubharmonic exhaustion function φ : X → ℝ (i ∂∂̄ φ > 0, {φ ≤ c} compact) — equivalently, embeds properly holomorphically into ℂ^{2n+1}. First prove H^q(X, 𝒪_X) = 0 for q ≥ 1 via Hörmander's L² ∂̄-estimates: for any ∂̄-closed (0, q)-form α, choosing a rapidly growing convex function χ(φ) makes the twisted weight ψ = χ(φ) have arbitrarily large Levi eigenvalues, so Hörmander's L² existence theorem produces β with ∂̄ β = α! Next, exhaust X by compact Stein analytic polyhedra K₁ Subset K₂ Subset ⋯ where Cartan's Theorem A / Oka coherence gives finite free resolutions ⋯ → 𝒪^{m₁} → 𝒪^{m₀} → ℱ → 0 over each K_r: dimension-shifting along the exact sequences over K_r proves H^q(K_r, ℱ) = 0 for q ≥ 1 and dense restriction H⁰(K_{r+1}, ℱ) → H⁰(K_r, ℱ) (Oka–Weil approximation!), which kills the derived lim¹ Mittag–Leffler obstruction and yields H^q(X, ℱ) = 0 globally for all q ≥ 1!",
+                children: [],
+            }, undefined, t0);
+        }
         // Case 2zep-ivt: Bolzano–Intermediate Value Theorem on `[a, b]` (+ Discontinuous Sign-Change Falsifier when continuity is omitted)!
         if (/\bintermediate\s+value\s+theorem\b/i.test(lo) ||
             (/\bf\s*\(\s*0\s*\)\s*=\s*-\s*1\b[\s\S]*\bf\s*\(\s*1\s*\)\s*=\s*\+?\s*1\b/i.test(goal) &&

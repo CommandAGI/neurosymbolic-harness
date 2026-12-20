@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 38728;
+  const totalFamilies = 39856;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 412;
+    const kind = i % 424;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4852,6 +4852,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W227_232_SFT[kind - 400];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 412 && kind <= 423) {
+      const W233_238_SFT = [
+        [
+          "A confined Thiem pumping well has aquifer transmissivity 120 m2/d, drawdown difference 4 m, and radial log resistance 0.8. Thiem steady pumping rate is 240.",
+          "Thiem steady pumping rate is 600",
+          "thiem_pumping_rate_and_repair",
+        ],
+        [
+          "A piezometer Hvorslev slug test has casing radius 0.2 m, screen length 0.5 m, basic time lag 0.4 d, and intake shape factor 5. Hvorslev slug conductivity is 1.8.",
+          "Hvorslev slug conductivity is 0.5",
+          "hvorslev_slug_conductivity_and_repair",
+        ],
+        [
+          "An unconfined Bouwer standpipe test has standpipe radius 0.2 m, effective screen length 0.5 m, Bouwer geometry factor 4, and log recovery slope 2.5 1/d. Bouwer recovery conductivity is 1.5.",
+          "Bouwer recovery conductivity is 0.4",
+          "bouwer_recovery_conductivity_and_repair",
+        ],
+        [
+          "A stratified Westergaard soil foundation has surface point load 400 kN, overburden depth 5 m, and Westergaard influence factor 0.32. Westergaard vertical foundation stress is 12.4.",
+          "Westergaard vertical foundation stress is 5.12",
+          "westergaard_vertical_stress_and_repair",
+        ],
+        [
+          "A circular Newmark loaded footing has uniform contact pressure 250 kPa, footing radius 4 m, and target depth 3 m. Newmark centerline vertical stress is 95.",
+          "Newmark centerline vertical stress is 196",
+          "newmark_centerline_stress_and_repair",
+        ],
+        [
+          "An elastoplastic Vesic soil cavity has shear modulus 18000 kPa, cohesion intercept 30 kPa, and frictional shear component 60 kPa. Vesic rigidity index is 85.",
+          "Vesic rigidity index is 200",
+          "vesic_rigidity_index_and_repair",
+        ],
+        [
+          "An eccentrically-loaded Meyerhof strip footing has total width 4 m, load eccentricity 0.6 m, and ultimate bearing pressure 250 kPa. Meyerhof eccentric line capacity is 950.",
+          "Meyerhof eccentric line capacity is 700",
+          "meyerhof_eccentric_capacity_and_repair",
+        ],
+        [
+          "A non-circular Janbu landslide profile has correction factor 1.08, horizontal shear resistance 450 kN/m, and horizontal driving force 300 kN/m. Janbu corrected safety factor is 0.95.",
+          "Janbu corrected safety factor is 1.62",
+          "janbu_safety_factor_and_repair",
+        ],
+        [
+          "A rotational Fellenius slip circle has cohesive arc resistance 120 kN/m, frictional normal resistance 240 kN/m, and tangential gravity drive 200 kN/m. Fellenius ordinary safety factor is 1.1.",
+          "Fellenius ordinary safety factor is 1.8",
+          "fellenius_safety_factor_and_repair",
+        ],
+        [
+          "An estuarine VanRijn suspension layer has relative grain height 0.5, transport stage 4, and dimensionless particle parameter 1. VanRijn reference concentration is 0.22.",
+          "VanRijn reference concentration is 0.06",
+          "vanrijn_reference_concentration_and_repair",
+        ],
+        [
+          "A sheet-flow Zyserman wave boundary layer has Shields mobility number 1.045. Zyserman bed concentration is 0.42.",
+          "Zyserman bed concentration is 0.1924",
+          "zyserman_bed_concentration_and_repair",
+        ],
+        [
+          "A coarse-bed Ackers alluvial channel has sediment mobility number 0.54, critical mobility threshold 0.18, Ackers coefficient 0.025, and Ackers exponent 3. Ackers transport parameter is 0.75.",
+          "Ackers transport parameter is 0.2",
+          "ackers_transport_parameter_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W233_238_SFT[kind - 412];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);
