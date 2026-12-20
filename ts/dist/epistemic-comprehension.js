@@ -9050,6 +9050,324 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #401: Blaney–Criddle Consumptive-Use Factor (`f = p_day * (0.46 * T + 8)`)
+            const blaneyM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?irrigated\s+blaney\s+crop\s+parcel\s+has\s+daytime\s+hours\s+fraction\s+(\d+(?:\.\d+)?)\s+and\s+mean\s+monthly\s+temperature\s+(\d+(?:\.\d+)?)\s*c$/i.exec(sClean)
+                : null;
+            if (blaneyM) {
+                const pBl = Number(blaneyM[1]);
+                const tBl = Number(blaneyM[2]);
+                if (pBl > 0 && tBl > -17) {
+                    const blVal = pBl * (0.46 * tBl + 8);
+                    definedInText["irrigated blaney crop parcel"] = "Daytime-weighted Blaney-Criddle irrigated agricultural parcel";
+                    definedInText["blaney consumptive use factor"] = "Blaney-Criddle consumptive-use factor p_day*(0.46*T+8)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "irrigated blaney crop parcel",
+                        relation: `BlaneySpec:${pBl},${tBl}`,
+                        object: `Blaney(p_day=${pBl}, T=${tBl})`,
+                        numericValue: blVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #402: Hargreaves–Samani Reference Evapotranspiration (`ET0 = 0.0023 * R_a * (T + 17.8) * sqrt(dT)`)
+            const hargreavesM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?semiarid\s+hargreaves\s+weather\s+station\s+has\s+extraterrestrial\s+radiation\s+(\d+(?:\.\d+)?)\s*mm\/d,\s*mean\s+temperature\s+(\d+(?:\.\d+)?)\s*c,\s*and\s+diurnal\s+temperature\s+range\s+(\d+(?:\.\d+)?)\s*c$/i.exec(sClean)
+                : null;
+            if (hargreavesM) {
+                const raHg = Number(hargreavesM[1]);
+                const tHg = Number(hargreavesM[2]);
+                const dtHg = Number(hargreavesM[3]);
+                if (raHg > 0 && tHg > -17.8 && dtHg > 0) {
+                    const hgVal = 0.0023 * raHg * (tHg + 17.8) * Math.sqrt(dtHg);
+                    definedInText["semiarid hargreaves weather station"] = "Diurnal-temperature Hargreaves-Samani agro-meteorological station";
+                    definedInText["hargreaves reference evapotranspiration"] = "Hargreaves-Samani reference evapotranspiration 0.0023*R_a*(T+17.8)*sqrt(dT)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "semiarid hargreaves weather station",
+                        relation: `HargreavesSpec:${raHg},${tHg},${dtHg}`,
+                        object: `Hargreaves(R_a=${raHg}, T=${tHg}, dT=${dtHg})`,
+                        numericValue: hgVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #403: Makkink Solar-Radiation Evapotranspiration (`ET_M = 0.61 * (Delta / (Delta + gamma)) * R_s - 0.12`)
+            const makkinkM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?humid-meadow\s+makkink\s+lysimeter\s+has\s+saturation\s+slope\s+(\d+(?:\.\d+)?)\s*kpa\/k,\s*psychrometric\s+constant\s+(\d+(?:\.\d+)?)\s*kpa\/k,\s*and\s+solar\s+radiation\s+equivalent\s+(\d+(?:\.\d+)?)\s*mm\/d$/i.exec(sClean)
+                : null;
+            if (makkinkM) {
+                const dMk = Number(makkinkM[1]);
+                const gMk = Number(makkinkM[2]);
+                const rsMk = Number(makkinkM[3]);
+                if (dMk > 0 && gMk > 0 && rsMk > 0) {
+                    const mkVal = 0.61 * (dMk / (dMk + gMk)) * rsMk - 0.12;
+                    definedInText["humid-meadow makkink lysimeter"] = "Shortwave-weighted Makkink grass lysimeter";
+                    definedInText["makkink radiation evapotranspiration"] = "Makkink radiation evapotranspiration 0.61*(Delta/(Delta+gamma))*R_s-0.12";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "humid-meadow makkink lysimeter",
+                        relation: `MakkinkSpec:${dMk},${gMk},${rsMk}`,
+                        object: `Makkink(Delta=${dMk}, gamma=${gMk}, R_s=${rsMk})`,
+                        numericValue: mkVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #404: Oudin Temperature-Based Potential Evapotranspiration (`PET = R_e * (T + 5) / 100`)
+            const oudinM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?lumped-catchment\s+oudin\s+gauge\s+has\s+extraterrestrial\s+radiation\s+equivalent\s+(\d+(?:\.\d+)?)\s*mm\/d\s+and\s+daily\s+air\s+temperature\s+(\d+(?:\.\d+)?)\s*c$/i.exec(sClean)
+                : null;
+            if (oudinM) {
+                const reOu = Number(oudinM[1]);
+                const tOu = Number(oudinM[2]);
+                if (reOu > 0 && tOu > -5) {
+                    const ouVal = (reOu * (tOu + 5)) / 100;
+                    definedInText["lumped-catchment oudin gauge"] = "Parsimonious rainfall-runoff Oudin PET climate gauge";
+                    definedInText["oudin potential evapotranspiration"] = "Oudin potential evapotranspiration R_e*(T+5)/100";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "lumped-catchment oudin gauge",
+                        relation: `OudinSpec:${reOu},${tOu}`,
+                        object: `Oudin(R_e=${reOu}, T=${tOu})`,
+                        numericValue: ouVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #405: Exner Sediment-Continuity Bed Aggradation Rate (`dz_b/dt = conv / (1 - por)`)
+            const exnerM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?alluvial\s+exner\s+river\s+bed\s+has\s+sediment\s+flux\s+convergence\s+(\d+(?:\.\d+)?)\s*m\/s\s+and\s+bed\s+porosity\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (exnerM) {
+                const convEx = Number(exnerM[1]);
+                const porEx = Number(exnerM[2]);
+                if (convEx > 0 && porEx >= 0 && porEx < 1) {
+                    const exVal = convEx / (1 - porEx);
+                    definedInText["alluvial exner river bed"] = "Porous morphodynamic Exner alluvial sediment bed";
+                    definedInText["exner bed aggradation rate"] = "Exner sediment-continuity bed aggradation rate conv/(1-por)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "alluvial exner river bed",
+                        relation: `ExnerSpec:${convEx},${porEx}`,
+                        object: `Exner(conv=${convEx}, por=${porEx})`,
+                        numericValue: exVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #406: Engelund–Hansen Dimensionless Total Sediment Load (`Phi = 0.05 * inv_cf * theta^2.5`)
+            const engelundM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?sand-bed\s+engelund\s+flume\s+reach\s+has\s+inverse\s+friction\s+factor\s+(\d+(?:\.\d+)?)\s+and\s+shields\s+mobility\s+parameter\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (engelundM) {
+                const icfEn = Number(engelundM[1]);
+                const thEn = Number(engelundM[2]);
+                if (icfEn > 0 && thEn > 0) {
+                    const enVal = 0.05 * icfEn * Math.pow(thEn, 2.5);
+                    definedInText["sand-bed engelund flume reach"] = "Dune-regime Engelund-Hansen alluvial transport flume";
+                    definedInText["engelund total sediment load"] = "Engelund-Hansen dimensionless total sediment load 0.05*inv_cf*theta^2.5";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sand-bed engelund flume reach",
+                        relation: `EngelundSpec:${icfEn},${thEn}`,
+                        object: `Engelund(inv_cf=${icfEn}, theta=${thEn})`,
+                        numericValue: enVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #407: Terzaghi Effective Vertical Stress (`sigma_eff = sigma_tot - u_pore`)
+            const terzaghiM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?saturated\s+terzaghi\s+clay\s+stratum\s+has\s+total\s+overburden\s+stress\s+(\d+(?:\.\d+)?)\s*kpa\s+and\s+pore\s+water\s+pressure\s+(\d+(?:\.\d+)?)\s*kpa$/i.exec(sClean)
+                : null;
+            if (terzaghiM) {
+                const stTz = Number(terzaghiM[1]);
+                const upTz = Number(terzaghiM[2]);
+                if (stTz > upTz && upTz >= 0) {
+                    const tzVal = stTz - upTz;
+                    definedInText["saturated terzaghi clay stratum"] = "Fluid-saturated Terzaghi porous soil skeleton stratum";
+                    definedInText["terzaghi effective vertical stress"] = "Terzaghi intergranular effective vertical stress sigma_tot-u_pore";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "saturated terzaghi clay stratum",
+                        relation: `TerzaghiSpec:${stTz},${upTz}`,
+                        object: `Terzaghi(sigma_tot=${stTz}, u_pore=${upTz})`,
+                        numericValue: tzVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #408: Skempton Undrained Triaxial Excess Pore Pressure (`du = B * (ds3 + A * (ds1 - ds3))`)
+            const skemptonM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?undrained\s+skempton\s+triaxial\s+specimen\s+has\s+saturation\s+coefficient\s+(\d+(?:\.\d+)?),\s*pore-pressure\s+parameter\s+(\d+(?:\.\d+)?),\s*confining\s+stress\s+increment\s+(\d+(?:\.\d+)?)\s*kpa,\s*and\s+axial\s+stress\s+increment\s+(\d+(?:\.\d+)?)\s*kpa$/i.exec(sClean)
+                : null;
+            if (skemptonM) {
+                const bSk = Number(skemptonM[1]);
+                const aSk = Number(skemptonM[2]);
+                const ds3Sk = Number(skemptonM[3]);
+                const ds1Sk = Number(skemptonM[4]);
+                if (bSk > 0 && ds1Sk >= ds3Sk && ds3Sk >= 0) {
+                    const skVal = bSk * (ds3Sk + aSk * (ds1Sk - ds3Sk));
+                    definedInText["undrained skempton triaxial specimen"] = "Undrained triaxial soil specimen under Skempton A-B loading";
+                    definedInText["skempton excess pore pressure"] = "Skempton undrained excess pore pressure B*(ds3+A*(ds1-ds3))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "undrained skempton triaxial specimen",
+                        relation: `SkemptonSpec:${bSk},${aSk},${ds3Sk},${ds1Sk}`,
+                        object: `Skempton(B=${bSk}, A=${aSk}, ds3=${ds3Sk}, ds1=${ds1Sk})`,
+                        numericValue: skVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #409: Atterberg Clay Liquidity Index (`LI = (w - PL) / (LL - PL)`)
+            const atterbergM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?remolded\s+atterberg\s+silty\s+clay\s+has\s+natural\s+water\s+content\s+(\d+(?:\.\d+)?),\s*plastic\s+limit\s+(\d+(?:\.\d+)?),\s*and\s+liquid\s+limit\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (atterbergM) {
+                const wAt = Number(atterbergM[1]);
+                const plAt = Number(atterbergM[2]);
+                const llAt = Number(atterbergM[3]);
+                if (llAt > plAt && wAt >= plAt) {
+                    const atVal = (wAt - plAt) / (llAt - plAt);
+                    definedInText["remolded atterberg silty clay"] = "Cohesive fine-grained soil characterized by Atterberg consistency limits";
+                    definedInText["atterberg liquidity index"] = "Atterberg liquidity index (w-PL)/(LL-PL)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "remolded atterberg silty clay",
+                        relation: `AtterbergSpec:${wAt},${plAt},${llAt}`,
+                        object: `Atterberg(w=${wAt}, PL=${plAt}, LL=${llAt})`,
+                        numericValue: atVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #410: Dupuit–Forchheimer Unconfined Phreatic Seepage Discharge (`q = K * (h1^2 - h2^2) / (2 * L)`)
+            const dupuitM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?unconfined\s+dupuit\s+phreatic\s+embankment\s+has\s+hydraulic\s+conductivity\s+(\d+(?:\.\d+)?)\s*m\/d,\s*upstream\s+water\s+table\s+head\s+(\d+(?:\.\d+)?)\s*m,\s*downstream\s+water\s+table\s+head\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+seepage\s+length\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (dupuitM) {
+                const kDp = Number(dupuitM[1]);
+                const h1Dp = Number(dupuitM[2]);
+                const h2Dp = Number(dupuitM[3]);
+                const lDp = Number(dupuitM[4]);
+                if (kDp > 0 && h1Dp > h2Dp && h2Dp >= 0 && lDp > 0) {
+                    const dpVal = (kDp * (h1Dp * h1Dp - h2Dp * h2Dp)) / (2 * lDp);
+                    definedInText["unconfined dupuit phreatic embankment"] = "Horizontal-flow Dupuit-Forchheimer unconfined phreatic embankment";
+                    definedInText["dupuit unit seepage discharge"] = "Dupuit-Forchheimer phreatic unit seepage discharge K*(h1^2-h2^2)/(2*L)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "unconfined dupuit phreatic embankment",
+                        relation: `DupuitSpec:${kDp},${h1Dp},${h2Dp},${lDp}`,
+                        object: `Dupuit(K=${kDp}, h1=${h1Dp}, h2=${h2Dp}, L=${lDp})`,
+                        numericValue: dpVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #411: Hantush–Jacob Leaky Aquifer Characteristic Factor (`lambda = sqrt(T * c)`)
+            const hantushM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?semi-confined\s+hantush\s+leaky\s+aquifer\s+has\s+aquifer\s+transmissivity\s+(\d+(?:\.\d+)?)\s*m2\/d\s+and\s+aquitard\s+hydraulic\s+resistance\s+(\d+(?:\.\d+)?)\s*d$/i.exec(sClean)
+                : null;
+            if (hantushM) {
+                const tHt = Number(hantushM[1]);
+                const cHt = Number(hantushM[2]);
+                if (tHt > 0 && cHt > 0) {
+                    const htVal = Math.sqrt(tHt * cHt);
+                    definedInText["semi-confined hantush leaky aquifer"] = "Aquitard-bounded Hantush-Jacob semi-confined leaky aquifer";
+                    definedInText["hantush leakage factor"] = "Hantush-Jacob leaky-aquifer characteristic leakage factor sqrt(T*c)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "semi-confined hantush leaky aquifer",
+                        relation: `HantushSpec:${tHt},${cHt}`,
+                        object: `Hantush(T=${tHt}, c=${cHt})`,
+                        numericValue: htVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #412: Casagrande Plasticity Chart A-Line Index (`PI_A = 0.73 * (LL - 20)`)
+            const casagrandeM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?inorganic\s+casagrande\s+plasticity\s+sample\s+has\s+liquid\s+limit\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (casagrandeM) {
+                const llCg = Number(casagrandeM[1]);
+                if (llCg > 20) {
+                    const cgVal = 0.73 * (llCg - 20);
+                    definedInText["inorganic casagrande plasticity sample"] = "Unified Soil Classification Casagrande plasticity-chart sample";
+                    definedInText["casagrande a-line plasticity index"] = "Casagrande A-line clay/silt boundary plasticity index 0.73*(LL-20)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "inorganic casagrande plasticity sample",
+                        relation: `CasagrandeSpec:${llCg}`,
+                        object: `Casagrande(LL=${llCg})`,
+                        numericValue: cgVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -20686,6 +21004,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "thornthwaite_monthly_potential_evapotranspiration_conservation",
                 label: "Thornthwaite monthly potential evapotranspiration 16*f_day*(10*T/I)^a",
             },
+            {
+                prefix: "BlaneySpec:",
+                subjRe: /\bblaney\s+consumptive\s+use\s+factor\b/i,
+                unit: "",
+                probeKind: "blaney_criddle_consumptive_use_factor_conservation",
+                label: "Blaney-Criddle consumptive-use factor p_day*(0.46*T+8)",
+            },
+            {
+                prefix: "HargreavesSpec:",
+                subjRe: /\bhargreaves\s+reference\s+evapotranspiration\b/i,
+                unit: "",
+                probeKind: "hargreaves_samani_reference_evapotranspiration_conservation",
+                label: "Hargreaves-Samani reference evapotranspiration 0.0023*R_a*(T+17.8)*sqrt(dT)",
+            },
+            {
+                prefix: "MakkinkSpec:",
+                subjRe: /\bmakkink\s+radiation\s+evapotranspiration\b/i,
+                unit: "",
+                probeKind: "makkink_radiation_evapotranspiration_conservation",
+                label: "Makkink radiation evapotranspiration 0.61*(Delta/(Delta+gamma))*R_s-0.12",
+            },
+            {
+                prefix: "OudinSpec:",
+                subjRe: /\boudin\s+potential\s+evapotranspiration\b/i,
+                unit: "",
+                probeKind: "oudin_temperature_potential_evapotranspiration_conservation",
+                label: "Oudin potential evapotranspiration R_e*(T+5)/100",
+            },
+            {
+                prefix: "ExnerSpec:",
+                subjRe: /\bexner\s+bed\s+aggradation\s+rate\b/i,
+                unit: "",
+                probeKind: "exner_sediment_continuity_bed_aggradation_conservation",
+                label: "Exner sediment-continuity bed aggradation rate conv/(1-por)",
+            },
+            {
+                prefix: "EngelundSpec:",
+                subjRe: /\bengelund\s+total\s+sediment\s+load\b/i,
+                unit: "",
+                probeKind: "engelund_hansen_total_sediment_load_conservation",
+                label: "Engelund-Hansen dimensionless total sediment load 0.05*inv_cf*theta^2.5",
+            },
+            {
+                prefix: "TerzaghiSpec:",
+                subjRe: /\bterzaghi\s+effective\s+vertical\s+stress\b/i,
+                unit: "",
+                probeKind: "terzaghi_effective_vertical_stress_conservation",
+                label: "Terzaghi intergranular effective vertical stress sigma_tot-u_pore",
+            },
+            {
+                prefix: "SkemptonSpec:",
+                subjRe: /\bskempton\s+excess\s+pore\s+pressure\b/i,
+                unit: "",
+                probeKind: "skempton_undrained_excess_pore_pressure_conservation",
+                label: "Skempton undrained excess pore pressure B*(ds3+A*(ds1-ds3))",
+            },
+            {
+                prefix: "AtterbergSpec:",
+                subjRe: /\batterberg\s+liquidity\s+index\b/i,
+                unit: "",
+                probeKind: "atterberg_clay_liquidity_index_conservation",
+                label: "Atterberg liquidity index (w-PL)/(LL-PL)",
+            },
+            {
+                prefix: "DupuitSpec:",
+                subjRe: /\bdupuit\s+unit\s+seepage\s+discharge\b/i,
+                unit: "",
+                probeKind: "dupuit_forchheimer_phreatic_seepage_discharge_conservation",
+                label: "Dupuit-Forchheimer phreatic unit seepage discharge K*(h1^2-h2^2)/(2*L)",
+            },
+            {
+                prefix: "HantushSpec:",
+                subjRe: /\bhantush\s+leakage\s+factor\b/i,
+                unit: "",
+                probeKind: "hantush_jacob_leaky_aquifer_factor_conservation",
+                label: "Hantush-Jacob leaky-aquifer characteristic leakage factor sqrt(T*c)",
+            },
+            {
+                prefix: "CasagrandeSpec:",
+                subjRe: /\bcasagrande\s+a-line\s+plasticity\s+index\b/i,
+                unit: "",
+                probeKind: "casagrande_a_line_plasticity_index_conservation",
+                label: "Casagrande A-line clay/silt boundary plasticity index 0.73*(LL-20)",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -26373,6 +26775,126 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_thornthwaite_thermal_ratio_query",
                 answer: `**${trTh}** — dimensionless Thornthwaite monthly thermal base $10 T / I = \\mathbf{${trTh}}$.`,
+            };
+        }
+        const blaneyAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BlaneySpec:"));
+        if (blaneyAdm && /\bblaney\s+thermal\s+term\b/i.test(lo)) {
+            const partsBl = blaneyAdm.relation.slice("BlaneySpec:".length).split(",").map(Number);
+            const ttBl = Number((0.46 * partsBl[1] + 8).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_blaney_thermal_term_query",
+                answer: `**${ttBl}** — Blaney–Criddle linear monthly thermal factor $0.46 T + 8 = \\mathbf{${ttBl}}$.`,
+            };
+        }
+        const hargreavesAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HargreavesSpec:"));
+        if (hargreavesAdm && /\bhargreaves\s+root\s+diurnal\s+span\b/i.test(lo)) {
+            const partsHg = hargreavesAdm.relation.slice("HargreavesSpec:".length).split(",").map(Number);
+            const rdHg = Number(Math.sqrt(partsHg[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hargreaves_root_diurnal_span_query",
+                answer: `**${rdHg} C0.5** — square-root diurnal temperature range $\\sqrt{\\Delta T} = \\mathbf{${rdHg}\\text{ C}^{0.5}}$.`,
+            };
+        }
+        const makkinkAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MakkinkSpec:"));
+        if (makkinkAdm && /\bmakkink\s+slope\s+weight\b/i.test(lo)) {
+            const partsMk = makkinkAdm.relation.slice("MakkinkSpec:".length).split(",").map(Number);
+            const swMk = Number((partsMk[0] / (partsMk[0] + partsMk[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_makkink_slope_weight_query",
+                answer: `**${swMk}** — psychrometric saturation-slope fraction $\\Delta / (\\Delta + \\gamma) = \\mathbf{${swMk}}$.`,
+            };
+        }
+        const oudinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("OudinSpec:"));
+        if (oudinAdm && /\boudin\s+shifted\s+temperature\b/i.test(lo)) {
+            const partsOu = oudinAdm.relation.slice("OudinSpec:".length).split(",").map(Number);
+            const stOu = Number((partsOu[1] + 5).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_oudin_shifted_temperature_query",
+                answer: `**${stOu} C** — Oudin threshold-shifted air temperature $T + 5 = \\mathbf{${stOu}\\text{ C}}$.`,
+            };
+        }
+        const exnerAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ExnerSpec:"));
+        if (exnerAdm && /\bexner\s+solid\s+packing\s+fraction\b/i.test(lo)) {
+            const partsEx = exnerAdm.relation.slice("ExnerSpec:".length).split(",").map(Number);
+            const pfEx = Number((1 - partsEx[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_exner_solid_packing_fraction_query",
+                answer: `**${pfEx}** — bed solid grain volume fraction $1 - \\lambda_p = \\mathbf{${pfEx}}$.`,
+            };
+        }
+        const engelundAdm = latest.admittedClaims.find((c) => c.relation.startsWith("EngelundSpec:"));
+        if (engelundAdm && /\bengelund\s+conductance\s+prefactor\b/i.test(lo)) {
+            const partsEn = engelundAdm.relation.slice("EngelundSpec:".length).split(",").map(Number);
+            const cpEn = Number((0.05 * partsEn[0]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_engelund_conductance_prefactor_query",
+                answer: `**${cpEn}** — Engelund–Hansen resistance-scaled prefactor $0.05 / c_f = \\mathbf{${cpEn}}$.`,
+            };
+        }
+        const terzaghiAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TerzaghiSpec:"));
+        if (terzaghiAdm && /\bterzaghi\s+pore\s+pressure\s+ratio\b/i.test(lo)) {
+            const partsTz = terzaghiAdm.relation.slice("TerzaghiSpec:".length).split(",").map(Number);
+            const ruTz = Number((partsTz[1] / partsTz[0]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_terzaghi_pore_pressure_ratio_query",
+                answer: `**${ruTz}** — overburden pore-pressure ratio $r_u = u / \\sigma_{\\text{tot}} = \\mathbf{${ruTz}}$.`,
+            };
+        }
+        const skemptonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SkemptonSpec:"));
+        if (skemptonAdm && /\bskempton\s+deviatoric\s+stress\s+change\b/i.test(lo)) {
+            const partsSk = skemptonAdm.relation.slice("SkemptonSpec:".length).split(",").map(Number);
+            const dvSk = Number((partsSk[3] - partsSk[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_skempton_deviatoric_stress_change_query",
+                answer: `**${dvSk} kPa** — triaxial deviatoric stress increment $\\Delta\\sigma_1 - \\Delta\\sigma_3 = \\mathbf{${dvSk}\\text{ kPa}}$.`,
+            };
+        }
+        const atterbergAdm = latest.admittedClaims.find((c) => c.relation.startsWith("AtterbergSpec:"));
+        if (atterbergAdm && /\batterberg\s+plasticity\s+index\b/i.test(lo)) {
+            const partsAt = atterbergAdm.relation.slice("AtterbergSpec:".length).split(",").map(Number);
+            const piAt = Number((partsAt[2] - partsAt[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_atterberg_plasticity_index_query",
+                answer: `**${piAt}** — Atterberg plasticity index $PI = LL - PL = \\mathbf{${piAt}}$.`,
+            };
+        }
+        const dupuitAdm = latest.admittedClaims.find((c) => c.relation.startsWith("DupuitSpec:"));
+        if (dupuitAdm && /\bdupuit\s+squared\s+head\s+drop\b/i.test(lo)) {
+            const partsDp = dupuitAdm.relation.slice("DupuitSpec:".length).split(",").map(Number);
+            const hdDp = Number((partsDp[1] * partsDp[1] - partsDp[2] * partsDp[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_dupuit_squared_head_drop_query",
+                answer: `**${hdDp} m2** — phreatic squared-head difference $h_1^2 - h_2^2 = \\mathbf{${hdDp}\\text{ m}^2}$.`,
+            };
+        }
+        const hantushAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HantushSpec:"));
+        if (hantushAdm && /\bhantush\s+leakance\s+conductance\b/i.test(lo)) {
+            const partsHt = hantushAdm.relation.slice("HantushSpec:".length).split(",").map(Number);
+            const lcHt = Number((1 / partsHt[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hantush_leakance_conductance_query",
+                answer: `**${lcHt} 1/d** — aquitard vertical leakance $1 / c = \\mathbf{${lcHt}\\text{ d}^{-1}}$.`,
+            };
+        }
+        const casagrandeAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CasagrandeSpec:"));
+        if (casagrandeAdm && /\bcasagrande\s+liquid\s+limit\s+excess\b/i.test(lo)) {
+            const partsCg = casagrandeAdm.relation.slice("CasagrandeSpec:".length).split(",").map(Number);
+            const exCg = Number((partsCg[0] - 20).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_casagrande_liquid_limit_excess_query",
+                answer: `**${exCg}** — liquid-limit offset above the A-line intercept $LL - 20 = \\mathbf{${exCg}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

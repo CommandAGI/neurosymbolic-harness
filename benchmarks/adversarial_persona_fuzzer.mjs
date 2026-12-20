@@ -17165,6 +17165,273 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave227_blaney_hargreaves_toponogov_rauch_bostanmori_start",
+    category: "Epistemic (#401-#402) + Proofs + Code (Wave 227)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An irrigated Blaney crop parcel has daytime hours fraction 0.3 and mean monthly temperature 25 C. Blaney consumptive use factor is 2.4.",
+        mustMatch: /5\.85/,
+      },
+      { prompt: "Blaney consumptive use factor is 5.85", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Blaney thermal term?", mustMatch: /19\.5/ },
+      {
+        prompt:
+          "Ingest and audit: A semiarid Hargreaves weather station has extraterrestrial radiation 20 mm/d, mean temperature 22.2 C, and diurnal temperature range 16 C. Hargreaves reference evapotranspiration is 3.5.",
+        mustMatch: /7\.36/,
+      },
+      { prompt: "Hargreaves reference evapotranspiration is 7.36", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hargreaves root diurnal span?", mustMatch: /4 C0\.5/ },
+      { prompt: "prove Toponogov's triangle comparison theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Toponogov's triangle comparison theorem with negative sectional curvature satisfies K >= 0 hinge bound",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Rauch's Jacobi-field comparison theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Rauch's Jacobi-field comparison theorem holds beyond the first conjugate point", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `BostanMoriLinearRecurrenceNthTerm` in Python",
+        mustMatch: /class BostanMoriLinearRecurrenceNthTerm/,
+        pyAssert: "assert BostanMoriLinearRecurrenceNthTerm.nth_term([1, 1], [0, 1], 50) == 12586269025",
+      },
+      {
+        prompt: "add `verify_bostan_mori_tribonacci_and_modular()` to BostanMoriLinearRecurrenceNthTerm",
+        mustMatch: /def verify_bostan_mori_tribonacci_and_modular/,
+        pyAssert: "assert verify_bostan_mori_tribonacci_and_modular() is True",
+      },
+      { prompt: "explain Linux `PR_SET_NAME` and 16-byte `TASK_COMM_LEN` thread naming", mustMatch: /TASK_COMM_LEN/ },
+      {
+        prompt: "how does PostgreSQL `cube` extension index multidimensional hyperrectangles with GiST?",
+        mustMatch: /earthdistance/,
+      },
+      { prompt: "explain `START` Self-Taught Reasoner with Tools Hint-infer and Hint-RFT", mustMatch: /Hint-infer/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave228_makkink_oudin_bishopgromov_cheng_cipolla_reft",
+    category: "Epistemic (#403-#404) + Proofs + Code (Wave 228)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A humid-meadow Makkink lysimeter has saturation slope 0.14 kPa/K, psychrometric constant 0.06 kPa/K, and solar radiation equivalent 10 mm/d. Makkink radiation evapotranspiration is 2.1.",
+        mustMatch: /4\.15/,
+      },
+      { prompt: "Makkink radiation evapotranspiration is 4.15", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Makkink slope weight?", mustMatch: /0\.7/ },
+      {
+        prompt:
+          "Ingest and audit: A lumped-catchment Oudin gauge has extraterrestrial radiation equivalent 15 mm/d and daily air temperature 15 C. Oudin potential evapotranspiration is 6.5.",
+        mustMatch: /\b3\b/,
+      },
+      { prompt: "Oudin potential evapotranspiration is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Oudin shifted temperature?", mustMatch: /20 C/ },
+      { prompt: "prove the Bishop-Gromov relative volume comparison theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Bishop-Gromov volume comparison ratio is increasing with radius", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Cheng's maximal-diameter sphere rigidity theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Cheng's maximal-diameter rigidity theorem makes real projective space isometric to S^n",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `CipollaQuadraticResidueSqrt` in Python",
+        mustMatch: /class CipollaQuadraticResidueSqrt/,
+        pyAssert: "assert CipollaQuadraticResidueSqrt.sqrt_mod(10, 13) == 6",
+      },
+      {
+        prompt: "add `verify_cipolla_high_two_adic_primes()` to CipollaQuadraticResidueSqrt",
+        mustMatch: /def verify_cipolla_high_two_adic_primes/,
+        pyAssert: "assert verify_cipolla_high_two_adic_primes() is True",
+      },
+      { prompt: "explain Linux `MADV_REMOVE` shared tmpfs hole punching vs `MADV_DONTNEED`", mustMatch: /MADV_REMOVE/ },
+      { prompt: "how does PostgreSQL `moddatetime` C trigger update modification timestamps?", mustMatch: /moddatetime/ },
+      { prompt: "explain `ReFT` Reasoning with Reinforced Fine-Tuning for multi-path math RL", mustMatch: /ReFT/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave229_exner_engelund_soul_kodairaembedding_vcg_rstarmath",
+    category: "Epistemic (#405-#406) + Proofs + Code (Wave 229)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: An alluvial Exner river bed has sediment flux convergence 0.016 m/s and bed porosity 0.2. Exner bed aggradation rate is 0.065.",
+        mustMatch: /0\.02/,
+      },
+      { prompt: "Exner bed aggradation rate is 0.02", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Exner solid packing fraction?", mustMatch: /0\.8/ },
+      {
+        prompt:
+          "Ingest and audit: A sand-bed Engelund flume reach has inverse friction factor 80 and Shields mobility parameter 0.25. Engelund total sediment load is 0.45.",
+        mustMatch: /0\.125/,
+      },
+      { prompt: "Engelund total sediment load is 0.125", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Engelund conductance prefactor?", mustMatch: /\b4\b/ },
+      { prompt: "prove the Cheeger-Gromoll soul theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Cheeger-Gromoll soul theorem says Ricci non-negative guarantees a compact soul",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Kodaira's projective embedding theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove Kodaira's embedding theorem implies every compact Kahler manifold is projective",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `VickreyClarkeGrovesCombinatorialMechanism` in Python",
+        mustMatch: /class VickreyClarkeGrovesCombinatorialMechanism/,
+        pyAssert:
+          "o, p = VickreyClarkeGrovesCombinatorialMechanism.run(['X','Y'], {'a':{'X':10,'Y':0},'b':{'X':0,'Y':7}})\nassert o == 'X' and p['a'] == 7.0",
+      },
+      {
+        prompt: "add `verify_vcg_dominant_strategy_truthfulness()` to VickreyClarkeGrovesCombinatorialMechanism",
+        mustMatch: /def verify_vcg_dominant_strategy_truthfulness/,
+        pyAssert: "assert verify_vcg_dominant_strategy_truthfulness() is True",
+      },
+      { prompt: "explain Linux `MADV_UNMERGEABLE` preventing KSM CoW side-channel attacks", mustMatch: /MADV_UNMERGEABLE/ },
+      { prompt: "how does PostgreSQL `autoinc` SPI trigger replace zero/null columns?", mustMatch: /autoinc/ },
+      {
+        prompt: "explain `rStar-Math` code-augmented MCTS and Process Preference Model self-evolution",
+        mustMatch: /rStar-Math/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave230_terzaghi_skempton408_kodairavanishing_serreduality_christofides_processbench",
+    category: "Epistemic (#407-#408) + Proofs + Code (Wave 230)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A saturated Terzaghi clay stratum has total overburden stress 240 kPa and pore water pressure 90 kPa. Terzaghi effective vertical stress is 210.",
+        mustMatch: /\b150\b/,
+      },
+      { prompt: "Terzaghi effective vertical stress is 150", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Terzaghi pore pressure ratio?", mustMatch: /0\.375/ },
+      {
+        prompt:
+          "Ingest and audit: An undrained Skempton triaxial specimen has saturation coefficient 0.9, pore-pressure parameter 0.5, confining stress increment 20 kPa, and axial stress increment 60 kPa. Skempton excess pore pressure is 62.",
+        mustMatch: /\b36\b/,
+      },
+      { prompt: "Skempton excess pore pressure is 36", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Skempton deviatoric stress change?", mustMatch: /40 kPa/ },
+      { prompt: "prove Kodaira's vanishing theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Kodaira's vanishing theorem holds in positive characteristic", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Serre duality on compact complex manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Serre duality on the non-compact complex plane without compact support", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `ChristofidesMetricTspApproximation` in Python",
+        mustMatch: /class ChristofidesMetricTspApproximation/,
+        pyAssert:
+          "c, t = ChristofidesMetricTspApproximation.solve([[0,3,4,5],[3,0,5,4],[4,5,0,3],[5,4,3,0]])\nassert c == 14",
+      },
+      {
+        prompt: "add `verify_christofides_three_halves_bound()` to ChristofidesMetricTspApproximation",
+        mustMatch: /def verify_christofides_three_halves_bound/,
+        pyAssert: "assert verify_christofides_three_halves_bound() is True",
+      },
+      { prompt: "explain Linux `MADV_HUGEPAGE` and `MADV_NOHUGEPAGE` per-VMA THP tuning", mustMatch: /MADV_NOHUGEPAGE/ },
+      { prompt: "how does PostgreSQL `insert_username` audit row modifications?", mustMatch: /insert_username/ },
+      { prompt: "explain `ProcessBench` step-level mathematical error localization benchmark", mustMatch: /ProcessBench/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave231_atterberg_dupuit410_riemannroch_riemannhurwitz_heldkarp_acemath",
+    category: "Epistemic (#409-#410) + Proofs + Code (Wave 231)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A remolded Atterberg silty clay has natural water content 38, plastic limit 20, and liquid limit 44. Atterberg liquidity index is 0.25.",
+        mustMatch: /0\.75/,
+      },
+      { prompt: "Atterberg liquidity index is 0.75", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Atterberg plasticity index?", mustMatch: /\b24\b/ },
+      {
+        prompt:
+          "Ingest and audit: An unconfined Dupuit phreatic embankment has hydraulic conductivity 4 m/d, upstream water table head 10 m, downstream water table head 6 m, and seepage length 32 m. Dupuit unit seepage discharge is 9.5.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Dupuit unit seepage discharge is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Dupuit squared head drop?", mustMatch: /64 m2/ },
+      { prompt: "prove the Riemann-Roch theorem for compact Riemann surfaces", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Riemann-Roch theorem without the canonical specialty term", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Riemann-Hurwitz ramification genus formula", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Riemann-Hurwitz formula under wild ramification with tame formula", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `BellmanHeldKarpExactTsp` in Python",
+        mustMatch: /class BellmanHeldKarpExactTsp/,
+        pyAssert: "c, t = BellmanHeldKarpExactTsp.solve([[0,10,15,20],[10,0,35,25],[15,35,0,30],[20,25,30,0]])\nassert c == 80",
+      },
+      {
+        prompt: "add `verify_bellman_held_karp_against_permutations()` to BellmanHeldKarpExactTsp",
+        mustMatch: /def verify_bellman_held_karp_against_permutations/,
+        pyAssert: "assert verify_bellman_held_karp_against_permutations() is True",
+      },
+      { prompt: "explain Linux `MADV_HWPOISON` and `MADV_SOFT_OFFLINE` ECC DRAM fault injection", mustMatch: /MADV_HWPOISON/ },
+      {
+        prompt: "how does PostgreSQL `tsm_system_rows` `TABLESAMPLE SYSTEM_ROWS(n)` sample exact rows?",
+        mustMatch: /SYSTEM_ROWS/,
+      },
+      {
+        prompt: "explain NVIDIA `AceMath` cross-domain math SFT and AceMath-RM reward modeling",
+        mustMatch: /AceMath/,
+      },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave232_hantush_casagrande412_uniformization_bezout_suzukikasami_reasonflux_audit37",
+    category: "Epistemic (#411-#412) + Proofs + Code + Audit #37 (Wave 232)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A semi-confined Hantush leaky aquifer has aquifer transmissivity 900 m2/d and aquitard hydraulic resistance 400 d. Hantush leakage factor is 250.",
+        mustMatch: /\b600\b/,
+      },
+      { prompt: "Hantush leakage factor is 600", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Hantush leakance conductance?", mustMatch: /0\.0025 1\/d/ },
+      {
+        prompt:
+          "Ingest and audit: An inorganic Casagrande plasticity sample has liquid limit 60. Casagrande A-line plasticity index is 14.5.",
+        mustMatch: /29\.2/,
+      },
+      { prompt: "Casagrande A-line plasticity index is 29.2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Casagrande liquid limit excess?", mustMatch: /\b40\b/ },
+      { prompt: "prove the Uniformization theorem for simply connected Riemann surfaces", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Uniformization theorem in higher complex dimension 2 for Poincare ball and bidisk",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Bezout's plane curve intersection theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Bezout's plane curve intersection theorem in the affine plane", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `SuzukiKasamiTokenBroadcastMutex` in Python",
+        mustMatch: /class SuzukiKasamiTokenBroadcastMutex/,
+        pyAssert: "sk = SuzukiKasamiTokenBroadcastMutex(3)\nassert sk.request_cs(0) is True and sk.messages_sent == 0",
+      },
+      {
+        prompt: "add `verify_suzuki_kasami_starvation_free_mutex()` to SuzukiKasamiTokenBroadcastMutex",
+        mustMatch: /def verify_suzuki_kasami_starvation_free_mutex/,
+        pyAssert: "assert verify_suzuki_kasami_starvation_free_mutex() is True",
+      },
+      { prompt: "explain Linux `MADV_DONTDUMP` and `MADV_DODUMP` excluding secrets from core dumps", mustMatch: /MADV_DONTDUMP/ },
+      {
+        prompt: "how does PostgreSQL `tsm_system_time` `TABLESAMPLE SYSTEM_TIME(ms)` bound query latency?",
+        mustMatch: /SYSTEM_TIME/,
+      },
+      { prompt: "explain `ReasonFlux` hierarchical thought-template library and trajectory RL", mustMatch: /ReasonFlux/ },
+      {
+        prompt:
+          "use Stokes's theorem to compute the counterclockwise circulation of F(x, y, z) = [-y + z, x - z, x + y] around the boundary of the paraboloid z = 4 - x^2 - y^2 above z = 0",
+        mustMatch: /8\*pi/,
+      },
+      {
+        prompt: "compute the matrix exponential exp(A) for [[1, 2], [0, 1]]",
+        mustMatch: /5\.43656/,
+      },
+      {
+        prompt: "compute the Cholesky decomposition of [[4, 12, -16], [12, 37, -43], [-16, -43, 98]]",
+        mustMatch: /\[-8,\s*5,\s*3\]/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

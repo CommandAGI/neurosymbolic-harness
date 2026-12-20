@@ -3155,6 +3155,403 @@ function trySolveGreensTheoremCirculation(prompt) {
             `• **Boundary Contour Cross-Check ($\\oint_{\\partial \\Omega} P\\,dx + Q\\,dy$):** $|\\Delta_{\\text{Green}}| = ${greenGap.toExponential(2)}$`,
     };
 }
+function trySolveStokesTheoremCirculation(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\bstokes(?:'s|')?\s+theorem\b/i.test(lo) || /\b(?:prove|stat(?:e|ement)\s+of)\b/i.test(lo)) {
+        return null;
+    }
+    const vecM = /\[\s*([^\],]+?)\s*,\s*([^\],]+?)\s*,\s*([^\]]+?)\s*\]/.exec(prompt) ||
+        /<\s*([^>,]+?)\s*,\s*([^>,]+?)\s*,\s*([^>]+?)\s*>/.exec(prompt);
+    if (!vecM)
+        return null;
+    const pAst = parseSymExpr(vecM[1].trim());
+    const qAst = parseSymExpr(vecM[2].trim());
+    const rAst = parseSymExpr(vecM[3].trim());
+    if (!pAst || !qAst || !rAst)
+        return null;
+    const curlX = simpSym({ kind: "bin", op: "-", l: diffSym(rAst, "y"), r: diffSym(qAst, "z") });
+    const curlY = simpSym({ kind: "bin", op: "-", l: diffSym(pAst, "z"), r: diffSym(rAst, "x") });
+    const curlZ = simpSym({ kind: "bin", op: "-", l: diffSym(qAst, "x"), r: diffSym(pAst, "y") });
+    const isClockwiseOrDown = (/\bclockwise\b/i.test(lo) && !/\bcounter[-\s]*clockwise\b/i.test(lo)) ||
+        (/\bdownward\b/i.test(lo) && !/\bupward\b/i.test(lo));
+    const orientSign = isClockwiseOrDown ? -1 : 1;
+    // Parse graph surface z = g(x, y) after vector field
+    const afterVec = prompt.slice(vecM.index + vecM[0].length);
+    const zSurfM = /\bz\s*=\s*([^,;]+?)(?=\s+(?:above|below|over|on|inside|where|cut|for|with|bounded)\b|[,.?!]*$)/i.exec(afterVec);
+    if (!zSurfM)
+        return null;
+    const gAst = parseSymExpr(zSurfM[1].trim());
+    if (!gAst)
+        return null;
+    const gxAst = simpSym(diffSym(gAst, "x"));
+    const gyAst = simpSym(diffSym(gAst, "y"));
+    const afterSurf = afterVec.slice(zSurfM.index + zSurfM[0].length);
+    const diskEqM = /\bx\s*\^\s*2\s*\+\s*y\s*\^\s*2\s*(?:=|<=|≤)\s*(\d+(?:\.\d+)?)/i.exec(afterSurf);
+    const zPlaneCutM = !diskEqM ? /\b(?:above|below|bounded\s+by)\s+(?:the\s+plane\s+)?z\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(afterSurf) : null;
+    const rectBaseM = !diskEqM && !zPlaneCutM
+        ? /\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*(?:x|×|\*)\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(afterSurf)
+        : null;
+    const evalPullback = (xv, yv) => {
+        const zv = evalSymNode(gAst, { x: xv, y: yv });
+        const gxv = evalSymNode(gxAst, { x: xv, y: yv });
+        const gyv = evalSymNode(gyAst, { x: xv, y: yv });
+        const cx = evalSymNode(curlX, { x: xv, y: yv, z: zv });
+        const cy = evalSymNode(curlY, { x: xv, y: yv, z: zv });
+        const cz = evalSymNode(curlZ, { x: xv, y: yv, z: zv });
+        return -cx * gxv - cy * gyv + cz;
+    };
+    let surfIntegral = NaN;
+    let rimIntegral = NaN;
+    let surfDesc = "";
+    let isCircularBase = false;
+    if (diskEqM || zPlaneCutM) {
+        isCircularBase = true;
+        let R = 0;
+        if (diskEqM) {
+            const r2 = Number(diskEqM[1]);
+            if (r2 <= 0)
+                return null;
+            R = Math.sqrt(r2);
+        }
+        else if (zPlaneCutM) {
+            const zCut = Number(zPlaneCutM[1]);
+            const g0 = evalSymNode(gAst, { x: 0, y: 0 });
+            const g1 = evalSymNode(gAst, { x: 1, y: 0 });
+            const cRad = g1 - g0;
+            if (!Number.isFinite(g0) || !Number.isFinite(cRad) || Math.abs(cRad) < 1e-12)
+                return null;
+            const r2 = (zCut - g0) / cRad;
+            if (r2 <= 0)
+                return null;
+            R = Math.sqrt(r2);
+            // Verify rotational intersection symmetry g(+-R, 0) == g(0, +-R) == zCut!
+            const symErr = Math.max(Math.abs(evalSymNode(gAst, { x: R, y: 0 }) - zCut), Math.abs(evalSymNode(gAst, { x: -R, y: 0 }) - zCut), Math.abs(evalSymNode(gAst, { x: 0, y: R }) - zCut), Math.abs(evalSymNode(gAst, { x: 0, y: -R }) - zCut));
+            if (!Number.isFinite(symErr) || symErr > 1e-7)
+                return null;
+        }
+        const evalPolarStokes = (NR, NT) => {
+            const hr = R / NR;
+            const ht = (2 * Math.PI) / NT;
+            let acc = 0;
+            for (let i = 0; i <= NR; i++) {
+                const wr = i === 0 || i === NR ? 1 : i % 2 === 1 ? 4 : 2;
+                const rv = i * hr;
+                let row = 0;
+                for (let j = 0; j <= NT; j++) {
+                    const wt = j === 0 || j === NT ? 1 : j % 2 === 1 ? 4 : 2;
+                    const th = j * ht;
+                    const pv = evalPullback(rv * Math.cos(th), rv * Math.sin(th));
+                    if (!Number.isFinite(pv))
+                        return null;
+                    row += wt * pv * rv;
+                }
+                acc += wr * row;
+            }
+            return orientSign * ((acc * hr * ht) / 9);
+        };
+        const sCoarse = evalPolarStokes(20, 32);
+        const sFine = evalPolarStokes(40, 64);
+        if (sCoarse === null || sFine === null)
+            return null;
+        surfIntegral = (16 * sFine - sCoarse) / 15;
+        // Independent 1,000-panel 3D closed-rim line integral \oint_{\partial S} F(r(t)) · r'(t) dt
+        const NC = 1000;
+        const hc = (2 * Math.PI) / NC;
+        let cAcc = 0;
+        for (let k = 0; k <= NC; k++) {
+            const w = k === 0 || k === NC ? 1 : k % 2 === 1 ? 4 : 2;
+            const t = k * hc;
+            const xv = R * Math.cos(t);
+            const yv = R * Math.sin(t);
+            const zv = evalSymNode(gAst, { x: xv, y: yv });
+            const dxdt = -R * Math.sin(t);
+            const dydt = R * Math.cos(t);
+            const dzdt = evalSymNode(gxAst, { x: xv, y: yv }) * dxdt + evalSymNode(gyAst, { x: xv, y: yv }) * dydt;
+            const pt = { x: xv, y: yv, z: zv };
+            const dot = evalSymNode(pAst, pt) * dxdt + evalSymNode(qAst, pt) * dydt + evalSymNode(rAst, pt) * dzdt;
+            if (!Number.isFinite(dot))
+                return null;
+            cAcc += w * dot;
+        }
+        rimIntegral = orientSign * ((cAcc * hc) / 3);
+        surfDesc = `surface $z = ${formatSymNode(gAst)}$ over disk $x^2 + y^2 \\le ${fmtNum(R * R, 6)}$ ($R = ${fmtNum(R, 6)}$)`;
+    }
+    else if (rectBaseM) {
+        const ax = Number(rectBaseM[1]);
+        const bx = Number(rectBaseM[2]);
+        const ay = Number(rectBaseM[3]);
+        const by = Number(rectBaseM[4]);
+        if (![ax, bx, ay, by].every(Number.isFinite) || bx <= ax || by <= ay)
+            return null;
+        const NX = 40;
+        const NY = 40;
+        const hx = (bx - ax) / NX;
+        const hy = (by - ay) / NY;
+        let acc = 0;
+        for (let i = 0; i <= NX; i++) {
+            const wx = i === 0 || i === NX ? 1 : i % 2 === 1 ? 4 : 2;
+            const xv = ax + i * hx;
+            let row = 0;
+            for (let j = 0; j <= NY; j++) {
+                const wy = j === 0 || j === NY ? 1 : j % 2 === 1 ? 4 : 2;
+                const pv = evalPullback(xv, ay + j * hy);
+                if (!Number.isFinite(pv))
+                    return null;
+                row += wy * pv;
+            }
+            acc += wx * row;
+        }
+        surfIntegral = orientSign * ((acc * hx * hy) / 9);
+        const edge1D = (u0, u1, fn, M = 300) => {
+            const h = (u1 - u0) / M;
+            let s = 0;
+            for (let k = 0; k <= M; k++) {
+                const w = k === 0 || k === M ? 1 : k % 2 === 1 ? 4 : 2;
+                s += w * fn(u0 + k * h);
+            }
+            return (s * h) / 3;
+        };
+        const evalAlongX = (xv, yFixed) => {
+            const zv = evalSymNode(gAst, { x: xv, y: yFixed });
+            const dzdx = evalSymNode(gxAst, { x: xv, y: yFixed });
+            return evalSymNode(pAst, { x: xv, y: yFixed, z: zv }) + evalSymNode(rAst, { x: xv, y: yFixed, z: zv }) * dzdx;
+        };
+        const evalAlongY = (xFixed, yv) => {
+            const zv = evalSymNode(gAst, { x: xFixed, y: yv });
+            const dzdy = evalSymNode(gyAst, { x: xFixed, y: yv });
+            return evalSymNode(qAst, { x: xFixed, y: yv, z: zv }) + evalSymNode(rAst, { x: xFixed, y: yv, z: zv }) * dzdy;
+        };
+        rimIntegral =
+            orientSign *
+                (edge1D(ax, bx, (xv) => evalAlongX(xv, ay)) +
+                    edge1D(ay, by, (yv) => evalAlongY(bx, yv)) -
+                    edge1D(ax, bx, (xv) => evalAlongX(xv, by)) -
+                    edge1D(ay, by, (yv) => evalAlongY(ax, yv)));
+        surfDesc = `surface $z = ${formatSymNode(gAst)}$ over $[${fmtNum(ax)}, ${fmtNum(bx)}] \\times [${fmtNum(ay)}, ${fmtNum(by)}]$`;
+    }
+    else {
+        return null;
+    }
+    const stokesGap = Math.abs(surfIntegral - rimIntegral);
+    if (!Number.isFinite(surfIntegral) || !Number.isFinite(rimIntegral) || stokesGap > Math.max(1e-4, 1e-4 * Math.abs(surfIntegral))) {
+        return null; // Fail-closed 3D Stokes surface-curl vs 3D boundary-rim verification!
+    }
+    let exactBadge = "";
+    if (isCircularBase) {
+        const piMult = surfIntegral / Math.PI;
+        if (Math.abs(piMult - Math.round(piMult)) < 1e-5) {
+            const kInt = Math.round(piMult);
+            exactBadge = kInt === 0 ? "**`0`**" : kInt === 1 ? "**`pi`**" : kInt === -1 ? "**`-pi`**" : `**\`${kInt}*pi\`**`;
+        }
+        else {
+            const ratPi = approxRationalDisplay(piMult, 480);
+            if (ratPi)
+                exactBadge = `**\`(${ratPi})*pi\`**`;
+        }
+    }
+    else if (Math.abs(surfIntegral - Math.round(surfIntegral)) < 1e-6) {
+        surfIntegral = Math.round(surfIntegral);
+    }
+    else {
+        const rat = approxRationalDisplay(surfIntegral, 480);
+        if (rat)
+            exactBadge = `**\`${rat}\`**`;
+    }
+    const curlFmt = `[${formatSymNode(curlX)}, ${formatSymNode(curlY)}, ${formatSymNode(curlZ)}]`.replace(/\s-\s-/g, " + ");
+    return {
+        handled: true,
+        route: "math:stokes_theorem_circulation",
+        answer: `**3D Kelvin–Stokes Surface-Curl Circulation** $\\oint_{\\partial S} \\mathbf{F}\\cdot d\\mathbf{r} = \\iint_{S} (\\nabla \\times \\mathbf{F})\\cdot d\\mathbf{S}$ on ${surfDesc}:\n\n` +
+            `• **Symbolic 3D Curl:** $\\nabla \\times \\mathbf{F} =$ **\`${curlFmt}\`**\n` +
+            `• **${isClockwiseOrDown ? "Clockwise / Downward" : "Counterclockwise / Upward"} Circulation:** ${exactBadge ? `${exactBadge} ($\\approx$ **${fmtNum(surfIntegral, 6)}**)` : `**${fmtNum(surfIntegral, 6)}**`}\n` +
+            `• **3D Closed-Rim Contour Cross-Check ($\\oint_{\\partial S} \\mathbf{F}(\\mathbf{r}(t))\\cdot \\mathbf{r}'(t)\\,dt$):** $|\\Delta_{\\text{Stokes}}| = ${stokesGap.toExponential(2)}$`,
+    };
+}
+function trySolveMatrixExponential(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\bmatrix\s+exponential\b|\bexp\s*\(\s*A(?:\s*\*\s*t)?\s*\)|\be\s*\^\s*\{?\s*A\s*\}?/i.test(prompt) || /\b(?:prove|theorem)\b/i.test(lo)) {
+        return null;
+    }
+    const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])*)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const rawA = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const n = rawA.length;
+    if (n < 1 || n > 8 || rawA.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))))
+        return null;
+    const tScaleM = /\bat\s+t\s*=\s*(-?\d+(?:\.\d+)?)/i.exec(prompt);
+    const tMul = tScaleM ? Number(tScaleM[1]) : 1;
+    if (!Number.isFinite(tMul))
+        return null;
+    const A = rawA.map((row) => row.map((v) => v * tMul));
+    const matMulSq = (X, Y) => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => {
+        let s = 0;
+        for (let k = 0; k < n; k++)
+            s += X[i][k] * Y[k][j];
+        return s;
+    }));
+    const expmScaleSquare = (M) => {
+        let norm1 = 0;
+        for (let j = 0; j < n; j++) {
+            let colSum = 0;
+            for (let i = 0; i < n; i++)
+                colSum += Math.abs(M[i][j]);
+            if (colSum > norm1)
+                norm1 = colSum;
+        }
+        const s = Math.max(0, Math.ceil(Math.log2(Math.max(1, norm1 / 0.125))));
+        const scale = Math.pow(2, -s);
+        const B = M.map((row) => row.map((v) => v * scale));
+        let sum = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => (i === j ? 1 : 0)));
+        let term = sum.map((row) => [...row]);
+        for (let k = 1; k <= 18; k++) {
+            term = matMulSq(term, B).map((row) => row.map((v) => v / k));
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j < n; j++)
+                    sum[i][j] += term[i][j];
+            }
+        }
+        let out = sum;
+        for (let sq = 0; sq < s; sq++) {
+            out = matMulSq(out, out);
+        }
+        return out;
+    };
+    const detGauss = (M) => {
+        const work = M.map((r) => [...r]);
+        let sign = 1;
+        let det = 1;
+        for (let col = 0; col < n; col++) {
+            let piv = col;
+            for (let r = col + 1; r < n; r++) {
+                if (Math.abs(work[r][col]) > Math.abs(work[piv][col]))
+                    piv = r;
+            }
+            if (Math.abs(work[piv][col]) < 1e-15)
+                return 0;
+            if (piv !== col) {
+                [work[col], work[piv]] = [work[piv], work[col]];
+                sign = -sign;
+            }
+            const d = work[col][col];
+            det *= d;
+            for (let r = col + 1; r < n; r++) {
+                const f = work[r][col] / d;
+                for (let j = col; j < n; j++)
+                    work[r][j] -= f * work[col][j];
+            }
+        }
+        return sign * det;
+    };
+    const E = expmScaleSquare(A);
+    const negA = A.map((row) => row.map((v) => -v));
+    const Einv = expmScaleSquare(negA);
+    const prod = matMulSq(E, Einv);
+    let invSqErr = 0;
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            const d = prod[i][j] - (i === j ? 1 : 0);
+            invSqErr += d * d;
+        }
+    }
+    const invErr = Math.sqrt(invSqErr);
+    const trA = A.reduce((acc, row, i) => acc + row[i], 0);
+    const expTr = Math.exp(trA);
+    const detE = detGauss(E);
+    const jacobiErr = Math.abs(detE - expTr);
+    if (!Number.isFinite(invErr) ||
+        !Number.isFinite(jacobiErr) ||
+        invErr > 1e-8 ||
+        jacobiErr > 1e-7 * Math.max(1, expTr)) {
+        return null; // Fail-closed inverse + Liouville-Jacobi trace-determinant verification!
+    }
+    const cleanE = E.map((row) => row.map((v) => (Math.abs(v) < 1e-13 ? 0 : v)));
+    const fmtE = `[${cleanE.map((row) => `[${row.map((v) => fmtNum(v, 6)).join(", ")}]`).join(", ")}]`;
+    return {
+        handled: true,
+        route: "math:matrix_exponential",
+        answer: `**Scaling-and-Squaring Matrix Exponential** $\\exp(${tScaleM ? `${fmtNum(tMul)}\\,A` : "A"})$ ($${n}\\times ${n}$, $\\operatorname{tr} = ${fmtNum(trA, 6)}$):\n\n` +
+            `• **$\\exp(${tScaleM ? `${fmtNum(tMul)}A` : "A"}) =$** **\`${fmtE}\`**\n` +
+            `• **Liouville–Jacobi Identity ($\\det e^A = e^{\\operatorname{tr} A}$):** $\\det(e^A) = ${fmtNum(detE, 6)}$ vs $e^{${fmtNum(trA, 6)}} = ${fmtNum(expTr, 6)}$ ($|\\Delta| = ${jacobiErr.toExponential(2)}$)\n` +
+            `• **Group-Inverse Verification ($\\|e^A e^{-A} - I_{${n}}\\|_F$):** $${invErr.toExponential(2)}$`,
+    };
+}
+function trySolveCholeskyDecomposition(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\bcholesky(?:\s+(?:decomposition|factorization))?\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) {
+        return null;
+    }
+    const matM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])*)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const A = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const n = A.length;
+    if (n < 1 || n > 12 || A.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v))))
+        return null;
+    // Fail-closed symmetry verification
+    for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+            if (Math.abs(A[i][j] - A[j][i]) > 1e-10) {
+                return {
+                    handled: true,
+                    route: "math:cholesky_decomposition",
+                    answer: `**Not Symmetric Positive-Definite — No Real Cholesky Factorization $A = L L^\\top$ Exists:** ` +
+                        `$A_{${i + 1},${j + 1}} = ${fmtNum(A[i][j], 6)} \\neq A_{${j + 1},${i + 1}} = ${fmtNum(A[j][i], 6)}$.`,
+                };
+            }
+        }
+    }
+    const L = Array.from({ length: n }, () => new Array(n).fill(0));
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j <= i; j++) {
+            let sum = 0;
+            for (let k = 0; k < j; k++)
+                sum += L[i][k] * L[j][k];
+            if (i === j) {
+                const diagSq = A[i][i] - sum;
+                if (!Number.isFinite(diagSq) || diagSq <= 1e-11) {
+                    return {
+                        handled: true,
+                        route: "math:cholesky_decomposition",
+                        answer: `**Not Positive-Definite — No Real Cholesky Factorization $A = L L^\\top$ Exists:** ` +
+                            `leading pivot $i = ${i + 1}$ yielded non-positive Schur residual $A_{${i + 1},${i + 1}} - \\sum_{k<${i + 1}} L_{${i + 1},k}^2 = ${fmtNum(diagSq, 6)} \\le 0$.`,
+                    };
+                }
+                L[i][i] = Math.sqrt(diagSq);
+            }
+            else {
+                const val = (A[i][j] - sum) / L[j][j];
+                L[i][j] = Math.abs(val) < 1e-13 ? 0 : val;
+            }
+        }
+    }
+    // Fail-closed reconstruction check ||L * L^T - A||_F
+    let errSq = 0;
+    let normASq = 0;
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            let llt = 0;
+            for (let k = 0; k <= Math.min(i, j); k++)
+                llt += L[i][k] * L[j][k];
+            const d = llt - A[i][j];
+            errSq += d * d;
+            normASq += A[i][j] * A[i][j];
+        }
+    }
+    const reconErr = Math.sqrt(errSq);
+    if (!Number.isFinite(reconErr) || reconErr > 1e-8 * Math.max(1, Math.sqrt(normASq)))
+        return null;
+    const prodDiag = L.reduce((acc, row, i) => acc * row[i], 1);
+    const detA = prodDiag * prodDiag;
+    const fmtL = `[${L.map((row) => `[${row.map((v) => fmtNum(v, 6)).join(", ")}]`).join(", ")}]`;
+    return {
+        handled: true,
+        route: "math:cholesky_decomposition",
+        answer: `**Cholesky–Banachiewicz SPD Factorization** $A = L L^\\top$ ($${n}\\times ${n}$, $\\det A = (\\prod L_{ii})^2 =$ **${fmtNum(detA, 6)}**):\n\n` +
+            `• **Lower-Triangular Cholesky Factor $L =$** **\`${fmtL}\`**\n` +
+            `• **Reconstruction Verification ($\\|L L^\\top - A\\|_F$):** $${reconErr.toExponential(2)}$`,
+    };
+}
 function trySolveDivergenceTheoremFlux(prompt) {
     const lo = prompt.toLowerCase();
     if (!/\bdivergence\s+theorem\b/i.test(lo) && !/\b(?:outward|inward)\s+flux\b/i.test(lo)) {
@@ -4031,7 +4428,7 @@ export function trySymbolicMathAndPuzzles(prompt) {
         .replace(/^(?:please\s+)?(?:what\s+(?:are|is)\s+(?:the\s+)?|solve|find\s+(?:the\s+)?|compute\s+(?:the\s+)?)(?:(?:roots?|solutions?|zeros?|vertex|minimum|maximum|extrema)(?:\s+(?:and|&)\s+(?:the\s+)?(?:roots?|solutions?|zeros?|vertex|minimum|maximum))?\s+(?:of|for)\s+)?(?:for\s+x\s*[:,-]?\s*)?(?:(?:f|g|p|q)\s*\(\s*x\s*\)\s*=\s*|y\s*=\s*)?/i, "")
         .replace(/[?.!]+$/g, "")
         .trim();
-    if (!/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|jacobian|arc\s+length|recurrence|wronskian|z[-\s]+transform|least[-\s]+squares|qr\s+(?:decomposition|factorization)|gram[-\s–]+schmidt|green'?s\s+theorem|circulation|divergence\s+theorem|flux|ode\s+system|pseudoinverse|pseudo[-\s]+inverse|moore[-\s–]+penrose|prove|disprove)\b/i.test(lo) &&
+    if (!/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|jacobian|arc\s+length|recurrence|wronskian|z[-\s]+transform|least[-\s]+squares|qr\s+(?:decomposition|factorization)|gram[-\s–]+schmidt|green'?s\s+theorem|stokes(?:'s|')?\s+theorem|circulation|divergence\s+theorem|flux|ode\s+system|matrix\s+exponential|cholesky|pseudoinverse|pseudo[-\s]+inverse|moore[-\s–]+penrose|prove|disprove)\b/i.test(lo) &&
         /x\^[23]|x²|x³|x\*\*[23]/i.test(quadClean) &&
         (quadClean.match(/=/g) || []).length <= 1) {
         const [lhsQ, rhsQ = "0"] = quadClean
@@ -4388,6 +4785,12 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const qrHit = trySolveGramSchmidtQr(prompt);
     if (qrHit)
         return qrHit;
+    const cholHit = trySolveCholeskyDecomposition(prompt);
+    if (cholHit)
+        return cholHit;
+    const expmHit = trySolveMatrixExponential(prompt);
+    if (expmHit)
+        return expmHit;
     const pinvHit = trySolveMoorePenrosePseudoinverse(prompt);
     if (pinvHit)
         return pinvHit;
@@ -4397,6 +4800,9 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const odeSysHit = trySolveLinearOdeSystem2x2(prompt);
     if (odeSysHit)
         return odeSysHit;
+    const stokesHit = trySolveStokesTheoremCirculation(prompt);
+    if (stokesHit)
+        return stokesHit;
     const divThmHit = trySolveDivergenceTheoremFlux(prompt);
     if (divThmHit)
         return divThmHit;

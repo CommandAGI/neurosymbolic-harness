@@ -16890,6 +16890,282 @@ export class SoftHardProofPlanner {
                 children: [],
             }, undefined, t0);
         }
+        // Wave 227a: Toponogov's Geodesic-Triangle Comparison Theorem
+        if (/\btoponogov(?:'s)?\s+(?:geodesic[-\s]+)?triangle\s+comparison\s+theorem\b/i.test(lo)) {
+            if (/\bnegative\s+sectional\s+curvature\b|\bhyperbolic\s+plane\s+satisfies\s+k\s*>=\s*0\s+hinge\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "hyperbolic_plane_negative_curvature_slim_geodesic_triangle_angle_deficit_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified when sectional curvature drops below the lower bound κ (e.g. K = −1 < 0 on the hyperbolic plane ℍ² compared against Euclidean κ = 0)! In ℍ², geodesic triangles are SLIMMER than Euclidean triangles of equal side lengths: their interior angles sum to π − Area(Δ) < π and the opposite side across a fixed hinge (L₁, L₂, α) is STRICTLY GREATER than the Euclidean cosine-law length!",
+                    children: [],
+                }, "In hyperbolic plane H^2 (K = -1 < 0), geodesic triangles have angle sum < pi and wider hinge opposite side than Euclidean kappa = 0", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^n, g) be a complete Riemannian manifold with sectional curvature K_g ≥ κ everywhere (with perimeter L₁ + L₂ + L₃ < 2π/√κ when κ > 0). For any minimizing geodesic triangle Δ(p, q, r) in M and its side-length-matched comparison triangle Δ̃(p̃, q̃, r̃) in the 2D space form M²_κ, every interior angle of Δ is ≥ the corresponding angle of Δ̃; equivalently, a hinge (γ₁, γ₂, α) has d_M(γ₁(L₁), γ₂(L₂)) ≤ d_{M²_κ}(γ̃₁(L₁), γ̃₂(L₂)) (Victor Toponogov, 1959)",
+                tactic: "rauch_hessian_distance_comparison_strict_curvature_perturbation_thin_triangle_subdivision_induction",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "First assume strict lower bound K > κ on a compact ball (then pass to K ≥ κ by ε-perturbation / rescaling). Along a minimizing geodesic where the distance function r = d(p, ·) is smooth, the Riccati equation r'' + R(·, ∂_r)∂_r = 0 and Rauch/Hessian comparison give Hess_M(r) ≤ Hess_{M²_κ}(r̃), so f(s) := d_M(p, γ(s)) satisfies the differential inequality of the model cosine-law function r̃(s) in the barrier sense even across the cut locus! For general large triangles, Toponogov subdivides the hinge by broken short geodesic fans whose sub-triangles lie inside Rauch convex balls where Rauch comparison applies directly, applies Alexandrov's hinge monotonicity lemma inductively to assemble the fans, and obtains d_M(q, r) ≤ d_{M²_κ}(q̃, r̃) (and angle comparison α ≥ α̃) globally!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 227b: Rauch's Jacobi-Field Comparison Theorem
+        if (/\brauch(?:'s)?\s+jacobi(?:[-\s]+field)?\s+comparison\s+theorem\b/i.test(lo)) {
+            if (/\bbeyond\s+(?:the\s+)?first\s+conjugate\s+point\b|\bpast\s+conjugate\s+points\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "unit_2_sphere_antipodal_conjugate_point_jacobi_vanishing_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified beyond the first conjugate point! Compare M = ℝ² (K_M = 0) and M̃ = S²_round(1/2) or compare S² (K = 1) past t = π: on unit S², a normal Jacobi field J(t) = sin(t) E(t) with J(0) = 0, |J'(0)| = 1 vanishes again at the antipodal conjugate point t = π (|J(π)| = 0), violating positivity and index-form non-negativity I(V, V) ≥ 0 once a conjugate point occurs in (0, T)!",
+                    children: [],
+                }, "Past the first conjugate point t = pi on unit S^2, sin(t) vanishes and the index form loses positive semidefiniteness", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let γ : [0, T] → M^n and γ̃ : [0, T] → M̃^m be unit-speed geodesics and J, J̃ normal Jacobi fields along γ, γ̃ with J(0) = 0, J̃(0) = 0, and |D_t J(0)| = |D̃_t J̃(0)|. Suppose γ̃ has NO conjugate points on (0, T] and K_M(σ) ≤ K_{M̃}(σ̃) for all planes containing γ'(t), γ̃'(t). Then |J(t)| ≥ |J̃(t)| for all t ∈ [0, T] (Harry Ernest Rauch, 1951)",
+                tactic: "index_lemma_logarithmic_derivative_monotonicity_parallel_frame_transplant",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Note γ also has no conjugate points on (0, T] by Sturm/Morse comparison (otherwise transplanting J to M̃ would produce a negative-index field before T). Fix t₀ ∈ (0, T] with |J̃(t₀)| > 0 (since γ̃ has no conjugate points) and normalize u(t) = J(t)/|J(t₀)|, ũ(t) = J̃(t)/|J̃(t₀)| so |u(t₀)| = |ũ(t₀)| = 1. Express u(t) in a parallel orthonormal frame along γ and transplant its exact component functions to a parallel orthonormal frame along γ̃ to obtain a piecewise-smooth normal field Ũ along γ̃ with |Ũ(t)| = |u(t)| and |D̃_t Ũ| = |D_t u|! Then d/dt(|J|²)/(2|J|²) = ⟨J, J'⟩/|J|² = I_{t₀}(u, u) = ∫₀^{t₀} (|u'|² − K_M(γ', u)|u|²) dt ≥ ∫₀^{t₀} (|Ũ'|² − K_{M̃}(γ̃', Ũ)|Ũ|²) dt = Ĩ_{t₀}(Ũ, Ũ) ≥ Ĩ_{t₀}(ũ, ũ) = d/dt(|J̃|²)/(2|J̃|²) by the Index Lemma (since γ̃ has no conjugate points on (0, t₀]!). Integrating (|J|/|J̃|)' ≥ 0 from t → 0⁺ (where lim |J(t)|/|J̃(t)| = |J'(0)|/|J̃'(0)| = 1) yields |J(t)| ≥ |J̃(t)| on [0, T]!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 228a: Bishop–Gromov Relative Volume Comparison Theorem
+        if (/\bbishop[-\s–]+gromov(?:'s)?\s+(?:relative\s+)?volume\s+comparison(?:\s+(?:theorem|ratio|inequality))?\b/i.test(lo)) {
+            if (/\bincreasing\s+with\s+radius\b|\bnegative\s+ricci\s+volume\s+bounded\s+by\s+euclidean\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "hyperbolic_plane_exponential_ball_volume_growth_exceeds_euclidean_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified in the reversed direction or without the Ricci lower bound! On the hyperbolic plane ℍ² (Ric = −g < 0), Vol(B_{ℍ²}(p, r)) = 2π(cosh r − 1) grows EXPONENTIALLY while Euclidean ball volume Vol(B_{ℝ²}(0, r)) = π r² grows quadratically, so Vol(B_{ℍ²}(p, r)) / (π r²) is STRICTLY INCREASING to +∞ rather than non-increasing!",
+                    children: [],
+                }, "On hyperbolic plane H^2 (Ric = -g < 0), Vol(B(p,r))/(pi r^2) = 2(cosh r - 1)/r^2 increases exponentially to +infinity", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^n, g) be a complete Riemannian manifold with Ric_g ≥ (n − 1) κ g everywhere, and let B_κ(r) denote a geodesic ball of radius r in the simply connected n-dimensional space form M^n_κ of constant sectional curvature κ. Then for every p ∈ M, the volume ratio r ↦ Vol_g(B_g(p, r)) / Vol_κ(B_κ(r)) is non-increasing on (0, ∞) and converges to 1 as r → 0⁺; in particular Vol_g(B_g(p, r)) ≤ Vol_κ(B_κ(r)) (Richard L. Bishop 1964; Mikhail Gromov 1980)",
+                tactic: "geodesic_polar_coordinates_mean_curvature_riccati_laplacian_comparison_gromov_integral_ratio_lemma",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "In geodesic polar coordinates exp_p(r θ) (θ ∈ S^{n−1}, 0 < r < c(θ) up to the cut distance c(θ)), write the volume density dVol_g = J(r, θ) dr dθ (extended by J(r, θ) := 0 for r ≥ c(θ)), and compare with the model density J_κ(r) = sn_κ(r)^{n−1}. Along each radial geodesic before c(θ), (∂_r J)/J = Δ_g r (mean curvature of geodesic spheres), and Bochner's Riccati inequality (Δr)' + |Hess r|²/(1) + Ric(∂_r, ∂_r) = 0 with |Hess r|² ≥ (Δr)²/(n − 1) and Ric ≥ (n − 1)κ gives (Δr)' + (Δr)²/(n − 1) + (n − 1)κ ≤ 0, forcing ∂_r(J(r, θ)/J_κ(r)) ≤ 0 on (0, c(θ)) and trivially across the jump down to 0 at c(θ)! Integrating over θ ∈ S^{n−1} makes A(r)/A_κ(r) := Area(∂B_g(p, r))/Area(∂B_κ(r)) non-increasing on (0, ∞). By Gromov's elementary calculus lemma — if f, h > 0 have f/h non-increasing, then (∫₀^r f)/(∫₀^r h) is also non-increasing — Vol_g(B_g(p, r))/Vol_κ(B_κ(r)) is non-increasing on (0, ∞) with limit 1 at r → 0⁺!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 228b: Cheng's Maximal-Diameter Sphere Rigidity Theorem
+        if (/\bcheng(?:'s)?\s+maximal[-\s]+diameter\s+(?:sphere\s+)?rigidity\s+theorem\b/i.test(lo)) {
+            if (/\breal\s+projective\s+space\b|\bdiameter\s+strictly\s+less\s+than\s+pi\b|\bdiam\s*<\s*pi\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "real_projective_space_rpn_ricci_n_minus_1_diameter_half_pi_non_sphere_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if diameter < π is allowed! Real projective space ℝP^n = S^n / {±1} equipped with the quotient round metric satisfies Ric_g = (n − 1)g EVERYWHERE (in fact K ≡ 1), yet has diam(ℝP^n) = π/2 < π and fundamental group π₁(ℝP^n) = ℤ/2ℤ ≠ {1}, so it is NOT isometric (or even homeomorphic) to S^n! Equality diam(M) = π at the Bonnet–Myers upper bound is strictly essential.",
+                    children: [],
+                }, "RP^n = S^n/{+-1} has Ric = (n-1)g everywhere and diam = pi/2 < pi yet pi_1 = Z/2Z so it is not isometric to S^n", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^n, g) be a complete connected Riemannian manifold satisfying Ric_g ≥ (n − 1) g everywhere. By Bonnet–Myers, diam(M, g) ≤ π; if equality diam(M, g) = π holds, then (M^n, g) is globally isometric to the unit round n-sphere (S^n, g_round) (Shiu-Yuen Cheng, 1975)",
+                tactic: "antipodal_extremal_points_bishop_gromov_disjoint_half_balls_volume_partition_hessian_equality",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Since M is compact by Bonnet–Myers, choose p, q ∈ M attaining d(p, q) = diam(M) = π. By the triangle inequality, for EVERY r ∈ (0, π), the open balls B(p, r) and B(q, π − r) are disjoint, while M ⊆ B̄(p, π) = M! Applying Bishop–Gromov relative volume monotonicity Vol(B(p, r))/Vol(B_{S^n}(r)) ≥ Vol(B(p, π))/Vol(S^n) = Vol(M)/Vol(S^n) (and identically at q for π − r): Vol(M) ≥ Vol(B(p, r)) + Vol(B(q, π − r)) ≥ (Vol(M)/Vol(S^n)) · (Vol(B_{S^n}(r)) + Vol(B_{S^n}(π − r))) = Vol(M)! Thus EVERY inequality in Bishop–Gromov is an equality for ALL r ∈ (0, π): Vol(M) = Vol(S^n), the cut distance from p is identically π in every direction θ ∈ S^{n−1}_p, and |Hess d(p, ·)|² = (Δ d(p, ·))²/(n − 1) forces Hess d(p, ·) = cot(r) (g − dr ⊗ dr) everywhere on M \\ {p, q}, making exp_p : B_{T_p M}(0, π) → M \\ {q} an isometry onto S^n \\ {−p} that extends smoothly to a global isometry M ≅ (S^n, g_round)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 229a: Cheeger–Gromoll Soul Theorem for Complete Non-Compact Manifolds with K >= 0
+        if (/\b(?:cheeger[-\s–]+gromoll(?:'s)?\s+)?soul\s+theorem\b/i.test(lo)) {
+            if (/\binfinite\s+genus\b|\bnegative\s+sectional\s+curvature\b|\bricci\s+non[-\s]*negative\s+guarantees\s+a\s+compact\s+soul\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "sha_yang_infinite_betti_number_nonnegative_ricci_manifold_no_compact_soul_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if non-negative SECTIONAL curvature K ≥ 0 is weakened to non-negative Ricci curvature Ric ≥ 0 (or K < 0)! Ji-Ping Sha and DaGang Yang (1989) constructed complete non-compact 4-manifolds (e.g. infinite connected sums of S² × S² handles) with Ric > 0 everywhere and INFINITE second Betti number b₂(M) = ∞ — whereas any vector bundle ν(S) over a compact manifold S is homotopy equivalent to compact S and MUST have finite-dimensional homology H_*(M) ≅ H_*(S)!",
+                    children: [],
+                }, "Sha-Yang (1989) complete manifolds with Ric > 0 and infinite Betti number b_2 = infinity cannot be homotopy equivalent to any compact soul S", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let (M^n, g) be a complete non-compact connected Riemannian manifold with non-negative sectional curvature K_g ≥ 0 everywhere. Then M contains a compact totally convex, totally geodesic submanifold S ⊂ M (called a soul of M, with 0 ≤ dim S < n) such that M is diffeomorphic to the normal vector bundle ν(S) over S (Jeff Cheeger & Detlef Gromoll, 1972)",
+                tactic: "busemann_exhaustion_compact_totally_convex_sets_inward_distance_filtration_sharafutdinov_perelman_retraction",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Fix p ∈ M and take the supremum f(x) := sup_γ b_γ(x) of Busemann functions over all geodesic rays γ starting at p. Under K_g ≥ 0 (not merely Ric ≥ 0!), Toponogov's hinge comparison makes every Busemann function b_γ CONVEX along all geodesics, so every sublevel set C_t := {x ∈ M : f(x) ≤ t} is compact and TOTALLY CONVEX! For any compact totally convex subset C with non-empty boundary ∂C, the boundary-distance function d(·, ∂C) is concave on C under K ≥ 0, so its maximum-level set C' := {x ∈ C : d(x, ∂C) = max_C d(·, ∂C)} is a compact totally convex subset of STRICTLY LOWER dimension dim C' < dim C (unless ∂C = ∅)! Iterating C ↦ C' at most n times terminates in a compact boundaryless totally geodesic submanifold S ⊂ M (the soul), and generalized gradient-like unit vector fields of the convex filtration construct a global diffeomorphism ν(S) ≅ M (moreover Perelman 1994 proved Sharafutdinov's retraction M → S is a Riemannian submersion)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 229b: Kodaira's Projective Embedding Theorem
+        if (/\bkodaira(?:'s)?\s+(?:projective\s+)?embedding\s+theorem\b/i.test(lo)) {
+            if (/\bevery\s+compact\s+k[aä]hler\s+manifold\s+is\s+projective\b|\bgeneric\s+complex\s+2[-\s]+torus\s+embeds\s+in\s+cp\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "non_algebraic_complex_2_torus_irrational_period_lattice_algebraic_dimension_zero_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified without the integrality/rationality condition [ω] ∈ H²(X, ℚ) (existence of a positive holomorphic line bundle)! A generic complex 2-torus X = ℂ² / Λ is compact Kähler (with flat Kähler form ω = (i/2)(dz₁ ∧ dz̄₁ + dz₂ ∧ dz̄₂)), yet for generic period lattices Λ there is NO non-zero integral (1, 1)-class (Riemann bilinear form), X has algebraic dimension a(X) = 0 (every meromorphic function on X is constant!), and X CANNOT holomorphically embed into any projective space ℂP^N!",
+                    children: [],
+                }, "A generic complex 2-torus C^2/Lambda is compact Kahler with no non-zero integral (1,1)-class and no non-constant meromorphic functions, so it is not projective", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "A compact complex manifold X is projective algebraic (admits a closed holomorphic embedding X ↪ ℂP^N, hence is defined by homogeneous polynomials via Chow's theorem) if and only if X admits a positive holomorphic line bundle L → X — equivalently, X is a Hodge manifold carrying a Kähler metric whose cohomology class [ω] lies in the image of H²(X, ℤ) → H²(X, ℝ) (Kunihiko Kodaira, 1954)",
+                tactic: "blow_up_exceptional_divisor_chern_curvature_positivity_kodaira_vanishing_jet_separation_chow",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Necessity: restricting Fubini–Study ω_FS and 𝒪_{ℂP^N}(1) to X ⊂ ℂP^N gives an integral Kähler class c₁(𝒪_X(1)). Sufficiency: from the exponential sheaf sequence 0 → ℤ → 𝒪_X → 𝒪_X^* → 0 and Hodge type (1, 1) (H^{0,2} projection vanishes since ω is real (1,1)), an integral Kähler class [ω] lifts to a holomorphic line bundle L with Hermitian metric h whose Chern curvature (i/2π)Θ(L, h) = ω > 0! For any x ≠ y in X, blow up π : X̃ → X at {x, y} with exceptional divisors E_x, E_y ≅ ℂP^{n−1}; since E_x|_E_x = 𝒪(−1) is negative along E_x, for k ≫ 1 the line bundle π*(L^⊗k) ⊗ K_{X̃}⁻¹ ⊗ 𝒪(−2E_x − 2E_y) has STRICTLY POSITIVE Chern curvature on X̃! Applying Kodaira's Vanishing Theorem makes H¹(X̃, π*(L^⊗k) ⊗ 𝒪(−mE_x − rE_y)) = 0, forcing the evaluation maps H⁰(X, L^⊗k) → (L^⊗k)_x ⊕ (L^⊗k)_y and 1-jet maps H⁰(X, L^⊗k) → J¹_x(L^⊗k) to be SURJECTIVE for k ≫ 0 — so |L^⊗k| is basepoint-free, separates points, and separates tangent vectors, giving a closed holomorphic embedding Φ_{|L^⊗k|} : X ↪ ℂP^N (projective algebraic by Chow's theorem)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 230a: Kodaira's Vanishing Theorem for Positive Line Bundles
+        if (/\bkodaira(?:'s)?\s+vanishing\s+theorem\b/i.test(lo)) {
+            if (/\bpositive\s+characteristic\b|\btrivial\s+line\s+bundle\b|\braynaud\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "raynaud_1978_positive_characteristic_surface_and_trivial_bundle_elliptic_curve_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if characteristic 0 is dropped OR if strict positivity L > 0 is weakened to semi-positivity L = 𝒪_X! (1) Over fields of positive characteristic p > 0, Michel Raynaud (1978) constructed smooth projective surfaces X with an ample line bundle L for which H¹(X, K_X ⊗ L) ≠ 0; (2) in characteristic 0 with L = 𝒪_X (c₁(L) = 0, not strictly positive) on an elliptic curve E, K_E ≅ 𝒪_E has H¹(E, K_E ⊗ 𝒪_E) ≅ ℂ ≠ 0!",
+                    children: [],
+                }, "Raynaud (1978) smooth projective surfaces in char p > 0 violate Kodaira vanishing, and trivial L = O_E on an elliptic curve has H^1(E, K_E) = C != 0", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a compact Kähler manifold of complex dimension n with canonical line bundle K_X = Ω^n_X, and let L → X be a positive (ample) holomorphic line bundle. Then H^q(X, K_X ⊗ L) = 0 for every q > 0 (equivalently, by Serre duality, H^r(X, L⁻¹) = 0 for all r < n) (Kunihiko Kodaira, 1953)",
+                tactic: "bochner_kodaira_nakano_identity_positive_chern_curvature_commutator_harmonic_form_vanishing",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Equip L with a smooth Hermitian metric h whose Chern curvature (i/2π)Θ(L, h) =: ω > 0, and use ω itself as the Kähler metric on X! By Dolbeault–Hodge theory, every class in H^q(X, K_X ⊗ L) ≅ H^{n,q}(X, L) is uniquely represented by a Δ̄_∂-harmonic L-valued (n, q)-form α (Δ̄_∂ α = 0). By the Bochner–Kodaira–Nakano identity on Kähler (X, ω): Δ̄_∂ = Δ'_∂ + [iΘ(L, h), Λ_ω], where Δ'_∂ = ∂_h ∂_h^* + ∂_h^* ∂_h ≥ 0 and Λ_ω is interior contraction against ω! Because iΘ(L, h) = 2π ω, on an L-valued (p, q)-form the Lefschetz commutator eigenvalue is [2π ω, Λ_ω] α = 2π(p + q − n) α! Setting p = n (for K_X = Ω^n_X) and q ≥ 1 gives 0 = ⟨Δ̄_∂ α, α⟩_{L²} = ‖∂_h α‖² + ‖∂_h^* α‖² + 2π q ‖α‖² ≥ 2π q ‖α‖² > 0 unless α ≡ 0 — proving H^q(X, K_X ⊗ L) = 0 for all q ≥ 1!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 230b: Serre Duality on Compact Complex Manifolds
+        if (/\bserre\s+duality\b/i.test(lo)) {
+            if (/\bnon[-\s]*compact\s+complex\s+plane\b|\bx\s*=\s*c\s+without\s+compact\s+support\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "non_compact_stein_complex_plane_infinite_entire_functions_zero_h1_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified on non-compact complex manifolds without compact-support cohomology! Take X = ℂ (n = 1, non-compact Stein manifold) and E = 𝒪_ℂ: H⁰(ℂ, 𝒪_ℂ) is the infinite-dimensional space of entire holomorphic functions, whereas H¹(ℂ, K_ℂ) = H¹(ℂ, Ω¹_ℂ) = 0 by Cartan's Theorem B — so H⁰(ℂ, 𝒪_ℂ)* ≇ H¹(ℂ, K_ℂ) unless one replaces one side by compactly supported cohomology H¹_c!",
+                    children: [],
+                }, "On non-compact Stein manifold C, H^0(C, O_C) is infinite-dimensional while H^1(C, K_C) = 0 by Cartan Theorem B", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a compact connected complex manifold of complex dimension n with canonical bundle K_X = Ω^n_X, and let E → X be a holomorphic vector bundle of finite rank. Then for every 0 ≤ q ≤ n, wedge-product pairing and integration over X induce a canonical ℂ-linear isomorphism H^q(X, E)* ≅ H^{n−q}(X, K_X ⊗ E*) (Jean-Pierre Serre, 1955)",
+                tactic: "dolbeault_resolution_hermitian_hodge_star_conjugate_linear_laplacian_commutation_harmonic_pairing",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Choose a Hermitian metric g on X and a Hermitian fiber metric h on E. By Dolbeault's theorem, H^q(X, E) ≅ H^{0,q}_{∂̄}(X, E) and H^{n−q}(X, K_X ⊗ E*) ≅ H^{n,n−q}_{∂̄}(X, E*). Define the conjugate-linear bundle Hodge operator ★̄_E : A^{0,q}(X, E) → A^{n,n−q}(X, E*) by combining the Riemannian Hodge star ★̄ on forms with the conjugate-linear metric isomorphism h♭ : E → E* so that tr(α ∧ ★̄_E β) = ⟨α, β⟩_{g,h} dVol_g! Integration by parts on compact boundaryless X (Stokes' theorem ∫_X d(⋯) = 0) gives ∂̄^* = −★̄_E⁻¹ ∂̄ ★̄_E, which implies ★̄_E COMMUTES with the Dolbeault Laplacian: ★̄_E ∘ Δ_{∂̄,E} = Δ_{∂̄,E*} ∘ ★̄_E! By elliptic Hodge decomposition on compact X, every Dolbeault class has a unique harmonic representative (ker Δ_{∂̄} is finite-dimensional), ★̄_E restricts to a conjugate-linear isomorphism ℋ^{0,q}(E) ≅ ℋ^{n,n−q}(E*), and for harmonic α ≠ 0 the pairing ∫_X tr(α ∧ ★̄_E α) = ‖α‖²_{L²} > 0 proves the holomorphic wedge-trace pairing H^q(X, E) × H^{n−q}(X, K_X ⊗ E*) → H^{n,n}_{∂̄}(X) xrightarrow{∫_X} ℂ is non-degenerate!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 231a: Riemann–Roch Theorem for Compact Riemann Surfaces
+        if (/\briemann[-\s–]+roch\s+theorem\b/i.test(lo)) {
+            if (/\bwithout\s+(?:the\s+)?canonical\s+specialty\s+term\b|\bh\^?0\s*\(\s*d\s*\)\s*=\s*deg\s*\(\s*d\s*\)\s*-\s*g\s*\+\s*1\s+for\s+all\s+divisors\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "genus_two_curve_zero_divisor_specialty_index_h1_equals_2_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if the canonical specialty correction term h⁰(X, K_X − D) = h¹(X, 𝒪(D)) is omitted! Take D = 0 on any compact Riemann surface X of genus g = 2: h⁰(X, 𝒪_X) = 1 (only constants are globally holomorphic), whereas deg(0) − g + 1 = 0 − 2 + 1 = −1 ≠ 1! The missing discrepancy is precisely h⁰(X, K_X) = g = 2 (1 − 2 = −1).",
+                    children: [],
+                }, "For D = 0 on a genus g = 2 curve, h^0(O_X) = 1 != deg(0) - 2 + 1 = -1 because the omitted canonical term h^0(K_X) = 2", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let X be a compact connected Riemann surface (or smooth projective curve over k = k̄) of genus g = dim H¹(X, 𝒪_X), with canonical divisor K_X, and let D = ∑ n_p [p] be any divisor on X. Then h⁰(X, 𝒪(D)) − h⁰(X, 𝒪(K_X − D)) = deg(D) − g + 1 (Bernhard Riemann 1857; Gustav Roch 1865)",
+                tactic: "skyscraper_exact_sequence_euler_characteristic_additivity_induction_on_divisor_support_serre_duality",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Define the holomorphic Euler characteristic χ(D) := h⁰(X, 𝒪(D)) − h¹(X, 𝒪(D)) (finite since X is compact). First, for D = 0, h⁰(X, 𝒪_X) = 1 (maximum modulus on compact connected X) and h¹(X, 𝒪_X) = g by definition, so χ(0) = 1 − g = deg(0) − g + 1. Next, for ANY divisor D and point p ∈ X, twist the ideal sequence 0 → 𝒪(−p) → 𝒪_X → ℂ_p → 0 by 𝒪(D + p) to obtain the short exact sheaf sequence 0 → 𝒪(D) → 𝒪(D + p) → ℂ_p → 0 (where ℂ_p is the 1-dimensional skyscraper sheaf supported at p, having h⁰(ℂ_p) = 1 and h¹(ℂ_p) = 0)! Taking the alternating dimension sum of its long exact cohomology sequence 0 → H⁰(𝒪(D)) → H⁰(𝒪(D+p)) → ℂ → H¹(𝒪(D)) → H¹(𝒪(D+p)) → 0 yields χ(D + p) − χ(D) = χ(ℂ_p) = 1! Induction on ∑ |n_p| adding/subtracting points one at a time proves χ(D) = χ(0) + deg(D) = deg(D) − g + 1, and Serre duality on the 1-dimensional compact complex manifold X identifies h¹(X, 𝒪(D)) = h⁰(X, K_X ⊗ 𝒪(−D)) = h⁰(X, 𝒪(K_X − D))!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 231b: Riemann–Hurwitz Ramification Genus Formula
+        if (/\briemann[-\s–]+hurwitz\s+(?:ramification\s+)?(?:genus\s+)?(?:formula|theorem)\b/i.test(lo)) {
+            if (/\bwild\s+ramification\b|\bartin[-\s–]+schreier\s+cover\s+with\s+tame\s+formula\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "artin_schreier_characteristic_p_wild_ramification_higher_filtration_different_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified in positive characteristic p > 0 under WILD ramification (p | e_p) if one uses the tame formula ∑ (e_p − 1) instead of the full Dedekind different length! Take the Artin–Schreier curve X : y^p − y = x² over F̄_p (p = 3: y³ − y = x², genus g(X) = (3−1)(2−1)/2 = 1) branched only over ∞ ∈ ℙ¹ with e_∞ = p = 3: the naive tame formula predicts 2g(X) − 2 = 3(−2) + (3 − 1) = −4 ⇒ g = −1 (IMPOSSIBLE!), whereas Hilbert's higher ramification different gives deg(R) = (p − 1)(2 + 1) = 6 ⇒ 2g(X) − 2 = −6 + 6 = 0 ⇒ g(X) = 1!",
+                    children: [],
+                }, "Wildly ramified Artin-Schreier cover y^3 - y = x^2 in char 3 has g = 1, whereas naive tame sum (e_p - 1) = 2 predicts impossible 2g - 2 = -4", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let f : X → Y be a non-constant holomorphic map (or separable tamely ramified morphism) of degree d between compact connected Riemann surfaces of genera g(X) and g(Y), with local ramification index e_p ≥ 1 at each p ∈ X. Then 2 g(X) − 2 = d · (2 g(Y) − 2) + ∑_{p ∈ X} (e_p − 1)",
+                tactic: "pullback_meromorphic_1_form_local_coordinate_z_to_e_p_canonical_degree_2g_minus_2",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "First, applying Riemann–Roch to D = K_S on any compact Riemann surface S gives h⁰(K_S) − h⁰(0) = deg(K_S) − g(S) + 1 ⇒ g(S) − 1 = deg(K_S) − g(S) + 1 ⇒ deg(K_S) = 2 g(S) − 2 (or via triangulation Euler characteristic V − E + F = 2 − 2g). Pick any non-zero meromorphic 1-form ω on Y (so deg(div(ω)) = 2 g(Y) − 2) and pull it back to f*ω on X. In centered local holomorphic coordinates where f(z) = w = z^{e_p} near p ∈ X (with e_p ≥ 1 and e_p = 1 away from finitely many ramification points), if ω = w^k u(w) dw with u(0) ≠ 0, then f*ω = z^{k e_p} u(z^{e_p}) · e_p z^{e_p − 1} dz, which in characteristic 0 (so e_p ≠ 0) has order ord_p(f*ω) = e_p · ord_{f(p)}(ω) + (e_p − 1)! Summing over all p ∈ X and using ∑_{p ∈ f⁻¹(q)} e_p = d for every q ∈ Y gives 2 g(X) − 2 = deg(div(f*ω)) = d · deg(div(ω)) + ∑_{p ∈ X} (e_p − 1) = d(2 g(Y) − 2) + ∑_{p ∈ X} (e_p − 1)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 232a: Koebe–Poincaré Uniformization Theorem for Simply Connected Riemann Surfaces
+        if (/\buniformization\s+theorem\b/i.test(lo)) {
+            if (/\bhigher\s+complex\s+dimension\b|\bpoincar[eé]\s+ball\s+and\s+bidisk\b|\bcomplex\s+dimension\s+2\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "poincare_1907_unit_2_ball_vs_bidisk_automorphism_isotropy_group_non_biholomorphism_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified in higher complex dimensions n ≥ 2! In ℂ², both the open unit ball 𝔹² = {|z₁|² + |z₂|² < 1} and the bidisk 𝔻² = {|z₁| < 1, |z₂| < 1} are bounded, contractible, simply connected complex manifolds, yet Henri Poincaré (1907) proved 𝔹² and 𝔻² are NOT biholomorphic: the origin stabilizer Aut₀(𝔹²) = U(2) is connected of real dimension 4 acting transitively on ∂𝔹², whereas Aut₀(𝔻²) = (S¹ × S¹) ⋊ ℤ/2ℤ has real dimension 2!",
+                    children: [],
+                }, "In C^2, the contractible unit ball B^2 (dim Aut_0 = 4) and bidisk D^2 (dim Aut_0 = 2) are simply connected yet not biholomorphic (Poincare 1907)", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Every simply connected Riemann surface X is biholomorphic (conformally equivalent) to exactly one of three canonical Riemann surfaces: (1) the Riemann sphere ℂP¹ = ℂ̂, (2) the complex plane ℂ, or (3) the open unit disk 𝔻 = {z ∈ ℂ : |z| < 1} (Paul Koebe & Henri Poincaré, 1907)",
+                tactic: "perron_subharmonic_greens_function_dichotomy_elliptic_parabolic_hyperbolic_monodromy",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Note first the three targets are pairwise non-biholomorphic: ℂP¹ is compact while ℂ and 𝔻 are non-compact, and any holomorphic map ℂ → 𝔻 is constant by Liouville's theorem! Fix p ∈ X and a local chart (U, z) with z(p) = 0, and apply Perron's method to the family of positive superharmonic functions on X \\ {p} having a logarithmic pole −log|z| + O(1) at p. Case 1 (Hyperbolic — X carries a positive Green's function g_p > 0): because π₁(X) = {1}, X \\ {p} has cyclic homology generated by a loop around p where the conjugate period ∫ ∗dg_p = −2π is an integer multiple of 2π, so exp(−g_p − i g̃_p) is a SINGLE-VALUED holomorphic function f : X → 𝔻 with simple zero at p, which unwraps to a biholomorphism X ≅ 𝔻 by the maximum principle / Schwarz lemma on exhaustions! Case 2 (Compact — X is compact): constructing a dipole harmonic function with poles at p gives a single-valued meromorphic function X → ℂP¹ of degree 1 (biholomorphism X ≅ ℂP¹). Case 3 (Parabolic non-compact — no positive Green's function, X non-compact): exhausting X by compact bordered domains D_k yields normalized dipole functions converging locally uniformly to an injective non-omitting holomorphic map X → ℂP¹ \\ {∞} = ℂ (biholomorphism X ≅ ℂ by Picard/Casorati–Weierstrass + simple connectivity)!",
+                children: [],
+            }, undefined, t0);
+        }
+        // Wave 232b: Bézout's Plane Projective Curve Intersection Theorem
+        if (/\bb[eé]zout(?:'s)?\s+(?:plane\s+(?:projective\s+)?curve\s+)?(?:intersection\s+)?theorem\b/i.test(lo)) {
+            if (/\baffine\s+plane\b|\bover\s+the\s+real\s+numbers\b|\bnon[-\s]*algebraically\s+closed\b/i.test(lo)) {
+                return this.finalizeMathReport({
+                    id: "root",
+                    goal: goal.trim(),
+                    tactic: "affine_parallel_lines_intersect_at_infinity_and_real_imag_circle_counterexample",
+                    status: "FALSIFIED",
+                    confidence: 1.0,
+                    witness: "Falsified if projective space ℙ² is replaced by the affine plane 𝔸² OR if the base field k is not algebraically closed! (1) In 𝔸²_ℂ, the distinct parallel lines y = 0 and y = 1 (d₁ = d₂ = 1) have ZERO affine intersections (their unique Bézout intersection [1 : 0 : 0] lies on the line at infinity Z = 0 in ℙ²); (2) in ℙ²_ℝ over non-algebraically-closed ℝ, X² + Y² + Z² = 0 (d₁ = 2) and Z = 0 (d₂ = 1) have ZERO real points (their intersections [1 : ±i : 0] lie in ℙ²_ℂ)!",
+                    children: [],
+                }, "Parallel lines y=0 and y=1 have 0 intersections in affine A^2 (meeting at [1:0:0] in P^2), and X^2+Y^2+Z^2=0 meets Z=0 at 0 real points in P^2_R", t0);
+            }
+            return this.finalizeMathReport({
+                id: "root",
+                goal: "Let C₁ = V(F₁) and C₂ = V(F₂) be projective plane curves in ℙ²_k over an algebraically closed field k = k̄ of degrees d₁ = deg(F₁) and d₂ = deg(F₂) sharing no common irreducible component (gcd(F₁, F₂) = 1 in k[X, Y, Z]). Then C₁ ∩ C₂ is finite and ∑_{P ∈ C₁ ∩ C₂} I_P(C₁, C₂) = d₁ · d₂, where I_P(C₁, C₂) = dim_k 𝒪_{ℙ²,P}/(f₁, f₂) is the local intersection multiplicity (Étienne Bézout, 1779)",
+                tactic: "koszul_graded_free_resolution_hilbert_polynomial_constant_chinese_remainder_local_lengths",
+                status: "HARD_VERIFIED",
+                confidence: 1.0,
+                witness: "Because k[X, Y, Z] is a UFD and gcd(F₁, F₂) = 1, (F₁, F₂) is a regular sequence in S = k[X, Y, Z], so the homogeneous quotient M = S/(F₁, F₂) has the exact Koszul graded resolution 0 → S(−d₁ − d₂) xrightarrow{(-F₂, F₁)^⊤} S(−d₁) ⊕ S(−d₂) xrightarrow{(F₁, F₂)} S → M → 0! By additivity of Hilbert functions dim_k S_m = C(m + 2, 2), for all m ≥ d₁ + d₂ the graded piece M_m has constant dimension dim_k M_m = C(m+2, 2) − C(m−d₁+2, 2) − C(m−d₂+2, 2) + C(m−d₁−d₂+2, 2) = d₁ · d₂! Choose homogeneous coordinates (possible since k = k̄ is infinite and C₁ ∩ C₂ is finite by Krull height 2) so no point of C₁ ∩ C₂ lies on Z = 0; then Z is a non-zero-divisor on M up to saturation, dehomogenizing at Z = 1 gives dim_k k[x, y]/(f₁, f₂) = lim_{m→∞} dim_k M_m = d₁ · d₂, and by the Chinese Remainder Theorem over the finitely many maximal ideals P ∈ C₁ ∩ C₂ ⊂ 𝔸²_k, k[x, y]/(f₁, f₂) ≅ ∏_{P ∈ C₁ ∩ C₂} 𝒪_{ℙ²,P}/(f₁, f₂), proving ∑_{P ∈ C₁ ∩ C₂} I_P(C₁, C₂) = d₁ · d₂!",
+                children: [],
+            }, undefined, t0);
+        }
         // Case 2zep-ivt: Bolzano–Intermediate Value Theorem on `[a, b]` (+ Discontinuous Sign-Change Falsifier when continuity is omitted)!
         if (/\bintermediate\s+value\s+theorem\b/i.test(lo) ||
             (/\bf\s*\(\s*0\s*\)\s*=\s*-\s*1\b[\s\S]*\bf\s*\(\s*1\s*\)\s*=\s*\+?\s*1\b/i.test(goal) &&

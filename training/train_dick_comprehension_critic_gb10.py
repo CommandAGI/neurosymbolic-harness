@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 340 structural families (Wave 196 — 340 Families!)
-                variant = (i // 2) % 396
+                # Genuinely understood across 412 structural families (Wave 232 — 412 Families!)
+                variant = (i // 2) % 408
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1433,6 +1433,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w221_ok[variant - 383]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 395 <= variant <= 406:
+                    w227_ok = [
+                        "An irrigated Blaney crop parcel has daytime hours fraction 0.3 and mean monthly temperature 25 C. Blaney consumptive use factor is 5.85.",
+                        "A semiarid Hargreaves weather station has extraterrestrial radiation 20 mm/d, mean temperature 22.2 C, and diurnal temperature range 16 C. Hargreaves reference evapotranspiration is 7.36.",
+                        "A humid-meadow Makkink lysimeter has saturation slope 0.14 kPa/K, psychrometric constant 0.06 kPa/K, and solar radiation equivalent 10 mm/d. Makkink radiation evapotranspiration is 4.15.",
+                        "A lumped-catchment Oudin gauge has extraterrestrial radiation equivalent 15 mm/d and daily air temperature 15 C. Oudin potential evapotranspiration is 3.",
+                        "An alluvial Exner river bed has sediment flux convergence 0.016 m/s and bed porosity 0.2. Exner bed aggradation rate is 0.02.",
+                        "A sand-bed Engelund flume reach has inverse friction factor 80 and Shields mobility parameter 0.25. Engelund total sediment load is 0.125.",
+                        "A saturated Terzaghi clay stratum has total overburden stress 240 kPa and pore water pressure 90 kPa. Terzaghi effective vertical stress is 150.",
+                        "An undrained Skempton triaxial specimen has saturation coefficient 0.9, pore-pressure parameter 0.5, confining stress increment 20 kPa, and axial stress increment 60 kPa. Skempton excess pore pressure is 36.",
+                        "A remolded Atterberg silty clay has natural water content 38, plastic limit 20, and liquid limit 44. Atterberg liquidity index is 0.75.",
+                        "An unconfined Dupuit phreatic embankment has hydraulic conductivity 4 m/d, upstream water table head 10 m, downstream water table head 6 m, and seepage length 32 m. Dupuit unit seepage discharge is 4.",
+                        "A semi-confined Hantush leaky aquifer has aquifer transmissivity 900 m2/d and aquitard hydraulic resistance 400 d. Hantush leakage factor is 600.",
+                        "An inorganic Casagrande plasticity sample has liquid limit 60. Casagrande A-line plasticity index is 29.2.",
+                    ]
+                    txt = w227_ok[variant - 395]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1528,8 +1545,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 400 physical/conservation/bound laws (Wave 226 — 400 Families!)
-                sub = (i // 8) % 392
+                # Quantitative inconsistency across 412 physical/conservation/bound laws (Wave 232 — 412 Families!)
+                sub = (i // 8) % 404
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2242,6 +2259,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A humid Thornthwaite climate station has daylight factor 1.25, monthly mean temperature 20 C, annual heat index 50, and Thornthwaite exponent 1.5. Thornthwaite potential evapotranspiration is 85.",
                     ]
                     txt = w221_bad[sub - 379]
+                elif 391 <= sub <= 402:
+                    w227_bad = [
+                        "An irrigated Blaney crop parcel has daytime hours fraction 0.3 and mean monthly temperature 25 C. Blaney consumptive use factor is 2.4.",
+                        "A semiarid Hargreaves weather station has extraterrestrial radiation 20 mm/d, mean temperature 22.2 C, and diurnal temperature range 16 C. Hargreaves reference evapotranspiration is 3.5.",
+                        "A humid-meadow Makkink lysimeter has saturation slope 0.14 kPa/K, psychrometric constant 0.06 kPa/K, and solar radiation equivalent 10 mm/d. Makkink radiation evapotranspiration is 2.1.",
+                        "A lumped-catchment Oudin gauge has extraterrestrial radiation equivalent 15 mm/d and daily air temperature 15 C. Oudin potential evapotranspiration is 6.5.",
+                        "An alluvial Exner river bed has sediment flux convergence 0.016 m/s and bed porosity 0.2. Exner bed aggradation rate is 0.065.",
+                        "A sand-bed Engelund flume reach has inverse friction factor 80 and Shields mobility parameter 0.25. Engelund total sediment load is 0.45.",
+                        "A saturated Terzaghi clay stratum has total overburden stress 240 kPa and pore water pressure 90 kPa. Terzaghi effective vertical stress is 210.",
+                        "An undrained Skempton triaxial specimen has saturation coefficient 0.9, pore-pressure parameter 0.5, confining stress increment 20 kPa, and axial stress increment 60 kPa. Skempton excess pore pressure is 62.",
+                        "A remolded Atterberg silty clay has natural water content 38, plastic limit 20, and liquid limit 44. Atterberg liquidity index is 0.25.",
+                        "An unconfined Dupuit phreatic embankment has hydraulic conductivity 4 m/d, upstream water table head 10 m, downstream water table head 6 m, and seepage length 32 m. Dupuit unit seepage discharge is 9.5.",
+                        "A semi-confined Hantush leaky aquifer has aquifer transmissivity 900 m2/d and aquitard hydraulic resistance 400 d. Hantush leakage factor is 250.",
+                        "An inorganic Casagrande plasticity sample has liquid limit 60. Casagrande A-line plasticity index is 14.5.",
+                    ]
+                    txt = w227_bad[sub - 391]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2263,7 +2296,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 19200), build_split(val_concepts, 4800)
+    return build_split(train_concepts, 19800), build_split(val_concepts, 4950)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

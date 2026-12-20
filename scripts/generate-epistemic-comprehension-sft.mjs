@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 37600;
+  const totalFamilies = 38728;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 400;
+    const kind = i % 412;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4776,6 +4776,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W221_226_SFT[kind - 388];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 400 && kind <= 411) {
+      const W227_232_SFT = [
+        [
+          "An irrigated Blaney crop parcel has daytime hours fraction 0.3 and mean monthly temperature 25 C. Blaney consumptive use factor is 2.4.",
+          "Blaney consumptive use factor is 5.85",
+          "blaney_consumptive_use_factor_and_repair",
+        ],
+        [
+          "A semiarid Hargreaves weather station has extraterrestrial radiation 20 mm/d, mean temperature 22.2 C, and diurnal temperature range 16 C. Hargreaves reference evapotranspiration is 3.5.",
+          "Hargreaves reference evapotranspiration is 7.36",
+          "hargreaves_reference_et0_and_repair",
+        ],
+        [
+          "A humid-meadow Makkink lysimeter has saturation slope 0.14 kPa/K, psychrometric constant 0.06 kPa/K, and solar radiation equivalent 10 mm/d. Makkink radiation evapotranspiration is 2.1.",
+          "Makkink radiation evapotranspiration is 4.15",
+          "makkink_radiation_et_and_repair",
+        ],
+        [
+          "A lumped-catchment Oudin gauge has extraterrestrial radiation equivalent 15 mm/d and daily air temperature 15 C. Oudin potential evapotranspiration is 6.5.",
+          "Oudin potential evapotranspiration is 3",
+          "oudin_temperature_pet_and_repair",
+        ],
+        [
+          "An alluvial Exner river bed has sediment flux convergence 0.016 m/s and bed porosity 0.2. Exner bed aggradation rate is 0.065.",
+          "Exner bed aggradation rate is 0.02",
+          "exner_bed_aggradation_and_repair",
+        ],
+        [
+          "A sand-bed Engelund flume reach has inverse friction factor 80 and Shields mobility parameter 0.25. Engelund total sediment load is 0.45.",
+          "Engelund total sediment load is 0.125",
+          "engelund_total_sediment_load_and_repair",
+        ],
+        [
+          "A saturated Terzaghi clay stratum has total overburden stress 240 kPa and pore water pressure 90 kPa. Terzaghi effective vertical stress is 210.",
+          "Terzaghi effective vertical stress is 150",
+          "terzaghi_effective_stress_and_repair",
+        ],
+        [
+          "An undrained Skempton triaxial specimen has saturation coefficient 0.9, pore-pressure parameter 0.5, confining stress increment 20 kPa, and axial stress increment 60 kPa. Skempton excess pore pressure is 62.",
+          "Skempton excess pore pressure is 36",
+          "skempton_excess_pore_pressure_and_repair",
+        ],
+        [
+          "A remolded Atterberg silty clay has natural water content 38, plastic limit 20, and liquid limit 44. Atterberg liquidity index is 0.25.",
+          "Atterberg liquidity index is 0.75",
+          "atterberg_liquidity_index_and_repair",
+        ],
+        [
+          "An unconfined Dupuit phreatic embankment has hydraulic conductivity 4 m/d, upstream water table head 10 m, downstream water table head 6 m, and seepage length 32 m. Dupuit unit seepage discharge is 9.5.",
+          "Dupuit unit seepage discharge is 4",
+          "dupuit_phreatic_seepage_and_repair",
+        ],
+        [
+          "A semi-confined Hantush leaky aquifer has aquifer transmissivity 900 m2/d and aquitard hydraulic resistance 400 d. Hantush leakage factor is 250.",
+          "Hantush leakage factor is 600",
+          "hantush_leakage_factor_and_repair",
+        ],
+        [
+          "An inorganic Casagrande plasticity sample has liquid limit 60. Casagrande A-line plasticity index is 14.5.",
+          "Casagrande A-line plasticity index is 29.2",
+          "casagrande_a_line_pi_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W227_232_SFT[kind - 400];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

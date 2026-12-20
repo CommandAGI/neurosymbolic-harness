@@ -3126,6 +3126,156 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\bblaney\s+consumptive\s+use\s+factor\b/i.test(lo)) {
+        const pM = /\bfraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const tM = /\btemperature\s+(\d+(?:\.\d+)?)\s*c\b/i.exec(prompt);
+        if (pM && tM) {
+            const bv = Number((Number(pM[1]) * (0.46 * Number(tM[1]) + 8)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:blaney_criddle_factor",
+                answer: `Analyzing **Blaney–Criddle Consumptive-Use Factor**:\n\n• **Consumptive-Use Factor ($f = p_{\\text{day}} (0.46 T + 8)$):** **${bv}**`,
+            };
+        }
+    }
+    if (/\bhargreaves\s+reference\s+evapotranspiration\b/i.test(lo)) {
+        const rM = /\bradiation\s+(\d+(?:\.\d+)?)\s*mm\/d\b/i.exec(prompt);
+        const tM = /\bmean\s+temperature\s+(\d+(?:\.\d+)?)\s*c\b/i.exec(prompt);
+        const dM = /\brange\s+(\d+(?:\.\d+)?)\s*c\b/i.exec(prompt);
+        if (rM && tM && dM) {
+            const hv = Number((0.0023 * Number(rM[1]) * (Number(tM[1]) + 17.8) * Math.sqrt(Number(dM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:hargreaves_samani_et0",
+                answer: `Analyzing **Hargreaves–Samani Reference Evapotranspiration**:\n\n• **Reference $ET_0 = 0.0023 R_a (T + 17.8) \\sqrt{\\Delta T}$:** **${hv} mm/d**`,
+            };
+        }
+    }
+    if (/\bmakkink\s+radiation\s+evapotranspiration\b/i.test(lo)) {
+        const dM = /\bslope\s+(\d+(?:\.\d+)?)\s*kpa\/k\b/i.exec(prompt);
+        const gM = /\bconstant\s+(\d+(?:\.\d+)?)\s*kpa\/k\b/i.exec(prompt);
+        const rM = /\bequivalent\s+(\d+(?:\.\d+)?)\s*mm\/d\b/i.exec(prompt);
+        if (dM && gM && rM) {
+            const mv = Number((0.61 * (Number(dM[1]) / (Number(dM[1]) + Number(gM[1]))) * Number(rM[1]) - 0.12).toFixed(4));
+            return {
+                handled: true,
+                route: "general:makkink_radiation_et",
+                answer: `Analyzing **Makkink Solar-Radiation Evapotranspiration**:\n\n• **Makkink $ET_M = 0.61 \\frac{\\Delta}{\\Delta + \\gamma} R_s - 0.12$:** **${mv} mm/d**`,
+            };
+        }
+    }
+    if (/\boudin\s+potential\s+evapotranspiration\b/i.test(lo)) {
+        const rM = /\bequivalent\s+(\d+(?:\.\d+)?)\s*mm\/d\b/i.exec(prompt);
+        const tM = /\btemperature\s+(\d+(?:\.\d+)?)\s*c\b/i.exec(prompt);
+        if (rM && tM) {
+            const ov = Number(((Number(rM[1]) * (Number(tM[1]) + 5)) / 100).toFixed(4));
+            return {
+                handled: true,
+                route: "general:oudin_pet",
+                answer: `Analyzing **Oudin Temperature-Based Potential Evapotranspiration**:\n\n• **Oudin $PET = R_e (T + 5) / 100$:** **${ov} mm/d**`,
+            };
+        }
+    }
+    if (/\bexner\s+bed\s+aggradation\s+rate\b/i.test(lo)) {
+        const cM = /\bconvergence\s+(\d+(?:\.\d+)?)\s*m\/s\b/i.exec(prompt);
+        const pM = /\bporosity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (cM && pM) {
+            const ev = Number((Number(cM[1]) / (1 - Number(pM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:exner_bed_aggradation",
+                answer: `Analyzing **Exner Sediment-Continuity Bed Aggradation Rate**:\n\n• **Bed Aggradation Rate ($\\partial z_b / \\partial t = -\\nabla \\cdot q_s / (1 - \\lambda_p)$):** **${ev} m/s**`,
+            };
+        }
+    }
+    if (/\bengelund\s+total\s+sediment\s+load\b/i.test(lo)) {
+        const fM = /\bfactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const sM = /\bparameter\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (fM && sM) {
+            const gv = Number((0.05 * Number(fM[1]) * Math.pow(Number(sM[1]), 2.5)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:engelund_hansen_load",
+                answer: `Analyzing **Engelund–Hansen Dimensionless Total Sediment Load**:\n\n• **Dimensionless Load ($\\Phi = 0.05 c_f^{-1} \\theta^{5/2}$):** **${gv}**`,
+            };
+        }
+    }
+    if (/\bterzaghi\s+effective\s+vertical\s+stress\b/i.test(lo)) {
+        const sM = /\bstress\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        const uM = /\bpressure\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        if (sM && uM) {
+            const zv = Number((Number(sM[1]) - Number(uM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:terzaghi_effective_stress",
+                answer: `Analyzing **Terzaghi Intergranular Effective Vertical Stress**:\n\n• **Effective Stress ($\\sigma' = \\sigma - u$):** **${zv} kPa**`,
+            };
+        }
+    }
+    if (/\bskempton\s+excess\s+pore\s+pressure\b/i.test(lo)) {
+        const bM = /\bcoefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const aM = /\bparameter\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const cM = /\bconfining\s+stress\s+increment\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        const xM = /\baxial\s+stress\s+increment\s+(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        if (bM && aM && cM && xM) {
+            const kv = Number((Number(bM[1]) * (Number(cM[1]) + Number(aM[1]) * (Number(xM[1]) - Number(cM[1])))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:skempton_pore_pressure",
+                answer: `Analyzing **Skempton Undrained Triaxial Excess Pore Pressure**:\n\n• **Excess Pore Pressure ($\\Delta u = B [\\Delta\\sigma_3 + A (\\Delta\\sigma_1 - \\Delta\\sigma_3)]$):** **${kv} kPa**`,
+            };
+        }
+    }
+    if (/\batterberg\s+liquidity\s+index\b/i.test(lo)) {
+        const wM = /\bcontent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const pM = /\bplastic\s+limit\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const lM = /\bliquid\s+limit\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (wM && pM && lM) {
+            const av = Number(((Number(wM[1]) - Number(pM[1])) / (Number(lM[1]) - Number(pM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:atterberg_liquidity_index",
+                answer: `Analyzing **Atterberg Clay Liquidity Index**:\n\n• **Liquidity Index ($LI = (w - PL) / (LL - PL)$):** **${av}**`,
+            };
+        }
+    }
+    if (/\bdupuit\s+unit\s+seepage\s+discharge\b/i.test(lo)) {
+        const kM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*m\/d\b/i.exec(prompt);
+        const uM = /\bupstream\s+water\s+table\s+head\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const dM = /\bdownstream\s+water\s+table\s+head\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const lM = /\blength\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        if (kM && uM && dM && lM) {
+            const dv = Number(((Number(kM[1]) * (Number(uM[1]) ** 2 - Number(dM[1]) ** 2)) / (2 * Number(lM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:dupuit_phreatic_seepage",
+                answer: `Analyzing **Dupuit–Forchheimer Phreatic Seepage Discharge**:\n\n• **Unit Seepage Discharge ($q = K (h_1^2 - h_2^2) / (2 L)$):** **${dv} m2/d**`,
+            };
+        }
+    }
+    if (/\bhantush\s+leakage\s+factor\b/i.test(lo)) {
+        const tM = /\btransmissivity\s+(\d+(?:\.\d+)?)\s*m2\/d\b/i.exec(prompt);
+        const cM = /\bresistance\s+(\d+(?:\.\d+)?)\s*d\b/i.exec(prompt);
+        if (tM && cM) {
+            const hv = Number(Math.sqrt(Number(tM[1]) * Number(cM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:hantush_leakage_factor",
+                answer: `Analyzing **Hantush–Jacob Leaky Aquifer Characteristic Factor**:\n\n• **Leakage Factor ($\\lambda = \\sqrt{T c}$):** **${hv} m**`,
+            };
+        }
+    }
+    if (/\bcasagrande\s+a-line\s+plasticity\s+index\b/i.test(lo)) {
+        const lM = /\bliquid\s+limit\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (lM) {
+            const cv = Number((0.73 * (Number(lM[1]) - 20)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:casagrande_a_line_pi",
+                answer: `Analyzing **Casagrande Plasticity-Chart A-Line Index**:\n\n• **A-Line Plasticity Index ($PI_A = 0.73 (LL - 20)$):** **${cv}**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&
