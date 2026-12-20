@@ -3259,6 +3259,266 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // Wave 122a (#191): Lindley (1958) Lifetime Distribution ("A Lindley distribution has rate 1")
+            const lindleyM = !matchedAny
+                ? /^(?:a\s+|the\s+)?lindley\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (lindleyM) {
+                const th = Number(lindleyM[1]);
+                if (th > 0) {
+                    const meanVal = (th + 2) / (th * (th + 1));
+                    definedInText["lindley distribution"] = "Lindley (1958) one-parameter exponential-gamma lifetime mixture distribution";
+                    definedInText["lindley mean"] = "Expected value (theta + 2) / (theta * (theta + 1))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "lindley distribution",
+                        relation: `LindleySpec:${th}`,
+                        object: `Lindley(theta=${th})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 122b (#192): Hagen–Poiseuille Laminar Capillary Flow Rate ("A laminar capillary tube of radius 1 mm and length 10 cm carries fluid of viscosity 1 mPa*s under/with pressure drop 8 kPa")
+            const fullPoiseuilleSent = sentenceScope ? `${sClean} ${sentenceScope}`.trim() : sClean;
+            const poiseuilleM = !matchedAny
+                ? /^(?:a\s+|the\s+)?laminar\s+(?:capillary\s+)?(?:tube|pipe)\s+of\s+radius\s+(\d+(?:\.\d+)?)\s*mm\s+and\s+length\s+(\d+(?:\.\d+)?)\s*cm\s+carries\s+fluid\s+of\s+viscosity\s+(\d+(?:\.\d+)?)\s*mpa\*s\s+(?:under|with|at)\s+pressure\s+drop\s+(\d+(?:\.\d+)?)\s*kpa$/i.exec(fullPoiseuilleSent)
+                : null;
+            if (poiseuilleM) {
+                const rMm = Number(poiseuilleM[1]);
+                const lCm = Number(poiseuilleM[2]);
+                const etaMpas = Number(poiseuilleM[3]);
+                const dpKpa = Number(poiseuilleM[4]);
+                if (rMm > 0 && lCm > 0 && etaMpas > 0 && dpKpa >= 0) {
+                    const rM = rMm * 1e-3;
+                    const lM = lCm * 1e-2;
+                    const etaPas = etaMpas * 1e-3;
+                    const dpPa = dpKpa * 1e3;
+                    const qMls = ((Math.PI * dpPa * Math.pow(rM, 4)) / (8 * etaPas * lM)) * 1e6;
+                    definedInText["laminar capillary tube"] = "Cylindrical laminar flow conduit obeying Hagen-Poiseuille law";
+                    definedInText["volumetric flow rate"] = "Hagen-Poiseuille flow Q = (pi * dP * r^4) / (8 * eta * L) in mL/s";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "laminar capillary tube",
+                        relation: `PoiseuilleSpec:${rMm},${lCm},${etaMpas},${dpKpa}`,
+                        object: `Poiseuille(r=${rMm} mm, L=${lCm} cm, eta=${etaMpas} mPa*s, dP=${dpKpa} kPa)`,
+                        numericValue: qMls,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 123a (#193): Zeghdoudi & Nedjar (2016) Zeghdoudi(theta) Distribution ("A Zeghdoudi distribution has rate 2")
+            const zeghdoudiM = !matchedAny
+                ? /^(?:a\s+|the\s+)?zeghdoudi\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (zeghdoudiM) {
+                const th = Number(zeghdoudiM[1]);
+                if (th > 0) {
+                    const meanVal = (2 * (th + 3)) / (th * (th + 2));
+                    definedInText["zeghdoudi distribution"] = "Zeghdoudi gamma(2,theta)-gamma(3,theta) lifetime mixture distribution";
+                    definedInText["zeghdoudi mean"] = "Expected value 2*(theta + 3) / (theta * (theta + 2))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "zeghdoudi distribution",
+                        relation: `ZeghdoudiSpec:${th}`,
+                        object: `Zeghdoudi(theta=${th})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 123b (#194): Stokes Creeping-Flow Terminal Settling Velocity ("A spherical particle of radius 1 mm and density 2500 kg/m3 settles in fluid of density 1000 kg/m3 and viscosity 0.327 Pa*s")
+            const stokesM = !matchedAny
+                ? /^(?:a\s+|the\s+)?spherical\s+particle\s+of\s+radius\s+(\d+(?:\.\d+)?)\s*mm\s+and\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m\^?3\s+settles\s+in\s+fluid\s+of\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m\^?3\s+and\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s$/i.exec(sClean)
+                : null;
+            if (stokesM) {
+                const rMm = Number(stokesM[1]);
+                const rhoP = Number(stokesM[2]);
+                const rhoF = Number(stokesM[3]);
+                const etaPas = Number(stokesM[4]);
+                if (rMm > 0 && etaPas > 0 && rhoP > rhoF) {
+                    const rM = rMm * 1e-3;
+                    const vtMms = ((2 * (rhoP - rhoF) * 9.81 * rM * rM) / (9 * etaPas)) * 1e3;
+                    definedInText["spherical particle"] = "Low-Reynolds-number sphere settling under Stokes drag + buoyancy";
+                    definedInText["stokes settling velocity"] = "Stokes terminal velocity v_t = 2*(rho_p - rho_f)*g*r^2 / (9*eta) in mm/s";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "spherical particle",
+                        relation: `StokesSpec:${rMm},${rhoP},${rhoF},${etaPas}`,
+                        object: `Stokes(r=${rMm} mm, rho_p=${rhoP}, rho_f=${rhoF}, eta=${etaPas} Pa*s)`,
+                        numericValue: vtMms,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 124a (#195): Chouia & Zeghdoudi (2017) XLindley(theta) Distribution ("An XLindley distribution has rate 1")
+            const xlindleyM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?xlindley\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (xlindleyM) {
+                const th = Number(xlindleyM[1]);
+                if (th > 0) {
+                    const meanVal = (th * th + 2 * th + 3) / (th * Math.pow(th + 1, 2));
+                    definedInText["xlindley distribution"] = "XLindley special exponential-Lindley mixture distribution (Chouia & Zeghdoudi 2017)";
+                    definedInText["xlindley mean"] = "Expected value (theta^2 + 2*theta + 3) / (theta * (theta + 1)^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "xlindley distribution",
+                        relation: `XLindleySpec:${th}`,
+                        object: `XLindley(theta=${th})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 124b (#196): Henderson–Hasselbalch Acid-Base Buffer pH ("A chemical buffer has pKa 4.76 with conjugate base concentration 0.5 M and weak acid concentration 0.05 M")
+            const hhBufferM = !matchedAny
+                ? /^(?:a\s+|the\s+)?chemical\s+buffer\s+has\s+pka\s+(\d+(?:\.\d+)?)\s+with\s+conjugate\s+base\s+concentration\s+(\d+(?:\.\d+)?)\s*m\s+and\s+weak\s+acid\s+concentration\s+(\d+(?:\.\d+)?)\s*m$/i.exec(sClean)
+                : null;
+            if (hhBufferM) {
+                const pka = Number(hhBufferM[1]);
+                const cBase = Number(hhBufferM[2]);
+                const cAcid = Number(hhBufferM[3]);
+                if (cBase > 0 && cAcid > 0) {
+                    const phVal = pka + Math.log10(cBase / cAcid);
+                    definedInText["chemical buffer"] = "Conjugate acid-base buffer solution obeying Henderson-Hasselbalch equilibrium";
+                    definedInText["buffer ph"] = "Henderson-Hasselbalch pH = pKa + log10([A-] / [HA])";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "chemical buffer",
+                        relation: `HendersonSpec:${pka},${cBase},${cAcid}`,
+                        object: `HendersonHasselbalch(pKa=${pka}, [A-]=${cBase} M, [HA]=${cAcid} M)`,
+                        numericValue: phVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 125a (#197): Lv, Gao & Wang (2002) Ailamujia(alpha) Distribution ("An Ailamujia distribution has rate 2")
+            const ailamujiaM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?ailamujia\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (ailamujiaM) {
+                const al = Number(ailamujiaM[1]);
+                if (al > 0) {
+                    const meanVal = 1 / al;
+                    definedInText["ailamujia distribution"] = "Ailamujia repair-time Erlang(2, 2*alpha) distribution";
+                    definedInText["ailamujia mean"] = "Expected value 1 / alpha";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "ailamujia distribution",
+                        relation: `AilamujiaSpec:${al}`,
+                        object: `Ailamujia(alpha=${al})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 125b (#198): Beer–Lambert Spectrophotometric Absorbance ("An optical cuvette of path length 2 cm holds chromophore concentration 0.05 mM with molar absorptivity 15 mM^-1*cm^-1")
+            const beerLambertM = !matchedAny
+                ? /^(?:an?\s+|the\s+)?optical\s+cuvette\s+of\s+path\s+length\s+(\d+(?:\.\d+)?)\s*cm\s+holds\s+chromophore\s+concentration\s+(\d+(?:\.\d+)?)\s*mm\s+with\s+molar\s+absorptivity\s+(\d+(?:\.\d+)?)\s*mm\^-1\*cm\^-1$/i.exec(sClean)
+                : null;
+            if (beerLambertM) {
+                const pathCm = Number(beerLambertM[1]);
+                const concMm = Number(beerLambertM[2]);
+                const epsVal = Number(beerLambertM[3]);
+                if (pathCm > 0 && concMm >= 0 && epsVal > 0) {
+                    const absVal = epsVal * pathCm * concMm;
+                    definedInText["optical cuvette"] = "Spectrophotometric sample cell obeying Beer-Lambert optical attenuation";
+                    definedInText["optical absorbance"] = "Beer-Lambert absorbance A = epsilon * l * c";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "optical cuvette",
+                        relation: `BeerLambertSpec:${pathCm},${concMm},${epsVal}`,
+                        object: `BeerLambert(l=${pathCm} cm, c=${concMm} mM, eps=${epsVal} mM^-1*cm^-1)`,
+                        numericValue: absVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 126a (#199): Shanker (2017) Suja(theta) Distribution ("A Suja distribution has rate 2")
+            const sujaM = !matchedAny
+                ? /^(?:a\s+|the\s+)?suja\s+distribution\s+has\s+rate\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (sujaM) {
+                const th = Number(sujaM[1]);
+                if (th > 0) {
+                    const th4 = Math.pow(th, 4);
+                    const meanVal = (th4 + 120) / (th * (th4 + 24));
+                    definedInText["suja distribution"] = "Suja (1 + x^4) two-component lifetime mixture distribution (Shanker 2017)";
+                    definedInText["suja mean"] = "Expected value (theta^4 + 120) / (theta * (theta^4 + 24))";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "suja distribution",
+                        relation: `SujaSpec:${th}`,
+                        object: `Suja(theta=${th})`,
+                        numericValue: meanVal,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // Wave 126b (#200 HISTORIC MILESTONE!): Hall Effect Transverse Voltage Conservation ("A semiconductor Hall sensor with Hall coefficient 400 cm^3/C and thickness 0.2 mm carries current 25 mA in magnetic field 0.8 T")
+            const hallSensorM = !matchedAny
+                ? /^(?:a\s+|the\s+)?semiconductor\s+hall\s+sensor\s+with\s+hall\s+coefficient\s+(\d+(?:\.\d+)?)\s*cm\^?3\/c\s+and\s+thickness\s+(\d+(?:\.\d+)?)\s*mm\s+carries\s+current\s+(\d+(?:\.\d+)?)\s*ma\s+in\s+magnetic\s+field\s+(\d+(?:\.\d+)?)\s*t$/i.exec(sClean)
+                : null;
+            if (hallSensorM) {
+                const rhCm3 = Number(hallSensorM[1]);
+                const tMm = Number(hallSensorM[2]);
+                const iMa = Number(hallSensorM[3]);
+                const bTesla = Number(hallSensorM[4]);
+                if (rhCm3 > 0 && tMm > 0 && iMa >= 0 && bTesla >= 0) {
+                    const vhMv = (1e-3 * rhCm3 * iMa * bTesla) / tMm;
+                    definedInText["semiconductor hall sensor"] = "Transverse Lorentz Hall sensor obeying V_H = (R_H * I * B) / t";
+                    definedInText["hall transverse voltage"] = "Hall voltage V_H = (R_H * I * B) / t in mV";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "semiconductor hall sensor",
+                        relation: `HallSensorSpec:${rhCm3},${tMm},${iMa},${bTesla}`,
+                        object: `HallSensor(R_H=${rhCm3} cm^3/C, t=${tMm} mm, I=${iMa} mA, B=${bTesla} T)`,
+                        numericValue: vhMv,
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -3282,7 +3542,7 @@ export class EpistemicComprehensionEngine {
             }
             // 1c. Quantitative assignments & percentage allocations (supports multi-clause sentences & rich SI/digital units)
             const clauses = matchedAny ? [] : sClean.split(/\s*(?:,|;|\band\b)\s*/i).filter(Boolean);
-            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
+            const UNIT_TOKEN_RE = "(?:bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|MPa|kPa|bar|atm|psi|Pa|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|years|year|yrs|yr|AU|sec|min|hr|ns|us|µs|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|mL|L|°C|C|K|B|M|k|%)(?!\\w)";
             const qClauseRe = new RegExp(`^(?:the\\s+)?([a-zA-Z][a-zA-Z0-9_\\s-]{1,55}?)\\s+(?:is|was|equals|operates\\s+at|runs\\s+at|allocates|allocated|consumes|uses|draws|measures|reaches|reached|totals|totaled|accounts\\s+for|takes)\\s+\\$?(-?\\d+(?:\\.\\d+)?)\\s*(${UNIT_TOKEN_RE})?$`, "i");
             for (const cl of clauses) {
                 const qM = qClauseRe.exec(cl.trim());
@@ -4067,11 +4327,33 @@ export class EpistemicComprehensionEngine {
                 }
             }
             if (!matchedAny) {
+                const invAfterM = /^(.+?)\s+(?:follows?|(?:occurs?|happens?|comes?|runs?|executes?|starts?|begins?|completes?|finishes?|ends?)\s+after)\s+(.+)$/i.exec(sClean);
+                if (invAfterM) {
+                    const later = normalizeEntity(invAfterM[1]);
+                    const earlier = normalizeEntity(invAfterM[2]);
+                    if (earlier && later && earlier !== later) {
+                        definedInText[earlier] = definedInText[earlier] || "ordered timeline event/step";
+                        definedInText[later] = definedInText[later] || "ordered timeline event/step";
+                        claims.push({
+                            id: nextId(),
+                            sentenceIndex: idx + 1,
+                            rawSentence: s,
+                            kind: "property_rel",
+                            subject: earlier,
+                            relation: "Precedes",
+                            object: later,
+                            status: "admitted",
+                        });
+                        matchedAny = true;
+                    }
+                }
+            }
+            if (!matchedAny) {
                 const structRelPatterns = [
                     { re: /^(.+?)\s+(?:consists?\s+of|is\s+composed\s+of|(?:is|are)\s+made\s+(?:up\s+)?of|contains?|(?:usually\s+)?(?:has|have))\s+(.+)$/i, rel: "HasA" },
                     { re: /^(.+?)\s+(?:is|are)\s+(?:a\s+|an\s+)?(?:[a-z]+,\s+or\s+[a-z]+,\s+)?part\s+of\s+(.+)$/i, rel: "PartOf" },
                     { re: /^(.+?)\s+(?:requires?|depends?\s+on|needs?)\s+(.+)$/i, rel: "HasPrerequisite" },
-                    { re: /^(.+?)\s+(?:precedes?|must\s+precede|happens?\s+before|comes?\s+before)\s+(.+)$/i, rel: "Precedes" },
+                    { re: /^(.+?)\s+(?:precedes?|must\s+precede|(?:occurs?|happens?|comes?|runs?|executes?|starts?|begins?|completes?|finishes?|ends?)\s+before)\s+(.+)$/i, rel: "Precedes" },
                     { re: /^(.+?)\s+(?:is|are)\s+used\s+(?:for|to|in)\s+(.+)$/i, rel: "UsedFor" },
                     { re: /^(.+?)\s+(?:(?:usually|often)\s+)?comes?\s+from\s+(.+)$/i, rel: "DerivedFrom" },
                     { re: /^(.+?)\s+(?:is|are)\s+made\s+by\s+(.+)$/i, rel: "CreatedBy" },
@@ -4090,7 +4372,13 @@ export class EpistemicComprehensionEngine {
                             : [normalizeEntity(m[2])].filter(Boolean);
                         const validObjs = rawObjs.filter((o) => o && o !== subj);
                         if (subj && validObjs.length > 0) {
+                            if (srp.rel === "Precedes" || srp.rel === "HasPrerequisite") {
+                                definedInText[subj] = definedInText[subj] || "ordered DAG node/event";
+                            }
                             for (const obj of validObjs) {
+                                if (srp.rel === "Precedes" || srp.rel === "HasPrerequisite") {
+                                    definedInText[obj] = definedInText[obj] || "ordered DAG node/event";
+                                }
                                 claims.push({
                                     id: nextId(),
                                     sentenceIndex: idx + 1,
@@ -11827,6 +12115,336 @@ export class EpistemicComprehensionEngine {
                 });
             }
         }
+        // Wave 122a (#191): Lindley (1958) Distribution Mean Reconciliation (`E[X] = (theta + 2) / (theta * (theta + 1))`)!
+        const lindleySpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("LindleySpec:") && c.status === "admitted");
+        for (const lds of lindleySpecs) {
+            const thStr = lds.relation.slice("LindleySpec:".length);
+            const expMean = Number(lds.numericValue.toFixed(4));
+            const ldClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /^lindley\s+mean\b/i.test(c.subject));
+            if (ldClaim) {
+                const ldOk = Math.abs(ldClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!ldOk) {
+                    quantErrors++;
+                    ldClaim.status = "quarantined";
+                    ldClaim.quarantineReason = `Violates Lindley distribution mean E[X] = ${expMean} (stated ${ldClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${lds.sentenceIndex} & ${ldClaim.sentenceIndex}`,
+                        detail: `Lindley mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${ldClaim.subject} (${ldClaim.object}).`,
+                        clarifyingQuestion: `For a **Lindley($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta + 2}{\\theta(\\theta + 1)}$), **${ldClaim.subject} = ${expMean}**, whereas sentence ${ldClaim.sentenceIndex} states **${ldClaim.object}** — should **${ldClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "lindley_distribution_mean_reconciliation",
+                    question: `Closed-book Lindley distribution mean: Does stated ${ldClaim.subject} (${ldClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${ldClaim.object}`,
+                    passed: ldOk,
+                });
+            }
+        }
+        // Wave 122b (#192): Hagen–Poiseuille Laminar Pipe Flow Rate Conservation (`Q = (pi * dP * r^4) / (8 * eta * L)` in mL/s)!
+        const poiseuilleSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("PoiseuilleSpec:") && c.status === "admitted");
+        for (const pzs of poiseuilleSpecs) {
+            const pStr = pzs.relation.slice("PoiseuilleSpec:".length);
+            const expMls = Number(pzs.numericValue.toFixed(4));
+            const pzClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bvolumetric\s+flow\s+rate\b/i.test(c.subject));
+            if (pzClaim) {
+                const pzOk = Math.abs(pzClaim.numericValue - expMls) <= Math.max(0.05, 0.005 * expMls);
+                if (!pzOk) {
+                    quantErrors++;
+                    pzClaim.status = "quarantined";
+                    pzClaim.quarantineReason = `Violates Hagen-Poiseuille laminar flow rate Q = ${expMls} mL/s (stated ${pzClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${pzs.sentenceIndex} & ${pzClaim.sentenceIndex}`,
+                        detail: `Hagen-Poiseuille flow mismatch (${pStr} => ${expMls} mL/s): disagrees with stated ${pzClaim.subject} (${pzClaim.object}).`,
+                        clarifyingQuestion: `By the **Hagen–Poiseuille Laminar Flow Law** ($Q = \\frac{\\pi \\Delta P r^4}{8 \\eta L}$), **${pzClaim.subject} = ${expMls} mL/s**, whereas sentence ${pzClaim.sentenceIndex} states **${pzClaim.object}** — should **${pzClaim.subject}** be **${expMls} mL/s**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "hagen_poiseuille_flow_conservation",
+                    question: `Closed-book Hagen-Poiseuille flow rate: Does stated ${pzClaim.subject} (${pzClaim.object}) equal ${expMls} mL/s?`,
+                    expected: `${expMls} mL/s`,
+                    actual: `${pzClaim.object}`,
+                    passed: pzOk,
+                });
+            }
+        }
+        // Wave 123a (#193): Zeghdoudi (2016) Distribution Mean Reconciliation (`E[X] = 2*(theta + 3) / (theta * (theta + 2))`)!
+        const zeghdoudiSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ZeghdoudiSpec:") && c.status === "admitted");
+        for (const zgs of zeghdoudiSpecs) {
+            const thStr = zgs.relation.slice("ZeghdoudiSpec:".length);
+            const expMean = Number(zgs.numericValue.toFixed(4));
+            const zgClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bzeghdoudi\s+mean\b/i.test(c.subject));
+            if (zgClaim) {
+                const zgOk = Math.abs(zgClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!zgOk) {
+                    quantErrors++;
+                    zgClaim.status = "quarantined";
+                    zgClaim.quarantineReason = `Violates Zeghdoudi distribution mean E[X] = ${expMean} (stated ${zgClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${zgs.sentenceIndex} & ${zgClaim.sentenceIndex}`,
+                        detail: `Zeghdoudi mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${zgClaim.subject} (${zgClaim.object}).`,
+                        clarifyingQuestion: `For a **Zeghdoudi($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{2(\\theta + 3)}{\\theta(\\theta + 2)}$), **${zgClaim.subject} = ${expMean}**, whereas sentence ${zgClaim.sentenceIndex} states **${zgClaim.object}** — should **${zgClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "zeghdoudi_distribution_mean_reconciliation",
+                    question: `Closed-book Zeghdoudi distribution mean: Does stated ${zgClaim.subject} (${zgClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${zgClaim.object}`,
+                    passed: zgOk,
+                });
+            }
+        }
+        // Wave 123b (#194): Stokes Terminal Settling Velocity Conservation (`v_t = 2*(rho_p - rho_f)*g*r^2 / (9*eta)` in mm/s)!
+        const stokesSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("StokesSpec:") && c.status === "admitted");
+        for (const sts of stokesSpecs) {
+            const pStr = sts.relation.slice("StokesSpec:".length);
+            const expMms = Number(sts.numericValue.toFixed(4));
+            const stClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bstokes\s+settling\s+velocity\b/i.test(c.subject));
+            if (stClaim) {
+                const stOk = Math.abs(stClaim.numericValue - expMms) <= Math.max(0.05, 0.005 * expMms);
+                if (!stOk) {
+                    quantErrors++;
+                    stClaim.status = "quarantined";
+                    stClaim.quarantineReason = `Violates Stokes terminal settling velocity v_t = ${expMms} mm/s (stated ${stClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${sts.sentenceIndex} & ${stClaim.sentenceIndex}`,
+                        detail: `Stokes settling velocity mismatch (${pStr} => ${expMms} mm/s): disagrees with stated ${stClaim.subject} (${stClaim.object}).`,
+                        clarifyingQuestion: `By **Stokes' Creeping-Flow Settling Law** ($v_t = \\frac{2(\\rho_p - \\rho_f) g r^2}{9\\eta}$), **${stClaim.subject} = ${expMms} mm/s**, whereas sentence ${stClaim.sentenceIndex} states **${stClaim.object}** — should **${stClaim.subject}** be **${expMms} mm/s**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "stokes_settling_velocity_conservation",
+                    question: `Closed-book Stokes settling velocity: Does stated ${stClaim.subject} (${stClaim.object}) equal ${expMms} mm/s?`,
+                    expected: `${expMms} mm/s`,
+                    actual: `${stClaim.object}`,
+                    passed: stOk,
+                });
+            }
+        }
+        // Wave 124a (#195): XLindley (2017) Distribution Mean Reconciliation (`E[X] = (theta^2 + 2*theta + 3) / (theta * (theta + 1)^2)`)!
+        const xlindleySpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("XLindleySpec:") && c.status === "admitted");
+        for (const xls of xlindleySpecs) {
+            const thStr = xls.relation.slice("XLindleySpec:".length);
+            const expMean = Number(xls.numericValue.toFixed(4));
+            const xlClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bxlindley\s+mean\b/i.test(c.subject));
+            if (xlClaim) {
+                const xlOk = Math.abs(xlClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!xlOk) {
+                    quantErrors++;
+                    xlClaim.status = "quarantined";
+                    xlClaim.quarantineReason = `Violates XLindley distribution mean E[X] = ${expMean} (stated ${xlClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${xls.sentenceIndex} & ${xlClaim.sentenceIndex}`,
+                        detail: `XLindley mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${xlClaim.subject} (${xlClaim.object}).`,
+                        clarifyingQuestion: `For an **XLindley($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^2 + 2\\theta + 3}{\\theta(\\theta + 1)^2}$), **${xlClaim.subject} = ${expMean}**, whereas sentence ${xlClaim.sentenceIndex} states **${xlClaim.object}** — should **${xlClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "xlindley_distribution_mean_reconciliation",
+                    question: `Closed-book XLindley distribution mean: Does stated ${xlClaim.subject} (${xlClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${xlClaim.object}`,
+                    passed: xlOk,
+                });
+            }
+        }
+        // Wave 124b (#196): Henderson–Hasselbalch Buffer pH Conservation (`pH = pKa + log10([A-] / [HA])`)!
+        const hendersonSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("HendersonSpec:") && c.status === "admitted");
+        for (const hhs of hendersonSpecs) {
+            const pStr = hhs.relation.slice("HendersonSpec:".length);
+            const expPh = Number(hhs.numericValue.toFixed(4));
+            const hhClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bbuffer\s+ph\b/i.test(c.subject));
+            if (hhClaim) {
+                const hhOk = Math.abs(hhClaim.numericValue - expPh) <= 0.01;
+                if (!hhOk) {
+                    quantErrors++;
+                    hhClaim.status = "quarantined";
+                    hhClaim.quarantineReason = `Violates Henderson-Hasselbalch buffer pH = ${expPh} (stated ${hhClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${hhs.sentenceIndex} & ${hhClaim.sentenceIndex}`,
+                        detail: `Henderson-Hasselbalch pH mismatch (${pStr} => ${expPh}): disagrees with stated ${hhClaim.subject} (${hhClaim.object}).`,
+                        clarifyingQuestion: `By the **Henderson–Hasselbalch Equation** ($\\text{pH} = \\text{p}K_a + \\log_{10}\\!\\frac{[\\text{A}^-]}{[\\text{HA}]}$), **${hhClaim.subject} = ${expPh}**, whereas sentence ${hhClaim.sentenceIndex} states **${hhClaim.object}** — should **${hhClaim.subject}** be **${expPh}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "henderson_hasselbalch_ph_conservation",
+                    question: `Closed-book Henderson-Hasselbalch buffer pH: Does stated ${hhClaim.subject} (${hhClaim.object}) equal ${expPh}?`,
+                    expected: `${expPh}`,
+                    actual: `${hhClaim.object}`,
+                    passed: hhOk,
+                });
+            }
+        }
+        // Wave 125a (#197): Ailamujia (2002) Distribution Mean Reconciliation (`E[X] = 1 / alpha`)!
+        const ailamujiaSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("AilamujiaSpec:") && c.status === "admitted");
+        for (const ails of ailamujiaSpecs) {
+            const alStr = ails.relation.slice("AilamujiaSpec:".length);
+            const expMean = Number(ails.numericValue.toFixed(4));
+            const ailClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bailamujia\s+mean\b/i.test(c.subject));
+            if (ailClaim) {
+                const ailOk = Math.abs(ailClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!ailOk) {
+                    quantErrors++;
+                    ailClaim.status = "quarantined";
+                    ailClaim.quarantineReason = `Violates Ailamujia distribution mean E[X] = ${expMean} (stated ${ailClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${ails.sentenceIndex} & ${ailClaim.sentenceIndex}`,
+                        detail: `Ailamujia mean mismatch (alpha=${alStr} => ${expMean}): disagrees with stated ${ailClaim.subject} (${ailClaim.object}).`,
+                        clarifyingQuestion: `For an **Ailamujia($\\alpha=${alStr}$) Distribution** ($E[X] = 1/\\alpha$), **${ailClaim.subject} = ${expMean}**, whereas sentence ${ailClaim.sentenceIndex} states **${ailClaim.object}** — should **${ailClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "ailamujia_distribution_mean_reconciliation",
+                    question: `Closed-book Ailamujia distribution mean: Does stated ${ailClaim.subject} (${ailClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${ailClaim.object}`,
+                    passed: ailOk,
+                });
+            }
+        }
+        // Wave 125b (#198): Beer–Lambert Spectrophotometric Absorbance Conservation (`A = epsilon * l * c`)!
+        const beerLambertSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("BeerLambertSpec:") && c.status === "admitted");
+        for (const bls of beerLambertSpecs) {
+            const pStr = bls.relation.slice("BeerLambertSpec:".length);
+            const expAbs = Number(bls.numericValue.toFixed(4));
+            const blClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\boptical\s+absorbance\b/i.test(c.subject));
+            if (blClaim) {
+                const blOk = Math.abs(blClaim.numericValue - expAbs) <= Math.max(0.01, 0.005 * expAbs);
+                if (!blOk) {
+                    quantErrors++;
+                    blClaim.status = "quarantined";
+                    blClaim.quarantineReason = `Violates Beer-Lambert optical absorbance A = ${expAbs} (stated ${blClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${bls.sentenceIndex} & ${blClaim.sentenceIndex}`,
+                        detail: `Beer-Lambert absorbance mismatch (${pStr} => ${expAbs}): disagrees with stated ${blClaim.subject} (${blClaim.object}).`,
+                        clarifyingQuestion: `By the **Beer–Lambert Spectrophotometric Law** ($A = \\varepsilon \\ell c$), **${blClaim.subject} = ${expAbs}**, whereas sentence ${blClaim.sentenceIndex} states **${blClaim.object}** — should **${blClaim.subject}** be **${expAbs}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "beer_lambert_absorbance_conservation",
+                    question: `Closed-book Beer-Lambert optical absorbance: Does stated ${blClaim.subject} (${blClaim.object}) equal ${expAbs}?`,
+                    expected: `${expAbs}`,
+                    actual: `${blClaim.object}`,
+                    passed: blOk,
+                });
+            }
+        }
+        // Wave 126a (#199): Suja (2017) Distribution Mean Reconciliation (`E[X] = (theta^4 + 120) / (theta * (theta^4 + 24))`)!
+        const sujaSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("SujaSpec:") && c.status === "admitted");
+        for (const sjs of sujaSpecs) {
+            const thStr = sjs.relation.slice("SujaSpec:".length);
+            const expMean = Number(sjs.numericValue.toFixed(4));
+            const sjClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bsuja\s+mean\b/i.test(c.subject));
+            if (sjClaim) {
+                const sjOk = Math.abs(sjClaim.numericValue - expMean) <= Math.max(0.002, 0.005 * expMean);
+                if (!sjOk) {
+                    quantErrors++;
+                    sjClaim.status = "quarantined";
+                    sjClaim.quarantineReason = `Violates Suja distribution mean E[X] = ${expMean} (stated ${sjClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${sjs.sentenceIndex} & ${sjClaim.sentenceIndex}`,
+                        detail: `Suja mean mismatch (theta=${thStr} => ${expMean}): disagrees with stated ${sjClaim.subject} (${sjClaim.object}).`,
+                        clarifyingQuestion: `For a **Suja($\\theta=${thStr}$) Distribution** ($E[X] = \\frac{\\theta^4 + 120}{\\theta(\\theta^4 + 24)}$), **${sjClaim.subject} = ${expMean}**, whereas sentence ${sjClaim.sentenceIndex} states **${sjClaim.object}** — should **${sjClaim.subject}** be **${expMean}**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "suja_distribution_mean_reconciliation",
+                    question: `Closed-book Suja distribution mean: Does stated ${sjClaim.subject} (${sjClaim.object}) equal ${expMean}?`,
+                    expected: `${expMean}`,
+                    actual: `${sjClaim.object}`,
+                    passed: sjOk,
+                });
+            }
+        }
+        // Wave 126b (#200 HISTORIC MILESTONE!): Hall Effect Transverse Voltage Conservation (`V_H = (R_H * I * B) / t` in mV)!
+        const hallSensorSpecs = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("HallSensorSpec:") && c.status === "admitted");
+        for (const hss of hallSensorSpecs) {
+            const pStr = hss.relation.slice("HallSensorSpec:".length);
+            const expMv = Number(hss.numericValue.toFixed(4));
+            const hsClaim = claims.find((c) => c.kind === "quantitative_binding" &&
+                c.relation === "HasQuantity" &&
+                c.status === "admitted" &&
+                typeof c.numericValue === "number" &&
+                /\bhall\s+transverse\s+voltage\b/i.test(c.subject));
+            if (hsClaim) {
+                const hsOk = Math.abs(hsClaim.numericValue - expMv) <= Math.max(0.05, 0.005 * expMv);
+                if (!hsOk) {
+                    quantErrors++;
+                    hsClaim.status = "quarantined";
+                    hsClaim.quarantineReason = `Violates Hall transverse voltage V_H = ${expMv} mV (stated ${hsClaim.object})`;
+                    gaps.push({
+                        kind: "quantitative_inconsistency",
+                        location: `Sentences ${hss.sentenceIndex} & ${hsClaim.sentenceIndex}`,
+                        detail: `Hall voltage mismatch (${pStr} => ${expMv} mV): disagrees with stated ${hsClaim.subject} (${hsClaim.object}).`,
+                        clarifyingQuestion: `By the **Hall Effect Transverse Voltage Law** ($V_H = \\frac{R_H I B}{t}$), **${hsClaim.subject} = ${expMv} mV**, whereas sentence ${hsClaim.sentenceIndex} states **${hsClaim.object}** — should **${hsClaim.subject}** be **${expMv} mV**?`,
+                    });
+                }
+                probes.push({
+                    id: `p_${++probeIdx}`,
+                    kind: "hall_effect_voltage_conservation",
+                    question: `Closed-book Hall transverse voltage: Does stated ${hsClaim.subject} (${hsClaim.object}) equal ${expMv} mV?`,
+                    expected: `${expMv} mV`,
+                    actual: `${hsClaim.object}`,
+                    passed: hsOk,
+                });
+            }
+        }
         // 2-State Ergodic Markov Chain Detailed-Balance Stationary Distribution (`pi_A * p_{AB} = pi_B * p_{BA}` => `pi_A = 100 * p_{BA} / (p_{AB} + p_{BA})`)!
         const mTransClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovTrans:") && c.status === "admitted" && typeof c.numericValue === "number");
         const mStatClaims = claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith("MarkovStat:") && c.status === "admitted" && typeof c.numericValue === "number");
@@ -13001,7 +13619,7 @@ export class EpistemicComprehensionEngine {
                 else if (qClaim.relation.startsWith("MarkovTrans:") || qClaim.relation.startsWith("MarkovStat:")) {
                     subjPattern = `(?:(?:the\\s+)?${escSubj})`;
                 }
-                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|accounts\\s+for|makes\\s+up|represents|takes|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
+                const corrRe = new RegExp(`${subjPattern}\\s+(?:is|equals|operates\\s+at|allocates|accounts\\s+for|makes\\s+up|represents|takes|runs\\s+at|draws|consumes|uses|should\\s+be|was\\s+actually)\\s+(\\$?-?\\d+(?:\\.\\d+)?\\s*(?:(?:bar|atm|psi|MPa|kPa|Pa|bytes|bits|bit|TiB|TB|GiB|GB|MiB|MB|KiB|KB|MWh|kWh|Wh|kJ\\/\\(kg\\*K\\)|kJ\\/kg\\*K|J\\/\\(kg\\*K\\)|J\\/kg\\*K|J\\/\\(kg\\*C\\)|J\\/kg\\*C|J\\/\\(g\\*K\\)|J\\/g\\*K|J\\/\\(g\\*C\\)|J\\/g\\*C|W\\/\\(m\\*K\\)|W\\/m\\*K|W\\/\\(m\\*C\\)|W\\/m\\*C|kW\\/m\\^2|kW\\/m2|mW\\/cm\\^2|mW\\/cm2|W\\/m\\^2|W\\/m2|m\\^2\\/s|m2\\/s|cm\\^2\\/s|cm2\\/s|mm\\^2\\/s|mm2\\/s|mmol\\/s|umol\\/s|µmol\\/s|mol\\/s|m3\\/h|L\\/min|L\\/hr|L\\/h|L\\/s|mL\\/min|mL\\/s|kg\\*m\\^2\\/s|kg\\*m2\\/s|kg·m²\\/s|N\\*m\\*s|J\\*s|kg\\*m\\^2|kg\\*m2|kg·m²|g\\*cm\\^2|g\\*cm2|kg\\*m\\/s|N\\*s|rad\\/s|rpm|deg|req\\/min|req\\/s|rps|teslas|tesla|gauss|mT|diopters|diopter|MBq|kBq|Bq|dB|MeV|keV|eV|MJ|kJ|J|GW|MW|kW|mW|W|kN\\/m|N\\/mm|N\\/cm|N\\/m|MN|kN|mN|N|kV|mV|V|mA|A|kohms|kohm|ohms|ohm|kΩ|Ω|pF|nF|uF|µF|mF|F|coulombs|coulomb|mC|uC|µC|henries|henry|mH|uH|µH|turns|turn|GHz|MHz|kHz|Hz|mmol\\/L|mol\\/L|moles|mole|mmol|mol|mM|µM|uM|kg\\/m3|g\\/cm3|kg\\/L|g\\/mL|cm\\/s\\^2|cm\\/s2|m\\/s\\^2|m\\/s2|km\\/s|km\\/h|m\\/s|cm\\/s|mm\\/s|kph|mph|hr|min|ms|h|s|mg|kg|g|t|mm\\^2|mm2|cm\\^2|cm2|m\\^2|m2|pm|nm|km|cm|mm|mi|m|L|mL|°C|C|K|B|M|k|%)(?!\\w))?)`, "i");
                 const cm = corrRe.exec(prompt);
                 if (cm) {
                     const newValStr = cm[1].trim();
@@ -13880,6 +14498,60 @@ export class EpistemicComprehensionEngine {
                         handled: true,
                         route: "comprehension:admitted_conjunctive_interlock_query",
                         answer: `**No** — by **conjunctive prerequisite elimination ($\\neg Q_i \\implies \\neg(\\bigwedge_j Q_j) \\implies \\neg P$)** over \`${latest.ingestionId}\`: **${askedSys}** requires ${allReqNames}, and ${failNames} is currently **offline/inactive**.`,
+                    };
+                }
+            }
+        }
+        // 2b-10b. Transitive Temporal Precedence Follow-Up QA ("Does Event_A occur before Event_C?", "Does Event_C happen after Event_A?")
+        const precQaM = /\b(?:does|do|must|did|will)\s+(.+?)\s+(?:(precede|(?:occur|happen|come|run|execute|start|begin|complete|finish|end)\s+before)|(follow|(?:occur|happen|come|run|execute|start|begin|complete|finish|end)\s+after))\s+([^?]+?)(?:\s+start|\s+begin)?\??$/i.exec(prompt.trim());
+        if (precQaM) {
+            const qSubj = normalizeEntity(precQaM[1]);
+            const asksBefore = Boolean(precQaM[2]);
+            const qObj = normalizeEntity(precQaM[4]);
+            const wantedEarlier = asksBefore ? qSubj : qObj;
+            const wantedLater = asksBefore ? qObj : qSubj;
+            const scopeClaims = latest.admittedClaims.some((c) => c.kind === "property_rel" && c.relation === "Precedes")
+                ? latest.admittedClaims
+                : allAdmitted;
+            const posPrec = scopeClaims.filter((c) => c.kind === "property_rel" && c.relation === "Precedes" && !c.negated);
+            if (posPrec.length > 0) {
+                const adj = new Map();
+                for (const pc of posPrec) {
+                    const arr = adj.get(pc.subject) || [];
+                    arr.push(pc.object);
+                    adj.set(pc.subject, arr);
+                }
+                const findPath = (src, dst) => {
+                    const q = [[src]];
+                    const seen = new Set([src]);
+                    while (q.length > 0) {
+                        const path = q.shift();
+                        const cur = path[path.length - 1];
+                        if (cur === dst && path.length >= 2)
+                            return path;
+                        for (const nxt of adj.get(cur) || []) {
+                            if (!seen.has(nxt)) {
+                                seen.add(nxt);
+                                q.push([...path, nxt]);
+                            }
+                        }
+                    }
+                    return null;
+                };
+                const fwdPath = findPath(wantedEarlier, wantedLater);
+                if (fwdPath) {
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_precedence_query",
+                        answer: `**Yes** — by **transitive temporal precedence** over \`${latest.ingestionId}\`: **${fwdPath.join(" $\\prec$ ")}**, so **${wantedEarlier}** strictly precedes **${wantedLater}**.`,
+                    };
+                }
+                const revPath = findPath(wantedLater, wantedEarlier);
+                if (revPath) {
+                    return {
+                        handled: true,
+                        route: "comprehension:admitted_precedence_query",
+                        answer: `**No** — according to \`${latest.ingestionId}\`, the opposite precedence chain holds (**${revPath.join(" $\\prec$ ")}**), so **${wantedLater}** precedes **${wantedEarlier}**.`,
                     };
                 }
             }
@@ -15215,6 +15887,73 @@ export class EpistemicComprehensionEngine {
                     handled: true,
                     route: "comprehension:admitted_chris_jerry_variance_query",
                     answer: `**Chris–Jerry Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Chris\\text{-}Jerry}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^2 + 16\\theta + 12}{\\theta^2(\\theta + 2)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 122a QA: Admitted Lindley Distribution Variance!
+        if (/\b(?<!x)lindley\s+variance\b/i.test(prompt)) {
+            const admLd = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("LindleySpec:"));
+            if (admLd) {
+                const th = Number(admLd.relation.slice("LindleySpec:".length));
+                const varVal = Number(((th * th + 4 * th + 2) / (th * th * Math.pow(th + 1, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_lindley_variance_query",
+                    answer: `**Lindley Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Lindley}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^2 + 4\\theta + 2}{\\theta^2(\\theta + 1)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 123a QA: Admitted Zeghdoudi Distribution Variance!
+        if (/\bzeghdoudi\s+variance\b/i.test(prompt)) {
+            const admZg = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("ZeghdoudiSpec:"));
+            if (admZg) {
+                const th = Number(admZg.relation.slice("ZeghdoudiSpec:".length));
+                const varVal = Number(((2 * (th * th + 6 * th + 6)) / (th * th * Math.pow(th + 2, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_zeghdoudi_variance_query",
+                    answer: `**Zeghdoudi Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Zeghdoudi}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{2(\\theta^2 + 6\\theta + 6)}{\\theta^2(\\theta + 2)^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 124a QA: Admitted XLindley Distribution Variance!
+        if (/\bxlindley\s+variance\b/i.test(prompt)) {
+            const admXl = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("XLindleySpec:"));
+            if (admXl) {
+                const th = Number(admXl.relation.slice("XLindleySpec:".length));
+                const num = Math.pow(th, 4) + 4 * Math.pow(th, 3) + 10 * th * th + 12 * th + 5;
+                const varVal = Number((num / (th * th * Math.pow(th + 1, 4))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_xlindley_variance_query",
+                    answer: `**XLindley Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{XLindley}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^4 + 4\\theta^3 + 10\\theta^2 + 12\\theta + 5}{\\theta^2(\\theta + 1)^4} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 125a QA: Admitted Ailamujia Distribution Variance!
+        if (/\bailamujia\s+variance\b/i.test(prompt)) {
+            const admAil = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("AilamujiaSpec:"));
+            if (admAil) {
+                const al = Number(admAil.relation.slice("AilamujiaSpec:".length));
+                const varVal = Number((1 / (2 * al * al)).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_ailamujia_variance_query",
+                    answer: `**Ailamujia Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Ailamujia}(\\alpha=${al})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{1}{2\\alpha^2} = ${varVal}$.`,
+                };
+            }
+        }
+        // Wave 126a QA: Admitted Suja Distribution Variance!
+        if (/\bsuja\s+variance\b/i.test(prompt)) {
+            const admSj = latest.admittedClaims.find((c) => c.kind === "quantitative_binding" && c.relation.startsWith("SujaSpec:"));
+            if (admSj) {
+                const th = Number(admSj.relation.slice("SujaSpec:".length));
+                const th4 = Math.pow(th, 4);
+                const varVal = Number(((th4 * th4 + 528 * th4 + 2880) / (th * th * Math.pow(th4 + 24, 2))).toFixed(4));
+                return {
+                    handled: true,
+                    route: "comprehension:admitted_suja_variance_query",
+                    answer: `**Suja Variance $\\operatorname{Var}(X) = ${varVal}$** — for $\\operatorname{Suja}(\\theta=${th})$ in \`${latest.ingestionId}\`, $\\operatorname{Var}(X) = \\frac{\\theta^8 + 528\\theta^4 + 2880}{\\theta^2(\\theta^4 + 24)^2} = ${varVal}$.`,
                 };
             }
         }

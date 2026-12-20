@@ -1127,6 +1127,102 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    // Wave 122: Hagen–Poiseuille Laminar Pipe Flow Rate (`Q = (pi * dP * r^4) / (8 * eta * L)`) Solver!
+    if (/\b(?:hagen[-\s]*poiseuille|poiseuille|laminar\s+(?:capillary|pipe|tube)\s+flow)\b/i.test(lo) && /\d/.test(prompt)) {
+        const rM = /\bradius\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const lM = /\blength\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*cm\b/i.exec(prompt);
+        const etaM = /\bviscosity\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*mpa\*s\b/i.exec(prompt);
+        const dpM = /\bpressure\s+drop\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*kpa\b/i.exec(prompt);
+        if (rM && lM && etaM && dpM) {
+            const rMm = Number(rM[1]);
+            const lCm = Number(lM[1]);
+            const etaMpas = Number(etaM[1]);
+            const dpKpa = Number(dpM[1]);
+            const qMls = ((Math.PI * (dpKpa * 1e3) * Math.pow(rMm * 1e-3, 4)) / (8 * (etaMpas * 1e-3) * (lCm * 1e-2))) * 1e6;
+            return {
+                handled: true,
+                route: "general:hagen_poiseuille_flow",
+                answer: `Analyzing **Hagen–Poiseuille Laminar Capillary Flow** ($r = ${rMm}\\text{ mm}$, $L = ${lCm}\\text{ cm}$, $\\eta = ${etaMpas}\\text{ mPa}\\cdot\\text{s}$, $\\Delta P = ${dpKpa}\\text{ kPa}$):\n\n` +
+                    `• **Volumetric Flow Rate ($Q = \\frac{\\pi \\Delta P r^4}{8 \\eta L}$):** $$Q = \\mathbf{${Number(qMls.toFixed(4))}\\text{ mL/s}}$$`,
+            };
+        }
+    }
+    // Wave 123: Stokes Creeping-Flow Terminal Settling Velocity (`v_t = 2*(rho_p - rho_f)*g*r^2 / (9*eta)`) Solver!
+    if (/\bstokes\b[\s\S]*\b(?:settling|terminal\s+velocity)\b/i.test(lo) && /\d/.test(prompt)) {
+        const rM = /\bradius\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const dMatches = [...prompt.matchAll(/\b(\d+(?:\.\d+)?)\s*kg\/m\^?3\b/gi)].map((m) => Number(m[1]));
+        const etaM = /\bviscosity\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        if (rM && dMatches.length >= 2 && etaM) {
+            const rMm = Number(rM[1]);
+            const [rhoP, rhoF] = dMatches[0] >= dMatches[1] ? [dMatches[0], dMatches[1]] : [dMatches[1], dMatches[0]];
+            const etaPas = Number(etaM[1]);
+            const vtMms = ((2 * (rhoP - rhoF) * 9.81 * Math.pow(rMm * 1e-3, 2)) / (9 * etaPas)) * 1e3;
+            return {
+                handled: true,
+                route: "general:stokes_terminal_velocity",
+                answer: `Analyzing **Stokes Creeping-Flow Settling** ($r = ${rMm}\\text{ mm}$, $\\rho_p = ${rhoP}\\text{ kg/m}^3$, $\\rho_f = ${rhoF}\\text{ kg/m}^3$, $\\eta = ${etaPas}\\text{ Pa}\\cdot\\text{s}$):\n\n` +
+                    `• **Terminal Settling Velocity ($v_t = \\frac{2(\\rho_p - \\rho_f) g r^2}{9\\eta}$):** $$v_t = \\mathbf{${Number(vtMms.toFixed(4))}\\text{ mm/s}}$$`,
+            };
+        }
+    }
+    // Wave 124: Henderson–Hasselbalch Buffer pH (`pH = pKa + log10([A-] / [HA])`) Solver!
+    if (/\b(?:henderson[-\s]*hasselbalch|buffer\s+ph)\b/i.test(lo) && /\bpka\b/i.test(lo)) {
+        const pkaM = /\bpka\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const baseM = /\b(?:conjugate\s+base|base)\s*(?:concentration)?\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*m?m\b/i.exec(prompt);
+        const acidM = /\b(?:weak\s+acid|acid)\s*(?:concentration)?\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*m?m\b/i.exec(prompt);
+        if (pkaM && baseM && acidM && Number(baseM[1]) > 0 && Number(acidM[1]) > 0) {
+            const pka = Number(pkaM[1]);
+            const cBase = Number(baseM[1]);
+            const cAcid = Number(acidM[1]);
+            const phVal = pka + Math.log10(cBase / cAcid);
+            return {
+                handled: true,
+                route: "general:henderson_hasselbalch_ph",
+                answer: `Analyzing **Henderson–Hasselbalch Buffer Equilibrium** ($\\text{p}K_a = ${pka}$, $[\\text{A}^-] = ${cBase}\\text{ M}$, $[\\text{HA}] = ${cAcid}\\text{ M}$):\n\n` +
+                    `• **Buffer pH ($\\text{pH} = \\text{p}K_a + \\log_{10}\\!\\frac{[\\text{A}^-]}{[\\text{HA}]}$):** $$\\text{pH} = \\mathbf{${Number(phVal.toFixed(4))}}$$`,
+            };
+        }
+    }
+    // Wave 125: Beer–Lambert Spectrophotometric Absorbance (`A = epsilon * l * c`) Solver!
+    if (/\b(?:beer[-\s]*lambert|molar\s+absorptivity|optical\s+absorbance)\b/i.test(lo) && /\d/.test(prompt)) {
+        const lM = /\bpath\s+length\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*cm\b/i.exec(prompt);
+        const cM = /\bconcentration\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const eM = /\babsorptivity\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*mm\^-1\*cm\^-1\b/i.exec(prompt);
+        if (lM && cM && eM) {
+            const pathCm = Number(lM[1]);
+            const concMm = Number(cM[1]);
+            const epsVal = Number(eM[1]);
+            const absVal = epsVal * pathCm * concMm;
+            const transPct = Math.pow(10, -absVal) * 100;
+            return {
+                handled: true,
+                route: "general:beer_lambert_absorbance",
+                answer: `Analyzing **Beer–Lambert Spectrophotometry** ($\\varepsilon = ${epsVal}\\text{ mM}^{-1}\\text{cm}^{-1}$, $\\ell = ${pathCm}\\text{ cm}$, $c = ${concMm}\\text{ mM}$):\n\n` +
+                    `• **Optical Absorbance ($A = \\varepsilon \\ell c$):** $$A = \\mathbf{${Number(absVal.toFixed(4))}}$$` +
+                    `\n• **Optical Transmittance ($T = 10^{-A}$):** **${Number(transPct.toFixed(3))}%**`,
+            };
+        }
+    }
+    // Wave 126: Hall Effect Transverse Voltage (`V_H = (R_H * I * B) / t`) Solver!
+    if (/\bhall\b[\s\S]*\b(?:hall\s+coefficient|transverse\s+voltage|hall\s+voltage)\b/i.test(lo) && /\d/.test(prompt)) {
+        const rhM = /\bhall\s+coefficient\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*cm\^?3\/c\b/i.exec(prompt);
+        const tM = /\bthickness\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const iM = /\bcurrent\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*ma\b/i.exec(prompt);
+        const bM = /\bmagnetic\s+field\s*(?:=|is|of)?\s*(\d+(?:\.\d+)?)\s*t\b/i.exec(prompt);
+        if (rhM && tM && iM && bM && Number(tM[1]) > 0) {
+            const rhCm3 = Number(rhM[1]);
+            const tMm = Number(tM[1]);
+            const iMa = Number(iM[1]);
+            const bTesla = Number(bM[1]);
+            const vhMv = (1e-3 * rhCm3 * iMa * bTesla) / tMm;
+            return {
+                handled: true,
+                route: "general:hall_effect_voltage",
+                answer: `Analyzing **Hall Effect Transverse Voltage** ($R_H = ${rhCm3}\\text{ cm}^3/\\text{C}$, $t = ${tMm}\\text{ mm}$, $I = ${iMa}\\text{ mA}$, $B = ${bTesla}\\text{ T}$):\n\n` +
+                    `• **Hall Transverse Voltage ($V_H = \\frac{R_H I B}{t}$):** $$V_H = \\mathbf{${Number(vhMv.toFixed(4))}\\text{ mV}}$$`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&

@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 17860;
+  const totalFamilies = 18800;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 190;
+    const kind = i % 200;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -2987,7 +2987,7 @@ async function main() {
           family: "chris_jerry_distribution_mean_and_repair",
         });
       }
-    } else {
+    } else if (kind === 189) {
       // 190. MOSFET Square-Law Saturation Drain Current Conservation
       const eng = new EpistemicComprehensionEngine();
       const passage = `An NMOS transistor with transconductance parameter 4 mA/V^2 and threshold voltage 1 V is biased at gate-source voltage 3 V. Drain saturation current is 14 mA.`;
@@ -3000,6 +3000,156 @@ async function main() {
             [`Drain saturation current is 8 mA`, r2.answer],
           ],
           family: "mosfet_saturation_current_and_repair",
+        });
+      }
+    } else if (kind === 190) {
+      // 191. Lindley Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Lindley distribution has rate 1. Lindley mean is 2.2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Lindley mean is 1.5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Lindley distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Lindley mean is 1.5`, r2.answer],
+          ],
+          family: "lindley_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 191) {
+      // 192. Hagen-Poiseuille Laminar Pipe Flow Rate Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A laminar capillary tube of radius 1 mm and length 10 cm carries fluid of viscosity 1 mPa*s under pressure drop 8 kPa. Volumetric flow rate is 48 mL/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Volumetric flow rate is 31.4159 mL/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Hagen-Poiseuille flow spec: ${passage}`, conciseReportReply(r1)],
+            [`Volumetric flow rate is 31.4159 mL/s`, r2.answer],
+          ],
+          family: "hagen_poiseuille_flow_and_repair",
+        });
+      }
+    } else if (kind === 192) {
+      // 193. Zeghdoudi Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Zeghdoudi distribution has rate 2. Zeghdoudi mean is 1.9.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Zeghdoudi mean is 1.25`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Zeghdoudi distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Zeghdoudi mean is 1.25`, r2.answer],
+          ],
+          family: "zeghdoudi_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 193) {
+      // 194. Stokes Terminal Settling Velocity Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A spherical particle of radius 1 mm and density 2500 kg/m3 settles in fluid of density 1000 kg/m3 and viscosity 0.327 Pa*s. Stokes settling velocity is 18 mm/s.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Stokes settling velocity is 10 mm/s`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Stokes settling spec: ${passage}`, conciseReportReply(r1)],
+            [`Stokes settling velocity is 10 mm/s`, r2.answer],
+          ],
+          family: "stokes_settling_velocity_and_repair",
+        });
+      }
+    } else if (kind === 194) {
+      // 195. XLindley Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An XLindley distribution has rate 1. XLindley mean is 2.4.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`XLindley mean is 1.5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this XLindley distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`XLindley mean is 1.5`, r2.answer],
+          ],
+          family: "xlindley_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 195) {
+      // 196. Henderson-Hasselbalch Buffer pH Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A chemical buffer has pKa 4.76 with conjugate base concentration 0.5 M and weak acid concentration 0.05 M. Buffer pH is 6.45.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Buffer pH is 5.76`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Henderson-Hasselbalch buffer spec: ${passage}`, conciseReportReply(r1)],
+            [`Buffer pH is 5.76`, r2.answer],
+          ],
+          family: "henderson_hasselbalch_ph_and_repair",
+        });
+      }
+    } else if (kind === 196) {
+      // 197. Ailamujia Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An Ailamujia distribution has rate 2. Ailamujia mean is 1.2.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Ailamujia mean is 0.5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Ailamujia distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Ailamujia mean is 0.5`, r2.answer],
+          ],
+          family: "ailamujia_distribution_mean_and_repair",
+        });
+      }
+    } else if (kind === 197) {
+      // 198. Beer-Lambert Spectrophotometric Absorbance Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `An optical cuvette of path length 2 cm holds chromophore concentration 0.05 mM with molar absorptivity 15 mM^-1*cm^-1. Optical absorbance is 2.8.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Optical absorbance is 1.5`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Beer-Lambert absorbance spec: ${passage}`, conciseReportReply(r1)],
+            [`Optical absorbance is 1.5`, r2.answer],
+          ],
+          family: "beer_lambert_absorbance_and_repair",
+        });
+      }
+    } else if (kind === 198) {
+      // 199. Suja Lifetime Distribution Mean + Variance QA
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A Suja distribution has rate 2. Suja mean is 2.4.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Suja mean is 1.7`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Suja distribution spec: ${passage}`, conciseReportReply(r1)],
+            [`Suja mean is 1.7`, r2.answer],
+          ],
+          family: "suja_distribution_mean_and_repair",
+        });
+      }
+    } else {
+      // 200. HISTORIC MILESTONE: Hall Effect Transverse Voltage Conservation
+      const eng = new EpistemicComprehensionEngine();
+      const passage = `A semiconductor Hall sensor with Hall coefficient 400 cm^3/C and thickness 0.2 mm carries current 25 mA in magnetic field 0.8 T. Hall transverse voltage is 65 mV.`;
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(`Hall transverse voltage is 40 mV`);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this Hall effect sensor spec: ${passage}`, conciseReportReply(r1)],
+            [`Hall transverse voltage is 40 mV`, r2.answer],
+          ],
+          family: "hall_effect_voltage_and_repair",
         });
       }
     }

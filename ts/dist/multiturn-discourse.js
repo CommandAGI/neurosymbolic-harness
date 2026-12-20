@@ -6211,7 +6211,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5du. Machine Learning / Reasoning RL: DeepSeek-R1 `GRPO` (Group Relative Policy Optimization) vs. `PPO`!
-    if (!/(?:\bdapo\b|\bdr\.?\s*grpo\b|\bclip[-\s]*higher\b|\brloo\b|\bvapo\b)/i.test(lo) && (/\bgrpo\b|\bgroup\s+relative\s+policy\s+optimization\b/i.test(lo))) {
+    if (!/(?:\bdapo\b|\bdr\.?\s*grpo\b|\bclip[-\s]*higher\b|\brloo\b|\bvapo\b|\bdeepseek[-\s]*r1[-\s]*zero\b|\br1[-\s]*zero\b)/i.test(lo) && (/\bgrpo\b|\bgroup\s+relative\s+policy\s+optimization\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:ml_grpo_vs_ppo_reasoning_rl",
@@ -8287,7 +8287,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5fh. Vector Search Indexing: `HNSW` (Hierarchical Navigable Small World) vs. `IVF-PQ` (Inverted File + Product Quantization)!
-    if (!/(?:\bdiskann\b|\bvamana\b|\bqdrant\b|\bfilterable\s+hnsw\b)/i.test(lo) && /\bhnsw\b[\s\S]*\b(?:ivf[-\s]*pq|product\s+quantization|ivf|recall|ram|memory)/i.test(lo)) {
+    if (!/(?:\bdiskann\b|\bvamana\b|\bqdrant\b|\bfilterable\s+hnsw\b|\bweaviate\b)/i.test(lo) && /\bhnsw\b[\s\S]*\b(?:ivf[-\s]*pq|product\s+quantization|ivf|recall|ram|memory)/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:db_hnsw_vs_ivf_pq_vector_indexing",
@@ -9654,7 +9654,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5gi. Columnar & Search Bitmap Compression: `Roaring Bitmaps` (16-Bit High/Low Hybrid Containers) vs. Uncompressed Bitsets & `WAH`!
-    if (/\broaring\s+bitmaps?\b/i.test(lo) && !/\b(?:roaringbitmaplite|roaring_jaccard|python|class|def|write|implement)\b/i.test(lo)) {
+    if (/\broaring\s+bitmaps?\b/i.test(lo) && !/\b(?:roaringbitmaplite|roaring_jaccard|weaviate|meilisearch|python|class|def|write|implement)\b/i.test(lo)) {
         return {
             handled: true,
             route: "discourse:data_roaring_bitmaps_hybrid_containers",
@@ -10290,7 +10290,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5gx. Database Join Algorithms: `Yannakakis` Acyclic Semijoin Reduction & `Worst-Case Optimal Joins` (`WCOJ` / `Leapfrog Triejoin`)!
-    if (/\byannakakis\b|\bworst[-\s]*case\s+optimal\s+joins?\b|\bwcoj\b|\bleapfrog\s+triejoin\b/i.test(lo)) {
+    if (!/(?:\bkuzudb\b|\bkuzu\b)/i.test(lo) && (/\byannakakis\b|\bworst[-\s]*case\s+optimal\s+joins?\b|\bwcoj\b|\bleapfrog\s+triejoin\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:db_yannakakis_and_wcoj_leapfrog_triejoin",
@@ -15711,7 +15711,7 @@ export function tryMultiTurnDiscourse(opts) {
         };
     }
     // 5geay. Wave 89: Subquadratic Long-Convolution Hybrids: `StripedHyena` & `Evo` (Implicit FFT Long Convolutions + Input-Dependent Gating)!
-    if (/\bstripedhyena\b|\bhyena\s+hierarchy\b|\bevo\b[\s\S]*\bstripedhyena\b/i.test(lo)) {
+    if (!/(?:\bevo\s*2\b|\bstripedhyena\s*2\b)/i.test(lo) && (/\bstripedhyena\b|\bhyena\s+hierarchy\b|\bevo\b[\s\S]*\bstripedhyena\b/i.test(lo))) {
         return {
             handled: true,
             route: "discourse:ml_stripedhyena_fft_long_convolution_hybrid",
@@ -22576,6 +22576,745 @@ export function tryMultiTurnDiscourse(opts) {
                 "1. **Frozen Shared Kaiming Matrices $(A, B)$ + Per-Layer Diagonal Scaling Vectors $(b, d)$:**\n" +
                 "   - Instead of storing trainable $B_l \\in \\mathbb{R}^{d \\times r}$ and $A_l \\in \\mathbb{R}^{r \\times d}$ at every layer $l$, `VeRA` regenerates untrainable shared random matrices $A, B$ on-the-fly from a **single 64-bit PRNG seed** and trains *only* two tiny 1D vectors $d_l \\in \\mathbb{R}^r$ (initialized to $d_{\\text{init}}$) and $b_l \\in \\mathbb{R}^d$ (initialized to $0$ so $\\Delta W_0 = 0$!): $$h = W_0 x + \\Lambda_{b_l} B \\Lambda_{d_l} A x$$\n" +
                 "   - Even at high rank $r = 256\\text{–}1024$ (far richer subspace coverage than rank-8 `LoRA`!), trainable parameters per layer are just $d + r$ scalars, and after training $\\Delta W_l = \\Lambda_{b_l} B \\Lambda_{d_l} A$ folds straight into $W_0$!",
+        };
+    }
+    // ── Wave 122: Multi-Turn Haeupler–Sen–Tarjan `WAVLTree` -> `wavl_range_sum(tree, lo, hi)` + Linux `fprobe`, `KuzuDB` WCOJ & `Transfusion` ──
+    const priorWavlCode = latestCode && /\bclass WAVLTree\b/.test(latestCode.code) ? latestCode.code : null;
+    const wavlBaseCode = [
+        "class _WAVLNode:",
+        "    __slots__ = ('key', 'val', 'rank', 'left', 'right')",
+        "    def __init__(self, key: int, val: int) -> None:",
+        "        self.key = key",
+        "        self.val = val",
+        "        self.rank = 0",
+        "        self.left: _WAVLNode | None = None",
+        "        self.right: _WAVLNode | None = None",
+        "",
+        "class WAVLTree:",
+        "    \"\"\"Haeupler-Sen-Tarjan Weak AVL Tree enforcing rank differences in {1, 2}.\"\"\"",
+        "    def __init__(self) -> None:",
+        "        self.root: _WAVLNode | None = None",
+        "",
+        "    @staticmethod",
+        "    def _rk(n: _WAVLNode | None) -> int:",
+        "        return -1 if n is None else n.rank",
+        "",
+        "    @staticmethod",
+        "    def _rot_right(y: _WAVLNode) -> _WAVLNode:",
+        "        x = y.left",
+        "        assert x is not None",
+        "        y.left = x.right",
+        "        x.right = y",
+        "        return x",
+        "",
+        "    @staticmethod",
+        "    def _rot_left(x: _WAVLNode) -> _WAVLNode:",
+        "        y = x.right",
+        "        assert y is not None",
+        "        x.right = y.left",
+        "        y.left = x",
+        "        return y",
+        "",
+        "    def _insert(self, node: _WAVLNode | None, key: int, val: int) -> _WAVLNode:",
+        "        if node is None:",
+        "            return _WAVLNode(key, val)",
+        "        if key == node.key:",
+        "            node.val = val",
+        "            return node",
+        "        if key < node.key:",
+        "            node.left = self._insert(node.left, key, val)",
+        "        else:",
+        "            node.right = self._insert(node.right, key, val)",
+        "        dl = node.rank - self._rk(node.left)",
+        "        dr = node.rank - self._rk(node.right)",
+        "        if dl == 0 and dr == 1:",
+        "            node.rank += 1",
+        "        elif dl == 1 and dr == 0:",
+        "            node.rank += 1",
+        "        elif dl == 0 and dr == 2:",
+        "            lc = node.left",
+        "            assert lc is not None",
+        "            if lc.rank - self._rk(lc.left) == 1:",
+        "                node.rank -= 1",
+        "                node = self._rot_right(node)",
+        "            else:",
+        "                rc = lc.right",
+        "                assert rc is not None",
+        "                lc.rank -= 1",
+        "                node.rank -= 1",
+        "                rc.rank += 1",
+        "                node.left = self._rot_left(lc)",
+        "                node = self._rot_right(node)",
+        "        elif dl == 2 and dr == 0:",
+        "            rc = node.right",
+        "            assert rc is not None",
+        "            if rc.rank - self._rk(rc.right) == 1:",
+        "                node.rank -= 1",
+        "                node = self._rot_left(node)",
+        "            else:",
+        "                lc = rc.left",
+        "                assert lc is not None",
+        "                rc.rank -= 1",
+        "                node.rank -= 1",
+        "                lc.rank += 1",
+        "                node.right = self._rot_right(rc)",
+        "                node = self._rot_left(node)",
+        "        return node",
+        "",
+        "    def insert(self, key: int, val: int) -> None:",
+        "        self.root = self._insert(self.root, key, val)",
+        "",
+        "    def get(self, key: int) -> int | None:",
+        "        cur = self.root",
+        "        while cur is not None:",
+        "            if key == cur.key:",
+        "                return cur.val",
+        "            cur = cur.left if key < cur.key else cur.right",
+        "        return None",
+    ].join("\n");
+    if (/\bwavl_range_sum\b/i.test(lo) && (priorWavlCode || /\bwavl/i.test(lo))) {
+        const base = priorWavlCode || wavlBaseCode;
+        const ext = [
+            "def wavl_range_sum(tree: WAVLTree, lo_key: int, hi_key: int) -> int:",
+            "    def _rec(n: _WAVLNode | None) -> int:",
+            "        if n is None:",
+            "            return 0",
+            "        if n.key < lo_key:",
+            "            return _rec(n.right)",
+            "        if n.key > hi_key:",
+            "            return _rec(n.left)",
+            "        return n.val + _rec(n.left) + _rec(n.right)",
+            "    return _rec(tree.root)",
+        ].join("\n");
+        const full = `${base}\n\n${ext}`;
+        const verify = [
+            full,
+            "t = WAVLTree()",
+            "for k, v in [(10, 100), (20, 200), (30, 300), (40, 400), (50, 500)]:",
+            "    t.insert(k, v)",
+            "assert wavl_range_sum(t, 15, 45) == 900",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_wavl_range_sum",
+            pythonCodeToVerify: verify,
+            answer: "Extended Haeupler–Sen–Tarjan's **`WAVLTree`** with **`wavl_range_sum(tree, lo_key, hi_key)`**, pruning out-of-range subtrees in $O(\\log n + k)$ time:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bwavltree\b|\bwavl\s+tree\b[\s\S]*\b(?:python|insert|rank|haeupler)/i.test(lo)) {
+        const verify = [
+            wavlBaseCode,
+            "t = WAVLTree()",
+            "for i in range(1, 32):",
+            "    t.insert(i, i * 10)",
+            "assert t.get(17) == 170 and t.root is not None and t.root.rank <= 6",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_haeupler_sen_tarjan_wavl_tree",
+            pythonCodeToVerify: verify,
+            answer: "Here is Haeupler, Sen & Tarjan's **`WAVLTree`** (Weak AVL Tree, *ACM TALG 2015*), unifying AVL height optimality (pure insertions produce an exact AVL tree of height $\\le 1.44 \\log_2 n$) with Red-Black $O(1)$ worst-case rebalancing rotations by permitting rank differences in $\\{1, 2\\}$:\n\n```python\n" +
+                wavlBaseCode +
+                "\n```",
+        };
+    }
+    if (/\bfprobe\b[\s\S]*\b(?:ftrace|kretprobe|trampoline|multi|entry|exit)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_fprobe_ftrace_multi_function_entry_exit",
+            answer: "Linux **`fprobe`** (`CONFIG_FPROBE`, Masami Hiramatsu, Linux 5.18+) replaces per-symbol **`kprobe`/`kretprobe` software breakpoints** with a single **`ftrace`-backed multi-function entry/exit trampoline** powering `BPF_LINK_TYPE_KPROBE_MULTI`:\n\n" +
+                "1. **Why Attach/Detach of 5,000 `kretprobe`s Took Seconds:**\n" +
+                "   - Classic `kprobe_multi` prior to `fprobe` registered each probed kernel symbol individually, triggering thousands of sequential RCU synchronization / text-patching cycles, while `kretprobe` hijacked return addresses via per-probe instance pools.\n" +
+                "2. **Batched `ftrace_set_filter_ips()` + `rethook` Shadow Return Stack:**\n" +
+                "   - `fprobe` patches all $N$ target function `__fentry__` NOP call sites in **one batched `ftrace` text-poke transaction** ($>100\\times$ faster attach!) and pairs entry callbacks with **`rethook`** per-task shadow return frames so a single eBPF program traces entry + return latency across thousands of kernel functions at direct-call speed!",
+        };
+    }
+    if (/\bkuzudb\b|\bkuzu\b[\s\S]*\b(?:wcoj|worst[-\s]*case\s+optimal|factorized|csr|cypher)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_kuzudb_factorized_wcoj_and_csr_graph_engine",
+            answer: "**`KuzuDB`** achieves orders-of-magnitude faster analytical Cypher graph queries (triangle/clique motif joins and variable-length traversals) than pointer-chasing OLTP graph databases through two core relational-graph techniques:\n\n" +
+                "1. **Disk-Backed Compressed Sparse Row (`CSR`) + Multi-Version Node/Rel Column Groups:**\n" +
+                "   - Dense sequential 0-indexed internal node offsets let `CSR` adjacency lists map directly to contiguous column chunks without secondary B-tree index lookups.\n" +
+                "2. **Worst-Case Optimal Joins (`WCOJ` Multiway Adjacency Intersection) + Factorized Vectors:**\n" +
+                "   - Binary pairwise joins on a cyclic triangle `(a)->(b)->(c)->(a)` over $m$ edges materialize $O(m^2)$ open wedges before filtering, whereas `KuzuDB` intersects sorted `N(a)` and `N(b)` `CSR` lists in **$O(m^{3/2})$ AGM-bound optimal time** while storing independent many-to-many branches as **factorized unflattened vector groups** to avoid Cartesian tuple explosion!",
+        };
+    }
+    if (/\bmoma\b[\s\S]*\b(?:modality|early[-\s]*fusion|chameleon|expert)|\bmixture[-\s]*of[-\s]*modality[-\s]*experts\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_moma_mixture_of_modality_experts_early_fusion",
+            answer: "Meta's **`MoMa` (`Mixture-of-Modality-Experts`, Lin et al., 2024)** scales **`Chameleon`-style early-fusion multimodal pretraining** at **$3.7\\times$ higher FLOP efficiency** by partitioning sparse FFN & depthwise-attention capacity into **modality-disjoint expert pools**:\n\n" +
+                "1. **Why Dense Early-Fusion Transformers Waste Capacity & Destabilize Norms:**\n" +
+                "   - Interleaving discrete VQ image tokens and BPE text tokens inside one dense FFN forces every parameter to compromise between high-frequency spatial patch statistics and abstract syntactic composition (causingbf16 logit norm blowups requiring `QK-Norm` + `z-loss`).\n" +
+                "2. **Deterministic Modality Pre-Gating + Learned Intra-Modality Top-$k$ MoE:**\n" +
+                "   - `MoMa` first deterministically dispatches each token by its known modality tag (`text` vs `image`) into dedicated **modality-specific expert groups** (zero cross-modality routing collapse!) and then applies learned top-$k$ expert choice *within* each modality group!",
+        };
+    }
+    // ── Wave 123: Multi-Turn Gila–Goodrich–Tarjan `ZipZipTree` -> `zipzip_kth_smallest(tree, k)` + Linux `uprobe_multi`, `Meilisearch` & `DeepSeek-R1-Zero` ──
+    const priorZzCode = latestCode && /\bclass ZipZipTree\b/.test(latestCode.code) ? latestCode.code : null;
+    const zzBaseCode = [
+        "class _ZZNode:",
+        "    __slots__ = ('key', 'r1', 'r2', 'left', 'right', 'size')",
+        "    def __init__(self, key: int, r1: int, r2: int) -> None:",
+        "        self.key = key",
+        "        self.r1 = r1",
+        "        self.r2 = r2",
+        "        self.left: _ZZNode | None = None",
+        "        self.right: _ZZNode | None = None",
+        "        self.size = 1",
+        "",
+        "class ZipZipTree:",
+        "    \"\"\"Gila-Goodrich-Tarjan Zip-Zip Tree with lexicographic (Geometric, Uniform) rank pairs.\"\"\"",
+        "    def __init__(self, seed: int = 7) -> None:",
+        "        self._state = seed",
+        "        self.root: _ZZNode | None = None",
+        "",
+        "    def _rand(self) -> int:",
+        "        self._state = (self._state * 1103515245 + 12345) & 0x7FFFFFFF",
+        "        return self._state",
+        "",
+        "    def _sample_ranks(self, n_est: int = 64) -> tuple[int, int]:",
+        "        r1 = 0",
+        "        while (self._rand() & 1) == 1 and r1 < 30:",
+        "            r1 += 1",
+        "        r2 = self._rand() % max(16, n_est * n_est)",
+        "        return (r1, r2)",
+        "",
+        "    @staticmethod",
+        "    def _pull(n: _ZZNode | None) -> None:",
+        "        if n is not None:",
+        "            ls = 0 if n.left is None else n.left.size",
+        "            rs = 0 if n.right is None else n.right.size",
+        "            n.size = 1 + ls + rs",
+        "",
+        "    @staticmethod",
+        "    def _unzip(cur: _ZZNode | None, key: int) -> tuple[_ZZNode | None, _ZZNode | None]:",
+        "        if cur is None:",
+        "            return (None, None)",
+        "        if cur.key < key:",
+        "            lt, rt = ZipZipTree._unzip(cur.right, key)",
+        "            cur.right = lt",
+        "            ZipZipTree._pull(cur)",
+        "            return (cur, rt)",
+        "        lt, rt = ZipZipTree._unzip(cur.left, key)",
+        "        cur.left = rt",
+        "        ZipZipTree._pull(cur)",
+        "        return (lt, cur)",
+        "",
+        "    def _ins(self, cur: _ZZNode | None, x: _ZZNode) -> _ZZNode:",
+        "        if cur is None:",
+        "            return x",
+        "        if x.key == cur.key:",
+        "            return cur",
+        "        xr, cr = (x.r1, x.r2), (cur.r1, cur.r2)",
+        "        if xr > cr or (xr == cr and x.key < cur.key):",
+        "            x.left, x.right = self._unzip(cur, x.key)",
+        "            self._pull(x)",
+        "            return x",
+        "        if x.key < cur.key:",
+        "            cur.left = self._ins(cur.left, x)",
+        "        else:",
+        "            cur.right = self._ins(cur.right, x)",
+        "        self._pull(cur)",
+        "        return cur",
+        "",
+        "    def insert(self, key: int) -> None:",
+        "        r1, r2 = self._sample_ranks(1 + (0 if self.root is None else self.root.size))",
+        "        self.root = self._ins(self.root, _ZZNode(key, r1, r2))",
+        "",
+        "    def contains(self, key: int) -> bool:",
+        "        cur = self.root",
+        "        while cur is not None:",
+        "            if key == cur.key:",
+        "                return True",
+        "            cur = cur.left if key < cur.key else cur.right",
+        "        return False",
+    ].join("\n");
+    if (/\bzipzip_kth_smallest\b/i.test(lo) && (priorZzCode || /\bzipzip/i.test(lo))) {
+        const base = priorZzCode || zzBaseCode;
+        const ext = [
+            "def zipzip_kth_smallest(tree: ZipZipTree, k: int) -> int:",
+            "    cur = tree.root",
+            "    while cur is not None:",
+            "        ls = 0 if cur.left is None else cur.left.size",
+            "        if k == ls:",
+            "            return cur.key",
+            "        if k < ls:",
+            "            cur = cur.left",
+            "        else:",
+            "            k -= ls + 1",
+            "            cur = cur.right",
+            "    raise IndexError('k out of range')",
+        ].join("\n");
+        const full = `${base}\n\n${ext}`;
+        const verify = [
+            full,
+            "zz = ZipZipTree(seed=13)",
+            "for x in [42, 10, 27, 5, 19, 88]:",
+            "    zz.insert(x)",
+            "assert [zipzip_kth_smallest(zz, i) for i in range(6)] == [5, 10, 19, 27, 42, 88]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_zipzip_kth_smallest",
+            pythonCodeToVerify: verify,
+            answer: "Extended **`ZipZipTree`** with 0-indexed **`zipzip_kth_smallest(tree, k)`** using augmented `size` counts in $O(\\log n)$ expected depth:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bzipziptree\b|\bzip[-\s]*zip\s+tree\b[\s\S]*\b(?:python|insert|unzip|rank)/i.test(lo)) {
+        const verify = [
+            zzBaseCode,
+            "zz = ZipZipTree(seed=99)",
+            "for v in range(25):",
+            "    zz.insert(v * 3)",
+            "assert zz.contains(36) and not zz.contains(37) and zz.root is not None and zz.root.size == 25",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_gila_goodrich_tarjan_zip_zip_tree",
+            pythonCodeToVerify: verify,
+            answer: "Here is Gila, Goodrich & Tarjan's **`ZipZipTree`** (*WADS 2023*), fixing `ZipTree`'s $1.5 \\log_2 n$ left-leaning rank-tie asymmetry by pairing a $\\text{Geom}(1/2)$ rank $r_1$ with a tiny $O(\\log \\log n)$-bit secondary tie-breaker $r_2$ — restoring **history-independent Treap balance ($1.39 \\log_2 n$ depth)** using just $O(\\log \\log n)$ rank bits per node:\n\n```python\n" +
+                zzBaseCode +
+                "\n```",
+        };
+    }
+    if (/\buprobe_multi\b|\bbpf_link_type_uprobe_multi\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_uprobe_multi_batch_usdt_attachment",
+            answer: "Linux **`uprobe_multi` (`BPF_LINK_TYPE_UPROBE_MULTI`, Jiri Olsa, Linux 6.6+)** eliminates the multi-second `perf_event_open()` bottleneck when attaching eBPF uprobes/USDT probes to thousands of C++/Rust/Go user-space functions:\n\n" +
+                "1. **Why Legacy Per-Symbol `uprobe` Attachment Exhausted FDs & `mmap_lock`:**\n" +
+                "   - Instrumenting $20{,}000$ functions in a shared library previously required $20{,}000$ separate `perf_event_open` + `BPF_PROG_ATTACH` syscalls, $20{,}000$ file descriptors, and $20{,}000$ VMA rbtree walks.\n" +
+                "2. **Single `bpf_link_create` Array (`offsets[]`, `ref_ctr_offsets[]`, `cookies[]`):**\n" +
+                "   - `uprobe_multi` passes all file offsets and per-symbol 64-bit `bpf_get_attach_cookie()` IDs in **one single `bpf(BPF_LINK_CREATE)` syscall** consuming **one FD**, sorting offsets once and installing all `int3` breakpoints across matching VMAs in a single batched pass!",
+        };
+    }
+    if (/\bmeilisearch\b[\s\S]*\b(?:lmdb|fst|roaring|prefix|typo|bucket\s+sort)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_meilisearch_lmdb_fst_and_roaring_bucket_ranking",
+            answer: "**`Meilisearch` (`milli` engine)** delivers **sub-15ms search-as-you-type prefix + Levenshtein typo tolerance** by combining **`LMDB` zero-copy `mmap` B+trees**, **Finite-State Transducers (`FST`)**, and **`RoaringBitmap` cascading bucket sort**:\n\n" +
+                "1. **Levenshtein Automaton $\\cap$ `FST` Lexicon + Precomputed Prefix Bitmaps:**\n" +
+                "   - Instead of scoring millions of documents with floating-point BM25 first, `milli` intersects a deterministic Parametric Levenshtein DFA ($d \\le 2$) against a compact byte-level `FST` dictionary (plus pre-materialized `RoaringBitmap`s for hot 1–2 char prefixes) to fetch candidate document ID sets directly from `LMDB`.\n" +
+                "2. **Lazy Cascading Criterion Bucket Sort (`words` $\\to$ `typo` $\\to$ `proximity` $\\to$ `attribute`):**\n" +
+                "   - Candidate `RoaringBitmap`s are partitioned lazily through ordered tie-breaking buckets — refining *only* the top bucket until `limit` (e.g. 20 hits) is filled, avoiding sorting the remaining 99.9% of matching documents!",
+        };
+    }
+    if (/\bdeepseek[-\s]*r1[-\s]*zero\b|\br1[-\s]*zero\b[\s\S]*\b(?:aha\s+moment|self[-\s]*verification|pure\s+rl|grpo)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_deepseek_r1_zero_emergent_reflection_from_pure_rlvr",
+            answer: "**`DeepSeek-R1-Zero` (DeepSeek-AI, Jan 2025)** demonstrated that **test-time self-verification, backtracking, and dynamic thinking-budget allocation emerge spontaneously from pure RL with Verifiable Rewards (`RLVR`)** on a base LLM with **zero supervised Chain-of-Thought (`SFT`) warmup**:\n\n" +
+                "1. **Rule-Based Binary Accuracy + Format Rewards Only (Zero Neural PRM Hacking):**\n" +
+                "   - Trained directly on `DeepSeek-V3-Base` via `GRPO` using *only* deterministic math/code/logic verifiers (avoiding neural Process Reward Model reward-hacking), AIME 2024 Pass@1 jumped from `15.6%` to `71.0%` (`86.7%` majority vote).\n" +
+                "2. **Spontaneous CoT Length Scaling & the `'Aha Moment'`:**\n" +
+                "   - Without any prompt or dataset supervision teaching reflection, intermediate `<think>` traces grew organically to thousands of tokens on hard problems as the policy discovered that re-evaluating intermediate algebra and revising dead-end assumptions increased expected terminal verifier reward!",
+        };
+    }
+    // ── Wave 124: Multi-Turn Gambin–Malinowski `RandomizedMeldableHeap` -> `rmh_merge_k_sorted(lists)` + Linux `sched_numa_balancing`, `Quickwit` & `Sana` ──
+    const priorRmhCode = latestCode && /\bclass RandomizedMeldableHeap\b/.test(latestCode.code) ? latestCode.code : null;
+    const rmhBaseCode = [
+        "class _RMHNode:",
+        "    __slots__ = ('key', 'left', 'right')",
+        "    def __init__(self, key: int) -> None:",
+        "        self.key = key",
+        "        self.left: _RMHNode | None = None",
+        "        self.right: _RMHNode | None = None",
+        "",
+        "class RandomizedMeldableHeap:",
+        "    \"\"\"Gambin-Malinowski (1998) metadata-free O(log n) coin-flip meldable min-heap.\"\"\"",
+        "    def __init__(self, seed: int = 31) -> None:",
+        "        self._state = seed",
+        "        self.root: _RMHNode | None = None",
+        "        self.size = 0",
+        "",
+        "    def _coin(self) -> int:",
+        "        self._state = (self._state * 1664525 + 1013904223) & 0xFFFFFFFF",
+        "        return (self._state >> 16) & 1",
+        "",
+        "    def _meld(self, h1: _RMHNode | None, h2: _RMHNode | None) -> _RMHNode | None:",
+        "        if h1 is None:",
+        "            return h2",
+        "        if h2 is None:",
+        "            return h1",
+        "        if h1.key > h2.key:",
+        "            h1, h2 = h2, h1",
+        "        if self._coin() == 0:",
+        "            h1.left = self._meld(h1.left, h2)",
+        "        else:",
+        "            h1.right = self._meld(h1.right, h2)",
+        "        return h1",
+        "",
+        "    def push(self, key: int) -> None:",
+        "        self.root = self._meld(self.root, _RMHNode(key))",
+        "        self.size += 1",
+        "",
+        "    def meld_with(self, other: 'RandomizedMeldableHeap') -> None:",
+        "        self.root = self._meld(self.root, other.root)",
+        "        self.size += other.size",
+        "        other.root = None",
+        "        other.size = 0",
+        "",
+        "    def pop_min(self) -> int:",
+        "        if self.root is None:",
+        "            raise IndexError('pop from empty RandomizedMeldableHeap')",
+        "        res = self.root.key",
+        "        self.root = self._meld(self.root.left, self.root.right)",
+        "        self.size -= 1",
+        "        return res",
+    ].join("\n");
+    if (/\brmh_merge_k_sorted\b/i.test(lo) && (priorRmhCode || /\brandomizedmeldableheap\b/i.test(lo))) {
+        const base = priorRmhCode || rmhBaseCode;
+        const ext = [
+            "def rmh_merge_k_sorted(lists: list[list[int]]) -> list[int]:",
+            "    acc = RandomizedMeldableHeap(seed=17)",
+            "    for seq in lists:",
+            "        h = RandomizedMeldableHeap(seed=29)",
+            "        for x in seq:",
+            "            h.push(x)",
+            "        acc.meld_with(h)",
+            "    return [acc.pop_min() for _ in range(acc.size)]",
+        ].join("\n");
+        const full = `${base}\n\n${ext}`;
+        const verify = [
+            full,
+            "assert rmh_merge_k_sorted([[9, 3, 1], [8, 2], [7, 5, 4, 6]]) == [1, 2, 3, 4, 5, 6, 7, 8, 9]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_rmh_merge_k_sorted",
+            pythonCodeToVerify: verify,
+            answer: "Extended **`RandomizedMeldableHeap`** with **`rmh_merge_k_sorted(lists)`** melding sub-heaps in $O(\\log n)$ expected coin-flip steps per operation:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\brandomizedmeldableheap\b|\brandomized\s+meldable\s+heap\b[\s\S]*\b(?:python|meld|coin|gambin)/i.test(lo)) {
+        const verify = [
+            rmhBaseCode,
+            "h = RandomizedMeldableHeap()",
+            "for v in [14, 3, 29, 1, 8]:",
+            "    h.push(v)",
+            "assert [h.pop_min() for _ in range(5)] == [1, 3, 8, 14, 29]",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_gambin_malinowski_randomized_meldable_heap",
+            pythonCodeToVerify: verify,
+            answer: "Here is Gambin & Malinowski's **`RandomizedMeldableHeap`** (1998), achieving **$O(\\log n)$ expected `meld`, `push`, and `pop_min`** with **zero per-node balance/rank/NPL metadata** because a random left/right walk down any $n$-node binary tree hits `None` in $\\le \\log_2(n + 1)$ expected steps by Jensen's inequality:\n\n```python\n" +
+                rmhBaseCode +
+                "\n```",
+        };
+    }
+    if (/\bnuma_balancing\b|\bsched_numa_balancing\b|\bprot_none\b[\s\S]*\bnuma\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_sched_numa_balancing_prot_none_faults",
+            answer: "Linux **Automatic NUMA Balancing (`kernel.numa_balancing`)** co-locates threads and their working-set pages on the same NUMA socket without application annotations via periodic **`PROT_NONE` hint faults** and a **two-fault ping-pong damper**:\n\n" +
+                "1. **Periodic PTE `PROT_NONE` Scanning:**\n" +
+                "   - A task-work scanner walks chunks of a process's VMAs and clears read/write permissions (`pte_mknone`), turning the next CPU touch into a lightweight minor **NUMA hint page fault (`do_numa_page`)** that records which NUMA node's CPU actually accessed the physical page frame.\n" +
+                "2. **Two-Stage `last_cpupid` Filter Against False-Sharing Ping-Pong:**\n" +
+                "   - Rather than migrating a page immediately on a single remote touch (which would thrash shared pages back and forth across UPI/Infinity-Fabric links!), Linux stores `(nid, pid)` inside `page->flags` / `_last_cpupid` and migrates the 4 KiB / THP page *only* when **two consecutive hint faults** originate from the same remote NUMA node, while simultaneously grouping cooperating threads into `numa_group`s!",
+        };
+    }
+    if (/\bquickwit\b[\s\S]*\b(?:s3|object\s+storage|split\s+footer|hotcache|stateless|tantivy)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_quickwit_stateless_s3_inverted_index_hotcache",
+            answer: "**`Quickwit`** executes sub-second full-text & log search directly against **S3 / cloud object storage** with **stateless compute nodes (zero local SSD index replicas)** by restructuring `Tantivy` segments into immutable **`.split` archives with a `Hotcache` footer**:\n\n" +
+                "1. **64 KiB `Hotcache` Footer (1 Round-Trip Metadata Open):**\n" +
+                "   - Opening a standard Lucene/Tantivy index over S3 normally takes 15+ sequential HTTP requests (`segments_N`, `.fnm`, `.tii`, `.fdm`). Quickwit packs the term-dictionary FST index + byte-offset directory into a tiny **split footer (`Hotcache`)** cached in searcher RAM on first open.\n" +
+                "2. **Coalesced Byte-Range `GET`s:**\n" +
+                "   - For any boolean/BM25 query, the searcher consults the `Hotcache` FST in 0 S3 calls to compute exact byte ranges of matching posting lists & fast-fields, merges adjacent ranges within a coalescing gap, and fires **1–2 parallel HTTP `Range` requests** per split!",
+        };
+    }
+    if (/\bsana\b[\s\S]*\b(?:dc[-\s]*ae|linear\s+attention|linear\s+dit|32x|diffusion)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_sana_dcae_32x_and_relu_linear_attention_dit",
+            answer: "NVIDIA's **`Sana` (Xie et al., 2024/2025)** synthesizes **$4096 \\times 4096$ 4K images in under a second on a laptop GPU ($>100\\times$ faster than `Flux`/`SD3`)** by attacking the $O(N^2)$ token count of Diffusion Transformers (`DiT`) from both ends:\n\n" +
+                "1. **`DC-AE` ($32\\times$ Deep Compression Autoencoder with `1x` Patchify):**\n" +
+                "   - Standard `SDXL`/`Flux` VAEs compress spatially by $8\\times$ and then apply a $2\\times$ DiT patchify ($16\\times$ total $\\implies 65{,}536$ tokens at 4K). `DC-AE` uses residual space-to-channel downsampling to compress images **$32\\times$ directly into high-channel latents** with zero DiT patchify (`patch_size = 1`), cutting 4K token count by **$4\\times$** ($16{,}384$ tokens) with crisp reconstruction!\n" +
+                "2. **`ReLU` Kernel Linear Attention + `Mix-FFN` Depthwise $3\\times 3$ Conv:**\n" +
+                "   - Replacing $O(N^2)$ softmax self-attention with associative **`ReLU(Q) (ReLU(K)^T V)` $O(N d^2)$ Linear Attention** paired with a $3\\times 3$ depthwise convolution inside `Mix-FFN` restores local spatial detail at strictly linear 4K scaling!",
+        };
+    }
+    // ── Wave 125: Multi-Turn Metwally–Agrawal–El Abbadi `SpaceSavingSummary` -> `spacesaving_guaranteed_heavy_hitters` + Linux `PR_SET_VMA_ANON_NAME`, `FalkorDB` & `Evo 2` ──
+    const priorSpaceSavCode = latestCode && /\bclass SpaceSavingSummary\b/.test(latestCode.code) ? latestCode.code : null;
+    const ssBaseCode = [
+        "class SpaceSavingSummary:",
+        "    \"\"\"Metwally-Agrawal-El Abbadi (2005) k-counter heavy-hitter summary with exact overestimation error.\"\"\"",
+        "    def __init__(self, k: int) -> None:",
+        "        if k <= 0:",
+        "            raise ValueError('k must be positive')",
+        "        self.k = k",
+        "        self.total = 0",
+        "        self.counts: dict[str, int] = {}",
+        "        self.errors: dict[str, int] = {}",
+        "",
+        "    def add(self, item: str, weight: int = 1) -> None:",
+        "        self.total += weight",
+        "        if item in self.counts:",
+        "            self.counts[item] += weight",
+        "            return",
+        "        if len(self.counts) < self.k:",
+        "            self.counts[item] = weight",
+        "            self.errors[item] = 0",
+        "            return",
+        "        victim = min(self.counts, key=lambda x: (self.counts[x], x))",
+        "        min_c = self.counts.pop(victim)",
+        "        self.errors.pop(victim)",
+        "        self.counts[item] = min_c + weight",
+        "        self.errors[item] = min_c",
+        "",
+        "    def bounds(self, item: str) -> tuple[int, int]:",
+        "        if item in self.counts:",
+        "            est = self.counts[item]",
+        "            return (est - self.errors[item], est)",
+        "        min_c = min(self.counts.values()) if len(self.counts) == self.k else 0",
+        "        return (0, min_c)",
+    ].join("\n");
+    if (/\bspacesaving_guaranteed_heavy_hitters\b/i.test(lo) && (priorSpaceSavCode || /\bspacesavingsummary\b/i.test(lo))) {
+        const base = priorSpaceSavCode || ssBaseCode;
+        const ext = [
+            "def spacesaving_guaranteed_heavy_hitters(ss: SpaceSavingSummary, min_true_count: int) -> list[str]:",
+            "    \"\"\"Return items Certified to have true frequency >= min_true_count (est - err >= min_true_count).\"\"\"",
+            "    out = [it for it, est in ss.counts.items() if est - ss.errors[it] >= min_true_count]",
+            "    out.sort(key=lambda it: (-ss.counts[it], it))",
+            "    return out",
+        ].join("\n");
+        const full = `${base}\n\n${ext}`;
+        const verify = [
+            full,
+            "ss = SpaceSavingSummary(3)",
+            "for tok in ['a']*6 + ['b']*4 + ['c']*2 + ['d']*1 + ['e']*1:",
+            "    ss.add(tok)",
+            "assert spacesaving_guaranteed_heavy_hitters(ss, 4) == ['a', 'b']",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_spacesaving_guaranteed_heavy_hitters",
+            pythonCodeToVerify: verify,
+            answer: "Extended **`SpaceSavingSummary`** with **`spacesaving_guaranteed_heavy_hitters(ss, min_true_count)`**, certifying zero false positives via the deterministic lower bound $\\hat{f}_i - \\varepsilon_i \\ge \\text{threshold}$:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bspacesavingsummary\b|\bspace[-\s]*saving\b[\s\S]*\b(?:python|heavy[-\s]*hitter|metwally|error)/i.test(lo)) {
+        const verify = [
+            ssBaseCode,
+            "ss = SpaceSavingSummary(2)",
+            "for x in ['x', 'x', 'x', 'y', 'y', 'z']:",
+            "    ss.add(x)",
+            "lo_b, hi_b = ss.bounds('x')",
+            "assert lo_b <= 3 <= hi_b",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_metwally_spacesaving_heavy_hitters",
+            pythonCodeToVerify: verify,
+            answer: "Here is Metwally, Agrawal & El Abbadi's **`SpaceSavingSummary`** (*ICDT 2005*), tracking both estimated count $\\hat{f}_i$ and eviction baseline $\\varepsilon_i = \\min_{j} \\hat{f}_j$ so every item satisfies the exact deterministic sandwich $\\hat{f}_i - \\varepsilon_i \\le f_i \\le \\hat{f}_i$ with $\\varepsilon_i \\le N/k$:\n\n```python\n" +
+                ssBaseCode +
+                "\n```",
+        };
+    }
+    if (/\bpr_set_vma_anon_name\b|\bpr_set_vma\b[\s\S]*\b(?:anon|smaps|maps|allocator)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_pr_set_vma_anon_name_heap_telemetry",
+            answer: "Linux **`prctl(PR_SET_VMA, PR_SET_VMA_ANON_NAME, addr, len, name)`** (`CONFIG_ANON_VMA_NAME`, upstreamed from Android into Linux 5.17+) solves the opaque `[anon]` memory-attribution problem in `jemalloc`/`scudo`/JIT runtimes:\n\n" +
+                "1. **Attaching Refcounted `anon_vma_name` Labels Without Breaking VMA Merging:**\n" +
+                "   - Custom allocators (`jemalloc`, `Scudo`, V8/JVM JIT code caches, PyTorch CUDA/CPU caching allocators) allocate dozens of anonymous `mmap(MAP_PRIVATE | MAP_ANONYMOUS)` arenas that previously appeared as indistinguishable blank ranges in `/proc/<pid>/maps` and `smaps_rollup`.\n" +
+                "2. **Refcounted Kernel String Sharing & Adjacent VMA Merge Rules:**\n" +
+                "   - Calling `prctl(PR_SET_VMA, PR_SET_VMA_ANON_NAME, ...)` tags the VMA as `[anon:<name>]` in `/proc/pid/smaps`; adjacent anonymous VMAs with **identical refcounted `anon_vma_name`s still coalesce automatically**, giving zero-overhead RSS/PSS breakdown per subsystem in production!",
+        };
+    }
+    if (/\bfalkordb\b[\s\S]*\b(?:graphblas|semiring|sparse\s+matrix|spgemm|cypher)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_falkordb_graphblas_semiring_sparse_matrix_cypher",
+            answer: "**`FalkorDB`** (successor to `RedisGraph`) compiles **OpenCypher graph pattern queries into `SuiteSparse:GraphBLAS` sparse linear-algebra operations** instead of recursive pointer-chasing iterators:\n\n" +
+                "1. **Per-Label Hypersparse / CSC/CSR Adjacency Matrices:**\n" +
+                "   - Each relationship type `R` is stored as a compressed sparse boolean/typed matrix $A_R \\in \\{0,1\\}^{|V| \\times |V|}$, and vertex frontier sets are sparse vectors $v$.\n" +
+                "2. **Algebraic Semiring `SpMV` & `SpGEMM` (`Lor.Land`, `Min.Plus`):**\n" +
+                "   - Multi-hop Cypher patterns `(u)-[:KNOWS]->(x)-[:BOUGHT]->(p)` execute as vectorized **`v^T A_{\\text{KNOWS}} A_{\\text{BOUGHT}}` (`SpMV` / `SpGEMM`)** over custom **GraphBLAS semirings** (`ANY_PAIR_BOOL` for reachability with early-exit masking, `MIN_PLUS` for shortest paths, `PLUS_TIMES` for path counting) — saturating SIMD caches without random heap pointer stalls!",
+        };
+    }
+    if (/\bevo\s*2\b[\s\S]*\b(?:stripedhyena|hyena|1m|genom)|stripedhyena\s*2\b/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_evo2_stripedhyena2_multi_hybrid_genomic_architecture",
+            answer: "Arc Institute's **`Evo 2` (`StripedHyena 2`, Brixi et al., Feb 2025)** models **single-nucleotide-resolution DNA/RNA/protein sequences up to `1,000,000` base pairs (`1M` context)** across 9.3 trillion nucleotides by interleaving **three multi-scale convolutional `Hyena` operators (`SE`, `MR`, `LI`)** with sparse **`Rotary GQA` layers**:\n\n" +
+                "1. **Multi-Hybrid Short, Medium & Long Implicit Convolutions (`SE` $\\to$ `MR` $\\to$ `LI`):**\n" +
+                "   - Pure Transformers hit an $O(L^2)$ wall at $L = 10^6$ single-nucleotide tokens, while BPE k-mer tokenization blurs single-base splice sites and point mutations (`SNPs`). `StripedHyena 2` cascades **Short Explicit (`SE`, ~7-bp local motifs)**, **Medium Regularized (`MR`, ~128-bp exon/promoter spans via modal state-space filters)**, and **Long Implicit (`LI`, FFT-convolved chromosome-scale enhancer-promoter interactions)** operators.\n" +
+                "2. **1-in-4 Interleaved `GQA` Anchors:**\n" +
+                "   - Placing full `RoPE` Grouped-Query Attention on roughly every 8th–12th layer preserves exact content-addressable associative copying across 1M base pairs at a fraction of full-attention KV memory and FLOPs!",
+        };
+    }
+    // ── Wave 126 (#200 Milestone!): Multi-Turn Brodal–Okasaki `BrodalOkasakiQueue` -> `boq_drain_top_k(q, k)` + Linux `Bcachefs`, `Weaviate` & `JetMoE` ──
+    const priorBoqCode = latestCode && /\bclass BrodalOkasakiQueue\b/.test(latestCode.code) ? latestCode.code : null;
+    const boqBaseCode = [
+        "class _BONode:",
+        "    __slots__ = ('key', 'rank', 'children')",
+        "    def __init__(self, key: int, rank: int = 0, children: tuple['_BONode', ...] = ()) -> None:",
+        "        self.key = key",
+        "        self.rank = rank",
+        "        self.children = children",
+        "",
+        "class BrodalOkasakiQueue:",
+        "    \"\"\"Persistent Skew-Binomial / Brodal-Okasaki O(1) insert & find_min, O(log n) delete_min queue.\"\"\"",
+        "    def __init__(self, min_key: int | None = None, trees: tuple[_BONode, ...] = ()) -> None:",
+        "        self.min_key = min_key",
+        "        self.trees = trees",
+        "",
+        "    @staticmethod",
+        "    def _link(t1: _BONode, t2: _BONode) -> _BONode:",
+        "        if t1.key <= t2.key:",
+        "            return _BONode(t1.key, t1.rank + 1, (t2,) + t1.children)",
+        "        return _BONode(t2.key, t2.rank + 1, (t1,) + t2.children)",
+        "",
+        "    @staticmethod",
+        "    def _skew_link(x: int, t1: _BONode, t2: _BONode) -> _BONode:",
+        "        if x <= t1.key and x <= t2.key:",
+        "            return _BONode(x, t1.rank + 1, (t1, t2))",
+        "        if t1.key <= t2.key:",
+        "            return _BONode(t1.key, t1.rank + 1, (_BONode(x, 0), t2) + t1.children)",
+        "        return _BONode(t2.key, t2.rank + 1, (_BONode(x, 0), t1) + t2.children)",
+        "",
+        "    @staticmethod",
+        "    def _ins_tree(t: _BONode, ts: list[_BONode]) -> list[_BONode]:",
+        "        out = list(ts)",
+        "        cur = t",
+        "        while out and cur.rank == out[0].rank:",
+        "            cur = BrodalOkasakiQueue._link(cur, out.pop(0))",
+        "        return [cur] + out",
+        "",
+        "    def insert(self, x: int) -> 'BrodalOkasakiQueue':",
+        "        if self.min_key is None:",
+        "            return BrodalOkasakiQueue(x, ())",
+        "        hi = max(self.min_key, x)",
+        "        lo_k = min(self.min_key, x)",
+        "        ts = list(self.trees)",
+        "        if len(ts) >= 2 and ts[0].rank == ts[1].rank:",
+        "            nt = self._skew_link(hi, ts[0], ts[1])",
+        "            next_ts = (nt,) + tuple(ts[2:])",
+        "        else:",
+        "            next_ts = (_BONode(hi, 0),) + self.trees",
+        "        return BrodalOkasakiQueue(lo_k, next_ts)",
+        "",
+        "    def find_min(self) -> int:",
+        "        if self.min_key is None:",
+        "            raise IndexError('empty BrodalOkasakiQueue')",
+        "        return self.min_key",
+        "",
+        "    def delete_min(self) -> tuple[int, 'BrodalOkasakiQueue']:",
+        "        if self.min_key is None:",
+        "            raise IndexError('empty BrodalOkasakiQueue')",
+        "        ans = self.min_key",
+        "        if not self.trees:",
+        "            return (ans, BrodalOkasakiQueue())",
+        "        ts = list(self.trees)",
+        "        best_i = min(range(len(ts)), key=lambda i: ts[i].key)",
+        "        best = ts.pop(best_i)",
+        "        rem: list[_BONode] = []",
+        "        for t in sorted(ts, key=lambda n: n.rank):",
+        "            rem = self._ins_tree(t, rem)",
+        "        rem.sort(key=lambda n: n.rank)",
+        "        q = BrodalOkasakiQueue(best.key, tuple(rem))",
+        "        for ch in best.children:",
+        "            if ch.rank == 0:",
+        "                q = q.insert(ch.key)",
+        "            else:",
+        "                merged = self._ins_tree(ch, list(q.trees))",
+        "                merged.sort(key=lambda n: n.rank)",
+        "                q = BrodalOkasakiQueue(q.min_key, tuple(merged))",
+        "        return (ans, q)",
+    ].join("\n");
+    if (/\bboq_drain_top_k\b/i.test(lo) && (priorBoqCode || /\bbrodalokasaki/i.test(lo))) {
+        const base = priorBoqCode || boqBaseCode;
+        const ext = [
+            "def boq_drain_top_k(q: BrodalOkasakiQueue, k: int) -> tuple[list[int], BrodalOkasakiQueue]:",
+            "    out: list[int] = []",
+            "    cur = q",
+            "    for _ in range(k):",
+            "        if cur.min_key is None:",
+            "            break",
+            "        val, cur = cur.delete_min()",
+            "        out.append(val)",
+            "    return (out, cur)",
+        ].join("\n");
+        const full = `${base}\n\n${ext}`;
+        const verify = [
+            full,
+            "q = BrodalOkasakiQueue()",
+            "for v in [18, 4, 29, 2, 11, 7]:",
+            "    q = q.insert(v)",
+            "top3, q_after = boq_drain_top_k(q, 3)",
+            "assert top3 == [2, 4, 7] and q.find_min() == 2 and q_after.find_min() == 11",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_multiturn_boq_drain_top_k",
+            pythonCodeToVerify: verify,
+            answer: "Extended **`BrodalOkasakiQueue`** with persistent **`boq_drain_top_k(q, k)`**, preserving full persistence on the original queue `q` while extracting the $k$ smallest keys in $O(k \\log n)$ worst-case time:\n\n```python\n" +
+                full +
+                "\n```",
+        };
+    }
+    if (/\bbrodalokasaki(?:queue)?\b|\bbrodal[-\s]*okasaki\b[\s\S]*\b(?:python|queue|heap|skew|insert)/i.test(lo)) {
+        const verify = [
+            boqBaseCode,
+            "q = BrodalOkasakiQueue()",
+            "for v in [9, 3, 15, 1, 6]:",
+            "    q = q.insert(v)",
+            "m1, q2 = q.delete_min()",
+            "assert m1 == 1 and q2.find_min() == 3 and q.find_min() == 1",
+        ].join("\n");
+        return {
+            handled: true,
+            route: "discourse:code_brodal_okasaki_optimal_persistent_queue",
+            pythonCodeToVerify: verify,
+            answer: "Here is Brodal & Okasaki's **`BrodalOkasakiQueue`** (*JFP 1996*), achieving **$O(1)$ worst-case persistent `insert` and `find_min`** and **$O(\\log n)$ worst-case `delete_min`** via bootstrapped global-root caching + skew-binary `_skew_link` carry elimination:\n\n```python\n" +
+                boqBaseCode +
+                "\n```",
+        };
+    }
+    if (/\bbcachefs\b[\s\S]*\b(?:cow|copy[-\s]*on[-\s]*write|tier|bucket|foreground|background|erasure)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:systems_linux_bcachefs_cow_btree_tiering_and_erasure_coding",
+            answer: "Linux **`bcachefs` (Kent Overstreet)** unifies a **Copy-on-Write (`CoW`) extent filesystem** with **native NVMe/HDD multi-device caching/tiering and bucket-striped erasure coding** around a high-throughput log-structured B-tree:\n\n" +
+                "1. **Large Multi-Node Log-Structured B-Tree + In-Memory Write Buffer:**\n" +
+                "   - Rather than rewriting 16 KiB B-tree leaves on every metadata touch (`Btrfs`), `bcachefs` uses large $256\\text{ KiB}$ B-tree nodes written as append-only interior logs plus an async **B-tree write buffer** that batches extent/inode key mutations before flushing.\n" +
+                "2. **`foreground_target` / `background_target` / `promote_target` Bucket Tiers & Erasure Coding:**\n" +
+                "   - Every device is partitioned into fixed-size allocation **buckets**; bursts land at NVMe speed on `foreground_target`, reads promote hot extents to `promote_target`, and background `copygc`/rebalance streams cold buckets into Reed–Solomon **erasure-coded (`EC`) full-bucket stripes** on `background_target` HDDs/QLC without RAID-5 write-hole corruption!",
+        };
+    }
+    if (/\bweaviate\b[\s\S]*\b(?:roaring|pre[-\s]*filter|acorn|hnsw|sweeping)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:db_weaviate_roaring_bitmap_prefiltered_hnsw_sweeping",
+            answer: "**`Weaviate`** avoids the recall collapse of post-filtered `HNSW` on selective `WHERE` predicates by combining **inverted-index `RoaringBitmap` allow-lists** with **adaptive pre-filtered `HNSW` graph sweeping + flat-scan crossover**:\n\n" +
+                "1. **Why Post-Filtering Fails & Naive Pre-Filtering Disconnects `HNSW`:**\n" +
+                "   - Post-filtering top-$k$ ANN hits returns empty results when a predicate matches $0.5\\%$ of rows, whereas skipping disallowed nodes during `HNSW` beam traversal disconnects sparse neighborhood bridges.\n" +
+                "2. **`RoaringBitmap` Allow-List + Adaptive `flatSearchCutoff`:**\n" +
+                "   - Weaviate evaluates boolean/range filters first into a compressed **`RoaringBitmap` allow-list**; if cardinality falls below `flatSearchCutoff` (e.g. $\\le 40{,}000$ vectors), it runs an exact SIMD distance scan over only the bitmap IDs, and above the cutoff it traverses `HNSW` **still expanding through non-matching hub neighbors** while admitting *only* bitmap-allowed IDs into the top-$k$ result heap!",
+        };
+    }
+    if (/\bjetmoe\b[\s\S]*\b(?:smoa|smoe|attention|mixture[-\s]*of[-\s]*experts|dropless)/i.test(lo)) {
+        return {
+            handled: true,
+            route: "discourse:ml_jetmoe_joint_sparse_attention_and_ffn_experts",
+            answer: "**`JetMoE` (Shen et al., MIT / MyShell, 2024)** pushes conditional compute beyond FFN-only `Mixtral`-style MoEs by sparsifying **both Self-Attention projections (`SMoA`) and Feed-Forward blocks (`SMoE`)** with **dropless `MegaBlocks` block-sparse GEMMs**:\n\n" +
+                "1. **`SMoA` (Sparse Mixture of Attention Heads) + Shared KV Projection:**\n" +
+                "   - Dense attention accounts for 30–45% of active FLOPs in standard MoE LLMs. `SMoA` routes each token to top-$k$ query/output attention experts while sharing compact $K, V$ projections across experts — slashing active attention parameters and keeping inference KV-cache size as small as GQA!\n" +
+                "2. **Dropless Block-Sparse Training Under `$100K` Compute Budget:**\n" +
+                "   - Pairing `SMoA` + `SMoE` (`2.2B` active of `8B` total parameters) with capacity-factor-free dropless routing + auxiliary load-balance & z-loss matched `LLaMA2-7B` on under `$100K` of public H100 training compute!",
         };
     }
     return null;

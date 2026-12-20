@@ -3,7 +3,7 @@
   "id": "E-BRIDGE-PENDULUM-01",
   "hypothesis": "A calibrated cross-resolution linearized pendulum bridge matches AGM elliptic-integral periods within 0.5% inside its guard and automatically refines to nonlinear AGM/RK4 outside the guard with zero silent errors.",
   "status": "completed",
-  "code_revision": "935d75d",
+  "code_revision": "de2cd05",
   "baseline_ids": [
     "unguarded_small_angle",
     "always_rk4_reference",
@@ -22,10 +22,10 @@
     "learned_params": 6417608,
     "library_bytes": 47250,
     "train_tokens": null,
-    "wall_ms": 26.55,
-    "peak_bytes": 895877120,
+    "wall_ms": 30.29,
+    "peak_bytes": 571981824,
     "energy_j": null,
-    "inference_flops_estimated": 11513905459
+    "inference_flops_estimated": 10528187802
   },
   "metrics": {
     "regime_accuracy": 1,

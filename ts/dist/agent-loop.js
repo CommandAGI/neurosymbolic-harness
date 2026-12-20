@@ -1734,6 +1734,40 @@ export async function runWorkspaceAgentTurn(params) {
         }
         const isIncrementalRemove = hasRemoveVerb && !hasAddVerb;
         const isIncrementalAdd = hasAddVerb && !hasRemoveVerb;
+        const edaUpdateValM = existingDoc && !hasRemoveVerb && !hasAddVerb
+            ? /\b(?:change|set|update|modify|replace)\s+(?:the\s+)?(?:value\s+of\s+)?([CRLSUJQ]\d+)\b(?:\s+value)?\s+(?:to|with|=)\s+([0-9]+(?:\.[0-9]+)?\s*(?:[pnuμmkMG]?(?:F|H|ohm|ohms|Ω|V|A|Hz)|[kMG]Ω?|[pnuμm]F|[nuμm]H))\b/i.exec(text)
+            : null;
+        if (existingDoc && edaUpdateValM) {
+            const targetDes = edaUpdateValM[1].toUpperCase();
+            const newVal = edaUpdateValM[2].replace(/\s+/g, "");
+            const comp = existingDoc.components.find((c) => c.designator.toUpperCase() === targetDes || c.id.toUpperCase() === targetDes);
+            if (comp) {
+                const oldVal = comp.value || "";
+                if (oldVal && comp.label.toLowerCase().includes(oldVal.toLowerCase())) {
+                    comp.label = comp.label.replace(new RegExp(oldVal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), newVal);
+                }
+                else if (!comp.label.toLowerCase().includes(newVal.toLowerCase())) {
+                    comp.label = `${newVal} ${comp.label.replace(/^[0-9]+(?:\.[0-9]+)?[a-zA-ZΩ]+\s+/, "")}`;
+                }
+                comp.value = newVal;
+                workspaces.writeFile(chatId, target, `${JSON.stringify(existingDoc, null, 2)}\n`, "DICK", `Updated ${comp.designator} to ${newVal} in ${target}`);
+                steps.push({
+                    tool: "eda_coedit",
+                    args: { path: target, op: "update_value", designator: comp.designator, oldValue: oldVal, newValue: newVal },
+                    ok: true,
+                    summary: `Updated ${comp.designator} (${oldVal || "unset"} -> ${newVal}) in ${target}`,
+                    path: target,
+                });
+                return {
+                    handled: true,
+                    answer: `Updated **${comp.designator}** from \`${oldVal || "unset"}\` to **\`${newVal}\`** (**${comp.label}**) in **${existingDoc.name}** (\`${target}\`: **${existingDoc.components.length} components**, **${existingDoc.nets.length} nets** preserved).`,
+                    steps,
+                    touchedFiles: [target],
+                    focusedFile: target,
+                    traceLines,
+                };
+            }
+        }
         if (existingDoc && isIncrementalRemove) {
             const rmDesTokens = new Set([...text.matchAll(/\b([CRLSUJQ]\d+)\b/gi)].map((m) => m[1].toLowerCase()));
             const removeLabels = new Set(matchedCatalog.map((m) => m.label.toLowerCase()));
@@ -2090,6 +2124,10 @@ export async function runWorkspaceAgentTurn(params) {
             const quotedRm = [...text.matchAll(/[`"']([^`"'\r\n]{2,64})[`"']/g)]
                 .map((m) => m[1].trim())
                 .find((s) => !/\.vse\.json$/i.test(s));
+            const unquotedLabelM = !quotedRm && !ordM && !numM
+                ? /\b(?:remove|delete)\s+(?:the\s+)?([a-zA-Z0-9][a-zA-Z0-9 _-]{1,48}?)\s+clip\b/i.exec(text)
+                : null;
+            const unquotedName = unquotedLabelM?.[1]?.trim().toLowerCase() || "";
             let rmIdx = vse.clips.length - 1;
             if (quotedRm) {
                 const hitIdx = vse.clips.findIndex((c) => c.label.toLowerCase() === quotedRm.toLowerCase());
@@ -2101,6 +2139,11 @@ export async function runWorkspaceAgentTurn(params) {
             }
             else if (numM) {
                 rmIdx = Math.max(0, Math.min(vse.clips.length - 1, parseInt(numM[1], 10) - 1));
+            }
+            else if (unquotedName && !/^(?:first|second|third|fourth|last|a|an)$/i.test(unquotedName)) {
+                const hitIdx = vse.clips.findIndex((c) => c.label.toLowerCase() === unquotedName || c.label.toLowerCase().includes(unquotedName));
+                if (hitIdx >= 0)
+                    rmIdx = hitIdx;
             }
             const [rm] = vse.clips.splice(rmIdx, 1);
             let cursorSec = 0;
@@ -2344,12 +2387,13 @@ export async function runWorkspaceAgentTurn(params) {
         }
     }
     // ── 5. Interactive Checklist (`checklist.md` or explicit `<name>.md`) ──
-    const explicitChecklistMdM = /\b(?:checklist|todo\s+list|task\s+list|check\s+off|uncheck|mark\b[\s\S]{1,80}?\b(?:done|complete|completed|checked))\b[\s\S]*?\b([a-zA-Z0-9_.-]+\.md)\b/i.exec(text) ||
+    const explicitChecklistMdM = /\b([a-zA-Z0-9_.-]*checklist[a-zA-Z0-9_.-]*\.md)\b/i.exec(text) ||
+        /\b(?:checklist|todo\s+list|task\s+list|check\s+off|uncheck|mark\b[\s\S]{1,80}?\b(?:done|complete|completed|checked))\b[\s\S]*?\b([a-zA-Z0-9_.-]+\.md)\b/i.exec(text) ||
         /\b([a-zA-Z0-9_.-]+\.md)\b[\s\S]*?\b(?:checklist|check\s+off|uncheck|mark\b[\s\S]{1,80}?\b(?:done|complete|completed|checked))\b/i.exec(text);
     const activeChecklist = (explicitChecklistMdM ? explicitChecklistMdM[1] : null) || findTarget("checklist");
     const wantsChecklist = /\b(checklist|todo\s+list|task\s+list)\b/i.test(lo) ||
         (Boolean(activeChecklist) &&
-            /\b(check\s+off|uncheck|mark\b[\s\S]{1,80}?\b(?:done|complete|completed|checked)|complete\s+item|add\s+(?:task|item|to\s+checklist))\b/i.test(lo));
+            /\b(check\s+off|uncheck|mark\b[\s\S]{1,80}?\b(?:done|complete|completed|checked|unchecked)|complete\s+item|add\s+(?:task|item|to\s+checklist))\b/i.test(lo));
     if (wantsChecklist) {
         let target = activeChecklist;
         if (!target || !files.some((f) => f.path === target)) {
@@ -2381,10 +2425,10 @@ export async function runWorkspaceAgentTurn(params) {
         const creationText = compoundToggleM ? text.slice(0, compoundToggleM.index).trim() : text;
         const trailingToggleSeg = compoundToggleM ? compoundToggleM[1].trim() : "";
         const checkVerbM = !compoundToggleM
-            ? /\b(check\s+off|mark\s+done|mark\s+.+?\s+(?:as\s+)?(?:done|complete|completed|checked)|complete|uncheck)\b/i.exec(lo)
+            ? /\b(check\s+off|mark\s+done|mark\s+.+?\s+(?:as\s+)?(?:done|complete|completed|checked|unchecked)|complete|uncheck)\b/i.exec(lo)
             : null;
-        const namedToggleM = /\b(?:mark|check\s+off|uncheck)\s+`?([^`,.;!\n]+?)`?(?:\s+as\s+(?:done|complete|completed|checked)|\s+(?:done|complete))(?:\s+in\s+`?[a-zA-Z0-9_.-]+\.md`?)?/i.exec(text) ||
-            /\b(?:check\s+off|uncheck)\s+`?([^`,.;!\n]+?)`?(?:\s+in\s+`?[a-zA-Z0-9_.-]+\.md`?)?(?:\s+and\s+add\b|$)/i.exec(text);
+        const namedToggleM = /\b(?:mark|check\s+off|uncheck)\s+`?([^`,;!\n]+?)`?(?:\s+as\s+(?:done|complete|completed|checked|unchecked)|\s+(?:done|complete))(?:\s+in\s+`?[a-zA-Z0-9_.-]+\.md`?)?/i.exec(text) ||
+            /\b(?:check\s+off|uncheck)\s+`?([^`,;!\n]+?)`?(?:\s+in\s+`?[a-zA-Z0-9_.-]+\.md`?)?(?:\s+and\s+add\b|[.!]*$)/i.exec(text);
         const namedQuery = namedToggleM?.[1]?.trim().toLowerCase() || "";
         const namedIdxs = namedQuery && items.length > 0 && !/^(?:first|second|third|fourth|fifth|\d+|item\s*\d+)$/i.test(namedQuery)
             ? items
@@ -2399,7 +2443,9 @@ export async function runWorkspaceAgentTurn(params) {
         const requestedCountM = /\b(?:checklist|todo\s+list|task\s+list)\s+of\s+(\d+)\s+items?\b/i.exec(creationText);
         const requestedItemCount = requestedCountM ? Math.min(12, Math.max(1, parseInt(requestedCountM[1], 10))) : null;
         const hasExplicitUserItemList = !/\bwith\s+a\s+(?:markdown\s+)?(?:checklist|todo\s+list|task\s+list)\b/i.test(creationText) &&
-            /\bwith\s+[^,\n]+,\s+[^,\n]+/i.test(creationText);
+            (/\bwith\s+[^,\n]+,\s+[^,\n]+/i.test(creationText) ||
+                /\bwith\s+[^;\n]+;\s+[^;\n]+/i.test(creationText) ||
+                /\b(?:with\s+)?items?\s*:\s*\S+/i.test(creationText));
         if (checkVerbM && itemNums.length > 0 && items.length > 0) {
             const force = !/uncheck/i.test(checkVerbM[1]);
             const uniqueIdxs = itemNums.map((n) => n - 1).filter((idx) => Boolean(items[idx]));
@@ -2478,7 +2524,8 @@ export async function runWorkspaceAgentTurn(params) {
             }
             else {
                 rawBody = rawBody
-                    .replace(/^.*?\b(?:checklist|todo\s+list|task\s+list)\b(?:\s+`?[a-zA-Z0-9_.-]+\.md`?)?\s*(?:with|for|:|to\s+include|items?)?\s*/i, "")
+                    .replace(/^.*?\b[a-zA-Z0-9_.-]*checklist[a-zA-Z0-9_.-]*\.md`?\s*(?:with\s+items?\s*:?|with\s*:?|items?\s*:?|:)?\s*/i, "")
+                    .replace(/^.*?\b(?:checklist|todo\s+list|task\s+list)\b(?:\s+`?[a-zA-Z0-9_.-]+\.md`?)?\s*(?:with\s+items?\s*:?|with|for|:|to\s+include|items?\s*:?)?\s*/i, "")
                     .replace(/^(?:add|put|create)\s+/i, "")
                     .trim();
             }

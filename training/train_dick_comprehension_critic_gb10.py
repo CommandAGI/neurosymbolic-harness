@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 190 structural families (Milestone Wave 121!)
-                variant = (i // 2) % 186
+                # Genuinely understood across 200 structural families (Milestone Wave 126!)
+                variant = (i // 2) % 196
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1040,6 +1040,46 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     # Valid MOSFET Square-Law Saturation Drain Current (0.5 * 4 * (3 - 1)^2 = 8 mA)
                     txt = "An NMOS transistor with transconductance parameter 4 mA/V^2 and threshold voltage 1 V is biased at gate-source voltage 3 V. Drain saturation current is 8 mA."
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 185:
+                    # Valid Lindley Distribution Mean (rate 1 => 3 / 2 = 1.5)
+                    txt = "A Lindley distribution has rate 1. Lindley mean is 1.5."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 186:
+                    # Valid Hagen-Poiseuille Laminar Flow Rate (10*pi = 31.4159 mL/s)
+                    txt = "A laminar capillary tube of radius 1 mm and length 10 cm carries fluid of viscosity 1 mPa*s under pressure drop 8 kPa. Volumetric flow rate is 31.4159 mL/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 187:
+                    # Valid Zeghdoudi Distribution Mean (rate 2 => 10 / 8 = 1.25)
+                    txt = "A Zeghdoudi distribution has rate 2. Zeghdoudi mean is 1.25."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 188:
+                    # Valid Stokes Terminal Settling Velocity (10 mm/s)
+                    txt = "A spherical particle of radius 1 mm and density 2500 kg/m3 settles in fluid of density 1000 kg/m3 and viscosity 0.327 Pa*s. Stokes settling velocity is 10 mm/s."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 189:
+                    # Valid XLindley Distribution Mean (rate 1 => 6 / 4 = 1.5)
+                    txt = "An XLindley distribution has rate 1. XLindley mean is 1.5."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 190:
+                    # Valid Henderson-Hasselbalch Buffer pH (4.76 + log10(10) = 5.76)
+                    txt = "A chemical buffer has pKa 4.76 with conjugate base concentration 0.5 M and weak acid concentration 0.05 M. Buffer pH is 5.76."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 191:
+                    # Valid Ailamujia Distribution Mean (rate 2 => 0.5)
+                    txt = "An Ailamujia distribution has rate 2. Ailamujia mean is 0.5."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 192:
+                    # Valid Beer-Lambert Optical Absorbance (15 * 2 * 0.05 = 1.5)
+                    txt = "An optical cuvette of path length 2 cm holds chromophore concentration 0.05 mM with molar absorptivity 15 mM^-1*cm^-1. Optical absorbance is 1.5."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif variant == 193:
+                    # Valid Suja Distribution Mean (rate 2 => 136 / 80 = 1.7)
+                    txt = "A Suja distribution has rate 2. Suja mean is 1.7."
+                    feats = [1.0, 1.0, 0.82, 0.0, 0.75, 0.0, 0.86, 1.0]
+                elif variant == 194:
+                    # Valid Hall Effect Transverse Voltage (1e-3 * 400 * 25 * 0.8 / 0.2 = 40 mV)
+                    txt = "A semiconductor Hall sensor with Hall coefficient 400 cm^3/C and thickness 0.2 mm carries current 25 mA in magnetic field 0.8 T. Hall transverse voltage is 40 mV."
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1135,8 +1175,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 126 physical/conservation/bound laws (including Waves 31-93)
-                sub = (i // 8) % 182
+                # Quantitative inconsistency across 200 physical/conservation/bound laws (Milestone Wave 126!)
+                sub = (i // 8) % 192
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -1533,6 +1573,26 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     txt = "A Chris-Jerry distribution has rate 2. Chris-Jerry mean is 1.8."
                 elif sub == 180:
                     txt = "An NMOS transistor with transconductance parameter 4 mA/V^2 and threshold voltage 1 V is biased at gate-source voltage 3 V. Drain saturation current is 14 mA."
+                elif sub == 181:
+                    txt = "A Lindley distribution has rate 1. Lindley mean is 2.2."
+                elif sub == 182:
+                    txt = "A laminar capillary tube of radius 1 mm and length 10 cm carries fluid of viscosity 1 mPa*s under pressure drop 8 kPa. Volumetric flow rate is 48 mL/s."
+                elif sub == 183:
+                    txt = "A Zeghdoudi distribution has rate 2. Zeghdoudi mean is 1.9."
+                elif sub == 184:
+                    txt = "A spherical particle of radius 1 mm and density 2500 kg/m3 settles in fluid of density 1000 kg/m3 and viscosity 0.327 Pa*s. Stokes settling velocity is 18 mm/s."
+                elif sub == 185:
+                    txt = "An XLindley distribution has rate 1. XLindley mean is 2.4."
+                elif sub == 186:
+                    txt = "A chemical buffer has pKa 4.76 with conjugate base concentration 0.5 M and weak acid concentration 0.05 M. Buffer pH is 6.45."
+                elif sub == 187:
+                    txt = "An Ailamujia distribution has rate 2. Ailamujia mean is 1.2."
+                elif sub == 188:
+                    txt = "An optical cuvette of path length 2 cm holds chromophore concentration 0.05 mM with molar absorptivity 15 mM^-1*cm^-1. Optical absorbance is 2.8."
+                elif sub == 189:
+                    txt = "A Suja distribution has rate 2. Suja mean is 2.4."
+                elif sub == 190:
+                    txt = "A semiconductor Hall sensor with Hall coefficient 400 cm^3/C and thickness 0.2 mm carries current 25 mA in magnetic field 0.8 T. Hall transverse voltage is 65 mV."
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])

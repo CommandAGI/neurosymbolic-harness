@@ -516,8 +516,8 @@ export function analyzeWorkspaceOrUploadedFiles(params) {
     //   2. Or an existing workspace file explicitly named in the prompt OR referenced via "in the csv / log / uploaded file / document"
     // Never intercept workspace edit/mutation/execution commands when no new file was uploaded in this turn!
     if (newlyUploadedFiles.length === 0 &&
-        (/^\s*(?:check\s+off|uncheck|mark\s+done|complete|add|append|insert|write|create|build|make|edit|update|modify|change|patch|delete|remove|drop|clear|reset|run|execute|evaluate|test|call)\b/i.test(lo) ||
-            /\b(?:check\s+off|uncheck|mark\s+done)\b/i.test(lo))) {
+        (/^\s*(?:check\s+off|uncheck|toggle|mark\b|complete|add|append|insert|write|create|build|make|edit|update|modify|change|set|patch|delete|remove|drop|clear|reset|run|execute|evaluate|test|call)\b/i.test(lo) ||
+            /\b(?:check\s+off|uncheck|mark\s+done|mark\s+[\s\S]{1,80}?\b(?:as\s+)?(?:done|complete|completed|checked|unchecked))\b/i.test(lo))) {
         return null;
     }
     let target = newlyUploadedFiles[0] || null;

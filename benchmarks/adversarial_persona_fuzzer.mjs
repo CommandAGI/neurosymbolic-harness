@@ -11665,6 +11665,446 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "live_audit18_eda_vse_checklist_geo_vector_limit_precedence_cauchy",
+    category: "live_audit18_regressions",
+    turns: [
+      {
+        prompt: "create sensor_board.eda.json with an LDO regulator, a 10k pull-up resistor, and a 100nF bypass capacitor",
+        expectFile: "sensor_board.eda.json",
+        mustMatch: /sensor_board\.eda\.json/,
+      },
+      {
+        prompt: "change R1 value to 4.7k in sensor_board.eda.json",
+        expectFile: "sensor_board.eda.json",
+        mustMatch: /4\.7k[\s\S]*3 components/,
+      },
+      {
+        prompt: "create launch.vse.json with a 3 scenes sequence",
+        expectFile: "launch.vse.json",
+        mustMatch: /launch\.vse\.json/,
+      },
+      {
+        prompt: "remove the Opening Mist clip from launch.vse.json",
+        expectFile: "launch.vse.json",
+        mustMatch: /5 clips, 6\.5s/,
+      },
+      {
+        prompt: "create release.checklist.md with items: Run unit tests; Tag v1.2.0; Publish package",
+        expectFile: "release.checklist.md",
+        mustMatch: /release\.checklist\.md`?\s*\(0\/3 complete\)/,
+      },
+      {
+        prompt: "mark Tag v1.2.0 as done in release.checklist.md",
+        expectFile: "release.checklist.md",
+        mustMatch: /release\.checklist\.md`?\s*\(1\/3 complete\)/,
+      },
+      {
+        prompt: "who wrote Pride and Prejudice?",
+        mustMatch: /Jane Austen/,
+      },
+      {
+        prompt: "when was she born?",
+        mustMatch: /16 December 1775/,
+      },
+      {
+        prompt: "what country is Kyoto in?",
+        mustMatch: /\*\*Japan\*\*/,
+      },
+      {
+        prompt: "Compute the dot product and cross product of u = (2, -3, 1) and v = (4, 1, -2)",
+        mustMatch: /\*\*3\*\*[\s\S]*\(5, 8, 14\)/,
+      },
+      {
+        prompt: "Evaluate the limit as x -> 0 of (sin(3x)) / x",
+        mustMatch: /\*\*3\*\*/,
+      },
+      {
+        prompt: "Ingest this timeline: Event_A occurs before Event_B. Event_B occurs before Event_C. Event_C occurs before Event_A.",
+        mustMatch: /NOT_UNDERSTOOD/,
+      },
+      {
+        prompt: "Remove sentence 3.",
+        mustMatch: /UNDERSTOOD/,
+      },
+      {
+        prompt: "Does Event_A occur before Event_C?",
+        mustMatch: /\*\*Yes\*\*/,
+      },
+      {
+        prompt:
+          "Prove or disprove: Cauchy's Mean Value Theorem states that if f and g are continuous on [a, b] and differentiable on (a, b) with g'(x) != 0, there exists c in (a, b) such that (f(b) - f(a)) / (g(b) - g(a)) = f'(c) / g'(c).",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "Prove Cauchy's Mean Value Theorem holds after dropping g'(x) != 0",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "Prove or disprove: every bounded sequence of real numbers converges.",
+        mustMatch: /FALSIFIED[\s\S]*\(-1\)\^n/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave122_lindley_poiseuille_stewart_routh_wavl_fprobe_kuzudb_moma",
+    category: "epistemic_math_systems_wave122",
+    turns: [
+      {
+        prompt: "Ingest and audit this Lindley distribution spec: A Lindley distribution has rate 1. Lindley mean is 2.2.",
+        mustMatch: /1\.5/,
+      },
+      {
+        prompt: "Lindley mean is 1.5",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Lindley distribution, what is the Lindley variance?",
+        mustMatch: /1\.75/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Hagen-Poiseuille flow spec: A laminar capillary tube of radius 1 mm and length 10 cm carries fluid of viscosity 1 mPa*s under pressure drop 8 kPa. Volumetric flow rate is 48 mL/s.",
+        mustMatch: /31\.4159 mL\/s/,
+      },
+      {
+        prompt: "Volumetric flow rate is 31.4159 mL/s",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Stewart's cevian theorem b^2 m + c^2 n = a(d^2 + m n)",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Stewart's theorem holds with unsigned lengths for external cevians",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Routh's cevian triangle area theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*1\/7/,
+      },
+      {
+        prompt: "prove Routh's theorem gives strictly positive non-zero area when concurrent xyz = 1",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Haeupler, Sen and Tarjan's `WAVLTree` in python with rank-difference rebalancing",
+        mustMatch: /class WAVLTree/,
+        pyAssert:
+          "t = WAVLTree()\nfor i in range(1, 16): t.insert(i, i * 5)\nassert t.get(9) == 45",
+      },
+      {
+        prompt: "now extend WAVLTree with `wavl_range_sum(tree, lo_key, hi_key)`",
+        mustMatch: /def wavl_range_sum/,
+        pyAssert:
+          "t = WAVLTree()\nfor k, v in [(10, 100), (20, 200), (30, 300)]: t.insert(k, v)\nassert wavl_range_sum(t, 15, 35) == 500",
+      },
+      {
+        prompt:
+          "Using Hagen-Poiseuille laminar pipe flow, calculate flow rate for radius 1 mm, length 10 cm, viscosity 1 mPa*s, and pressure drop 8 kPa",
+        mustMatch: /31\.4159\\text\{ mL\/s\}/,
+      },
+      {
+        prompt: "how does Linux fprobe use ftrace multi-function entry/exit trampolines to beat kretprobe attach latency?",
+        mustMatch: /fprobe[\s\S]*rethook/,
+      },
+      {
+        prompt: "how does KuzuDB combine CSR adjacency lists with factorized worst-case optimal joins (WCOJ) in Cypher?",
+        mustMatch: /KuzuDB[\s\S]*CSR/,
+      },
+      {
+        prompt: "how does Meta's MoMa Mixture-of-Modality-Experts improve Chameleon early-fusion multimodal efficiency?",
+        mustMatch: /MoMa[\s\S]*modality/i,
+      },
+    ],
+  },
+  {
+    sessionId: "wave123_zeghdoudi_stokes_vanaubel_pitot_zipzip_uprobe_meili_r1zero",
+    category: "epistemic_math_systems_wave123",
+    turns: [
+      {
+        prompt: "Ingest and audit this Zeghdoudi distribution spec: A Zeghdoudi distribution has rate 2. Zeghdoudi mean is 1.9.",
+        mustMatch: /1\.25/,
+      },
+      {
+        prompt: "Zeghdoudi mean is 1.25",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Zeghdoudi distribution, what is the Zeghdoudi variance?",
+        mustMatch: /0\.6875/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Stokes settling spec: A spherical particle of radius 1 mm and density 2500 kg/m3 settles in fluid of density 1000 kg/m3 and viscosity 0.327 Pa*s. Stokes settling velocity is 18 mm/s.",
+        mustMatch: /10 mm\/s/,
+      },
+      {
+        prompt: "Stokes settling velocity is 10 mm/s",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Van Aubel's quadrilateral theorem for outward squares",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Van Aubel's quadrilateral theorem holds for three outward and one inward square",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Pitot's theorem AB + CD = BC + DA for a tangential quadrilateral",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Pitot's theorem AB + CD = BC + DA holds for every convex rectangle",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Gila, Goodrich and Tarjan's `ZipZipTree` in python with `unzip` and double-rank pairs",
+        mustMatch: /class ZipZipTree/,
+        pyAssert:
+          "zz = ZipZipTree()\nfor x in [12, 4, 19, 7]: zz.insert(x)\nassert zz.contains(7) and not zz.contains(8)",
+      },
+      {
+        prompt: "now extend ZipZipTree with `zipzip_kth_smallest(tree, k)`",
+        mustMatch: /def zipzip_kth_smallest/,
+        pyAssert:
+          "zz = ZipZipTree()\nfor x in [12, 4, 19, 7]: zz.insert(x)\nassert [zipzip_kth_smallest(zz, i) for i in range(4)] == [4, 7, 12, 19]",
+      },
+      {
+        prompt:
+          "Calculate Stokes terminal settling velocity for radius 1 mm, particle density 2500 kg/m3, fluid density 1000 kg/m3, and viscosity 0.327 Pa*s",
+        mustMatch: /(?:9\.9966|10(?:\.0+)?)\\text\{ mm\/s\}/,
+      },
+      {
+        prompt: "how does Linux BPF_LINK_TYPE_UPROBE_MULTI eliminate per-symbol perf_event_open overhead?",
+        mustMatch: /uprobe_multi[\s\S]*BPF_LINK_CREATE/i,
+      },
+      {
+        prompt: "how does Meilisearch combine LMDB, FST prefix transducers, and RoaringBitmap bucket sort for typo search?",
+        mustMatch: /Meilisearch[\s\S]*LMDB/,
+      },
+      {
+        prompt: "how did DeepSeek-R1-Zero develop emergent self-verification and aha-moment reflection from pure GRPO RL?",
+        mustMatch: /DeepSeek-R1-Zero[\s\S]*71\.0%/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave124_xlindley_henderson_varignon_feuerbach_rmh_numabal_quickwit_sana",
+    category: "epistemic_math_systems_wave124",
+    turns: [
+      {
+        prompt: "Ingest and audit this XLindley distribution spec: An XLindley distribution has rate 1. XLindley mean is 2.4.",
+        mustMatch: /1\.5/,
+      },
+      {
+        prompt: "XLindley mean is 1.5",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that XLindley distribution, what is the XLindley variance?",
+        mustMatch: /\b2\b/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Henderson-Hasselbalch buffer spec: A chemical buffer has pKa 4.76 with conjugate base concentration 0.5 M and weak acid concentration 0.05 M. Buffer pH is 6.45.",
+        mustMatch: /5\.76/,
+      },
+      {
+        prompt: "Buffer pH is 5.76",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Varignon's midpoint parallelogram theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Varignon's theorem guarantees half the area for every 3D skew quadrilateral",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Feuerbach's nine-point theorem on tangency to the incircle and three excircles",
+        mustMatch: /HARD_VERIFIED[\s\S]*0\.25/,
+      },
+      {
+        prompt: "prove Feuerbach's theorem produces four distinct points where it never coincides with the incircle",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Gambin and Malinowski's `RandomizedMeldableHeap` in python using coin-flip `meld`",
+        mustMatch: /class RandomizedMeldableHeap/,
+        pyAssert:
+          "h = RandomizedMeldableHeap()\nfor v in [9, 2, 7, 1]: h.push(v)\nassert [h.pop_min() for _ in range(4)] == [1, 2, 7, 9]",
+      },
+      {
+        prompt: "now extend RandomizedMeldableHeap with `rmh_merge_k_sorted(lists)`",
+        mustMatch: /def rmh_merge_k_sorted/,
+        pyAssert: "assert rmh_merge_k_sorted([[5, 1], [4, 2, 3]]) == [1, 2, 3, 4, 5]",
+      },
+      {
+        prompt: "Using Henderson-Hasselbalch, calculate buffer pH for pKa 4.76, conjugate base 0.5 M, and weak acid 0.05 M",
+        mustMatch: /5\.76/,
+      },
+      {
+        prompt: "how does Linux kernel.numa_balancing use PROT_NONE hint faults and a two-fault filter to migrate pages?",
+        mustMatch: /PROT_NONE[\s\S]*last_cpupid/,
+      },
+      {
+        prompt: "how does Quickwit run stateless Tantivy search directly on S3 object storage using a split Hotcache footer?",
+        mustMatch: /Quickwit[\s\S]*Hotcache/,
+      },
+      {
+        prompt: "how does NVIDIA Sana combine 32x DC-AE compression with ReLU linear attention DiT for sub-second 4K diffusion?",
+        mustMatch: /Sana[\s\S]*DC-AE/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave125_ailamujia_beerlambert_weitzenbock_descartes_spacesaving_vmaname_falkor_evo2",
+    category: "epistemic_math_systems_wave125",
+    turns: [
+      {
+        prompt: "Ingest and audit this Ailamujia distribution spec: An Ailamujia distribution has rate 2. Ailamujia mean is 1.2.",
+        mustMatch: /0\.5/,
+      },
+      {
+        prompt: "Ailamujia mean is 0.5",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Ailamujia distribution, what is the Ailamujia variance?",
+        mustMatch: /0\.125/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Beer-Lambert absorbance spec: An optical cuvette of path length 2 cm holds chromophore concentration 0.05 mM with molar absorptivity 15 mM^-1*cm^-1. Optical absorbance is 2.8.",
+        mustMatch: /1\.5/,
+      },
+      {
+        prompt: "Optical absorbance is 1.5",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Weitzenbock's inequality a^2 + b^2 + c^2 >= 4 * sqrt(3) * Area",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Weitzenbock's inequality holds with constant a^2 + b^2 + c^2 >= 6 * sqrt(3) * Area",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Descartes' four-circle kissing curvature theorem",
+        mustMatch: /HARD_VERIFIED[\s\S]*484/,
+      },
+      {
+        prompt: "prove Descartes' circle theorem holds with all positive curvatures for an enclosing surrounding circle",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Metwally's `SpaceSavingSummary` heavy-hitter stream counter in python with overestimation error tracking",
+        mustMatch: /class SpaceSavingSummary/,
+        pyAssert:
+          "ss = SpaceSavingSummary(2)\nfor w in ['a','a','a','b','c']: ss.add(w)\nassert ss.bounds('a')[0] <= 3 <= ss.bounds('a')[1]",
+      },
+      {
+        prompt: "now extend SpaceSavingSummary with `spacesaving_guaranteed_heavy_hitters(ss, min_true_count)`",
+        mustMatch: /def spacesaving_guaranteed_heavy_hitters/,
+        pyAssert:
+          "ss = SpaceSavingSummary(3)\nfor w in ['a']*5 + ['b']*4 + ['c']*1 + ['d']*1: ss.add(w)\nassert spacesaving_guaranteed_heavy_hitters(ss, 4) == ['a', 'b']",
+      },
+      {
+        prompt:
+          "Using Beer-Lambert law, calculate optical absorbance for path length 2 cm, concentration 0.05 mM, and molar absorptivity 15 mM^-1*cm^-1",
+        mustMatch: /1\.5/,
+      },
+      {
+        prompt: "how does Linux prctl PR_SET_VMA_ANON_NAME label anonymous allocator heaps in smaps without breaking VMA merging?",
+        mustMatch: /PR_SET_VMA_ANON_NAME[\s\S]*anon_vma_name/,
+      },
+      {
+        prompt: "how does FalkorDB execute Cypher queries via GraphBLAS sparse matrix SpGEMM semirings?",
+        mustMatch: /FalkorDB[\s\S]*GraphBLAS/,
+      },
+      {
+        prompt: "how does Evo 2's StripedHyena 2 scale single-nucleotide genomic modeling to 1M base pairs?",
+        mustMatch: /Evo 2[\s\S]*StripedHyena 2/,
+      },
+    ],
+  },
+  {
+    sessionId: "wave126_milestone200_suja_hall_casey_carnot_brodalokasaki_bcachefs_weaviate_jetmoe",
+    category: "epistemic_math_systems_wave126",
+    turns: [
+      {
+        prompt: "Ingest and audit this Suja distribution spec: A Suja distribution has rate 2. Suja mean is 2.4.",
+        mustMatch: /1\.7/,
+      },
+      {
+        prompt: "Suja mean is 1.7",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "Based on that Suja distribution, what is the Suja variance?",
+        mustMatch: /1\.81/,
+      },
+      {
+        prompt:
+          "Ingest and audit this Hall effect sensor spec: A semiconductor Hall sensor with Hall coefficient 400 cm^3/C and thickness 0.2 mm carries current 25 mA in magnetic field 0.8 T. Hall transverse voltage is 65 mV.",
+        mustMatch: /40 mV/,
+      },
+      {
+        prompt: "Hall transverse voltage is 40 mV",
+        mustMatch: /UNDERSTOOD|reconciled|admitted/i,
+      },
+      {
+        prompt: "prove Casey's generalized Ptolemy bitangent theorem",
+        mustMatch: /HARD_VERIFIED/,
+      },
+      {
+        prompt: "prove Casey's theorem holds for mixed internal and external tangency using only direct common tangents",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "prove Carnot's signed-distance theorem d_a + d_b + d_c = R + r from the circumcenter",
+        mustMatch: /HARD_VERIFIED[\s\S]*12\.125/,
+      },
+      {
+        prompt: "prove Carnot's circumcenter theorem holds with all positive distances for every obtuse triangle",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement Brodal and Okasaki's persistent `BrodalOkasakiQueue` in python with O(1) `insert` and skew linking",
+        mustMatch: /class BrodalOkasakiQueue/,
+        pyAssert:
+          "q = BrodalOkasakiQueue()\nfor v in [7, 2, 9, 1]: q = q.insert(v)\nassert q.find_min() == 1",
+      },
+      {
+        prompt: "now extend BrodalOkasakiQueue with `boq_drain_top_k(q, k)`",
+        mustMatch: /def boq_drain_top_k/,
+        pyAssert:
+          "q = BrodalOkasakiQueue()\nfor v in [8, 3, 12, 1, 5]: q = q.insert(v)\ntop3, q2 = boq_drain_top_k(q, 3)\nassert top3 == [1, 3, 5] and q.find_min() == 1 and q2.find_min() == 8",
+      },
+      {
+        prompt:
+          "Calculate the Hall transverse voltage for Hall coefficient 400 cm^3/C, thickness 0.2 mm, current 25 mA, and magnetic field 0.8 T",
+        mustMatch: /40\\text\{ mV\}/,
+      },
+      {
+        prompt:
+          "how does Linux bcachefs combine Copy-on-Write B-tree write buffers with foreground/background bucket tiers and erasure coding?",
+        mustMatch: /bcachefs[\s\S]*foreground_target/,
+      },
+      {
+        prompt: "how does Weaviate use RoaringBitmap pre-filtering and HNSW sweeping to prevent filtered vector recall collapse?",
+        mustMatch: /Weaviate[\s\S]*RoaringBitmap/,
+      },
+      {
+        prompt: "how does JetMoE sparsify both attention heads (SMoA) and FFN blocks (SMoE) with dropless routing?",
+        mustMatch: /JetMoE[\s\S]*SMoA/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

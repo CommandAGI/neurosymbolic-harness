@@ -1003,9 +1003,11 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
     };
   }
 
-  // 2g. Vector Dot Product & Cosine Similarity ("compute the dot product and cosine similarity of [3, 4, 0] and [4, 3, 0]")
-  if (/\b(?:dot\s+product|cosine\s+similarity)\b/i.test(lo)) {
-    const vecMatches = [...prompt.matchAll(/\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+)\s*\]/g)];
+  // 2g. Vector Dot Product, 3D Cross Product & Cosine Similarity ("[3, 4, 0] and [4, 3, 0]", "u = (2, -3, 1) and v = (4, 1, -2)")
+  if (/\b(?:dot\s+product|cross\s+product|cosine\s+similarity)\b/i.test(lo)) {
+    const vecMatches = [
+      ...prompt.matchAll(/(?:\[|\(|⟨|<)\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+)\s*(?:\]|\)|⟩|>)/g),
+    ];
     if (vecMatches.length >= 2) {
       const u = vecMatches[0][1].split(",").map((x) => Number(x.trim()));
       const v = vecMatches[1][1].split(",").map((x) => Number(x.trim()));
@@ -1014,15 +1016,162 @@ export function trySymbolicMathAndPuzzles(prompt: string): GeneralCognitionResul
         const normU = Math.sqrt(u.reduce((acc, ui) => acc + ui * ui, 0));
         const normV = Math.sqrt(v.reduce((acc, vi) => acc + vi * vi, 0));
         const cos = normU > 0 && normV > 0 ? dot / (normU * normV) : NaN;
+        const wantsCross = /\bcross\s+product\b/i.test(lo);
+        let crossLine = "";
+        if (u.length === 3 && (wantsCross || /\bdot\s+product\b/i.test(lo))) {
+          const cx = u[1] * v[2] - u[2] * v[1];
+          const cy = u[2] * v[0] - u[0] * v[2];
+          const cz = u[0] * v[1] - u[1] * v[0];
+          const orthoU = u[0] * cx + u[1] * cy + u[2] * cz;
+          const orthoV = v[0] * cx + v[1] * cy + v[2] * cz;
+          crossLine =
+            `\n• **3D Cross Product:** $\\mathbf{u} \\times \\mathbf{v} =$ **\`(${fmtNum(cx, 6)}, ${fmtNum(cy, 6)}, ${fmtNum(cz, 6)})\`** ` +
+            `*(orthogonality check: $\\mathbf{u} \\cdot (\\mathbf{u} \\times \\mathbf{v}) = ${fmtNum(orthoU, 6)}$, $\\mathbf{v} \\cdot (\\mathbf{u} \\times \\mathbf{v}) = ${fmtNum(orthoV, 6)}$)*`;
+        } else if (wantsCross && u.length !== 3) {
+          crossLine = `\n• **Cross Product:** Defined as a 3-vector in $\\mathbb{R}^3$ (for $\\mathbb{R}^2$, 2D wedge determinant $u_1 v_2 - u_2 v_1 =$ **${fmtNum(u[0] * v[1] - u[1] * v[0], 6)}**).`;
+        }
         return {
           handled: true,
-          route: "math:vector_dot_cosine",
+          route: wantsCross ? "math:vector_dot_cross" : "math:vector_dot_cosine",
           answer:
-            `For $\\mathbf{u} = [${u.join(", ")}]$ and $\\mathbf{v} = [${v.join(", ")}]$:\n\n` +
-            `• **Dot Product:** $\\mathbf{u} \\cdot \\mathbf{v} =$ **${fmtNum(dot, 6)}**\n` +
+            `For $\\mathbf{u} = (${u.join(", ")})$ and $\\mathbf{v} = (${v.join(", ")})$:\n\n` +
+            `• **Dot Product:** $\\mathbf{u} \\cdot \\mathbf{v} =$ **${fmtNum(dot, 6)}**${crossLine}\n` +
             `• **Norms:** $\\|\\mathbf{u}\\|_2 = ${fmtNum(normU, 6)}$, $\\|\\mathbf{v}\\|_2 = ${fmtNum(normV, 6)}$\n` +
             `• **Cosine Similarity:** $\\cos\\theta = \\frac{\\mathbf{u} \\cdot \\mathbf{v}}{\\|\\mathbf{u}\\|_2 \\|\\mathbf{v}\\|_2} =$ **${Number.isFinite(cos) ? fmtNum(cos, 6) : "undefined (zero vector)"}**`,
         };
+      }
+    }
+  }
+
+  // 2g2. Verified Symbolic & Two-Sided Richardson Limit Evaluator ("Evaluate the limit as x -> 0 of (sin(3x)) / x", "limit as x -> 3 of (x^2 - 9)/(x - 3)", "limit as x -> infinity of (3x^2 + 5x)/(2x^2 - 1)")
+  const limitPromptM =
+    /\b(?:evaluate\s+|compute\s+|find\s+|what\s+is\s+)?(?:the\s+)?limit\s+as\s+([a-zA-Z])\s*(?:->|→|approaches|tends\s+to)\s*([+-]?(?:infinity|inf|∞|\d+(?:\.\d+)?))\s+of\s+([^\n?]+)[?.!]*$/i.exec(
+      prompt.trim(),
+    ) ||
+    /\blim_?\{\s*([a-zA-Z])\s*(?:->|→|\\to)\s*([+-]?(?:\\infty|infinity|inf|∞|\d+(?:\.\d+)?))\s*\}\s*([^\n?]+)[?.!]*$/i.exec(
+      prompt.trim(),
+    );
+  if (limitPromptM) {
+    const varName = limitPromptM[1];
+    const rawTarget = limitPromptM[2].trim().toLowerCase();
+    const rawExpr = limitPromptM[3].trim().replace(/[.!]+$/, "");
+    if (/^[a-zA-Z0-9_.\s+\-*/^()|]+$/.test(rawExpr) && !/__/.test(rawExpr)) {
+      const compileScalarExpr = (exprStr: string): ((val: number) => number) | null => {
+        try {
+          let js = exprStr
+            .replace(/\|([^|]+)\|/g, "Math.abs($1)")
+            .replace(/\^/g, "**")
+            .replace(/(\d)([a-zA-Z(])/g, "$1*$2")
+            .replace(/(\))(\d|[a-zA-Z(])/g, "$1*$2");
+          js = js
+            .replace(/\b(?:sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|exp|sqrt|abs)\b/g, (fn) => `Math.${fn}`)
+            .replace(/\bln\b/g, "Math.log")
+            .replace(/\blog10\b/g, "Math.log10")
+            .replace(/\bpi\b/gi, "Math.PI")
+            .replace(new RegExp(`\\b${varName}\\b`, "g"), "__x")
+            .replace(/\be\b/g, "Math.E");
+          // Fail-closed whitelist check after Math.* substitution
+          const stripped = js
+            .replace(/Math\.(?:sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|exp|sqrt|abs|log10|log|PI|E)/g, "")
+            .replace(/__x/g, "");
+          if (/[a-zA-Z_$]/.test(stripped)) return null;
+          // eslint-disable-next-line no-new-func
+          const fn = new Function("__x", `"use strict"; return Number(${js});`) as (v: number) => number;
+          void fn(1.123);
+          return fn;
+        } catch {
+          return null;
+        }
+      };
+      const fn = compileScalarExpr(rawExpr);
+      if (fn) {
+        const snapExact = (val: number): number => {
+          const nearInt = Math.round(val);
+          if (Math.abs(val - nearInt) < 1e-7) return nearInt;
+          for (let den = 2; den <= 24; den++) {
+            const num = Math.round(val * den);
+            if (Math.abs(val - num / den) < 1e-7) return num / den;
+          }
+          return val;
+        };
+        const formatExactFraction = (val: number): string => {
+          const nearInt = Math.round(val);
+          if (Math.abs(val - nearInt) < 1e-7) return String(nearInt);
+          for (let den = 2; den <= 24; den++) {
+            const num = Math.round(val * den);
+            if (Math.abs(val - num / den) < 1e-7) return `${num}/${den} (${fmtNum(num / den, 6)})`;
+          }
+          return fmtNum(val, 6);
+        };
+        const isPosInf = /^(?:\+?infinity|\+?inf|\+?\\infty|\+?∞)$/.test(rawTarget);
+        const isNegInf = /^(?:-infinity|-inf|-\\infty|-∞)$/.test(rawTarget);
+        if (isPosInf || isNegInf) {
+          const sgn = isNegInf ? -1 : 1;
+          const v1 = fn(sgn * 1e4);
+          const v2 = fn(sgn * 1e5);
+          const v3 = fn(sgn * 1e6);
+          if (Number.isFinite(v1) && Number.isFinite(v2) && Number.isFinite(v3) && Math.abs(v3 - v2) < 1e-3 * Math.max(1, Math.abs(v3))) {
+            const extrap = snapExact(v3 + (v3 - v2) / 9);
+            return {
+              handled: true,
+              route: "math:symbolic_limit_evaluator",
+              answer:
+                `**Limit:** $\\lim_{${varName} \\to ${isNegInf ? "-\\infty" : "\\infty"}} ${rawExpr} =$ **${formatExactFraction(extrap)}**\n\n` +
+                `• **Asymptotic convergence trace:** $f(${sgn * 1e4}) = ${fmtNum(v1, 6)}$, $f(${sgn * 1e5}) = ${fmtNum(v2, 6)}$, $f(${sgn * 1e6}) = ${fmtNum(v3, 6)}$`,
+            };
+          }
+          if (Math.abs(v3) > 1e8 && Math.abs(v3) > 5 * Math.abs(v2)) {
+            const infSign = v3 > 0 ? "+\\infty" : "-\\infty";
+            return {
+              handled: true,
+              route: "math:symbolic_limit_evaluator",
+              answer: `**Limit:** $\\lim_{${varName} \\to ${isNegInf ? "-\\infty" : "\\infty"}} ${rawExpr} = \\mathbf{${infSign}}$ (unbounded asymptotic growth).`,
+            };
+          }
+        } else {
+          const a = Number(rawTarget);
+          if (Number.isFinite(a)) {
+            const h1 = 1e-4;
+            const h2 = 5e-5;
+            const h3 = 2.5e-5;
+            const r1 = fn(a + h1), r2 = fn(a + h2), r3 = fn(a + h3);
+            const l1 = fn(a - h1), l2 = fn(a - h2), l3 = fn(a - h3);
+            if ([r1, r2, r3, l1, l2, l3].every(Number.isFinite)) {
+              // Richardson O(h^2) extrapolation from both sides
+              const rLim = (4 * r3 - r2) / 3;
+              const lLim = (4 * l3 - l2) / 3;
+              const scale = Math.max(1, Math.abs(rLim), Math.abs(lLim));
+              if (Math.abs(rLim - lLim) < 1e-4 * scale && Math.abs(r3 - r2) < 1e-2 * scale && Math.abs(l3 - l2) < 1e-2 * scale) {
+                const limVal = snapExact(0.5 * (rLim + lLim));
+                return {
+                  handled: true,
+                  route: "math:symbolic_limit_evaluator",
+                  answer:
+                    `**Limit:** $\\lim_{${varName} \\to ${fmtNum(a)}} ${rawExpr} =$ **${formatExactFraction(limVal)}**\n\n` +
+                    `• **Two-sided verification:** left-hand limit $L^{-} = ${fmtNum(lLim, 6)}$, right-hand limit $L^{+} = ${fmtNum(rLim, 6)}$ ($|L^{+} - L^{-}| = ${Math.abs(rLim - lLim).toExponential(2)}$)`,
+                };
+              }
+              if (Math.abs(r3 - r2) < 1e-3 * Math.max(1, Math.abs(r3)) && Math.abs(l3 - l2) < 1e-3 * Math.max(1, Math.abs(l3)) && Math.abs(rLim - lLim) > 1e-2) {
+                return {
+                  handled: true,
+                  route: "math:symbolic_limit_evaluator",
+                  answer:
+                    `**Limit Does Not Exist** at $${varName} = ${fmtNum(a)}$ (jump discontinuity: left-hand limit $L^{-} =$ **${formatExactFraction(snapExact(lLim))}** $\\neq$ right-hand limit $L^{+} =$ **${formatExactFraction(snapExact(rLim))}**).`,
+                };
+              }
+              if (Math.abs(r3) > 1e5 && Math.abs(l3) > 1e5) {
+                return {
+                  handled: true,
+                  route: "math:symbolic_limit_evaluator",
+                  answer:
+                    r3 * l3 < 0
+                      ? `**Limit Does Not Exist** at $${varName} = ${fmtNum(a)}$ ($L^{-} \\to ${l3 > 0 ? "+\\infty" : "-\\infty"}$ while $L^{+} \\to ${r3 > 0 ? "+\\infty" : "-\\infty"}$).`
+                      : `**Limit:** $\\lim_{${varName} \\to ${fmtNum(a)}} ${rawExpr} = \\mathbf{${r3 > 0 ? "+\\infty" : "-\\infty"}}$ (two-sided pole).`,
+                };
+              }
+            }
+          }
+        }
       }
     }
   }

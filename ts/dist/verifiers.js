@@ -38,7 +38,7 @@ export function classifyQuestionType(prompt) {
     }
     if (/^who\b/i.test(lo))
         return "who";
-    if (/^where\b/i.test(lo))
+    if (/^(?:where\b|(?:what|which)\s+(?:country|continent|state|province|prefecture|region)\s+is\b)/i.test(lo))
         return "where";
     if (/^how\s+(?:many|much|old|long|tall|far|fast)\b/i.test(lo))
         return "how_many";
@@ -144,6 +144,31 @@ export function buildGroundedFactHypothesis(prompt, docs) {
                             meta: { entity: person, concept: d.name },
                         };
                     }
+                }
+            }
+        }
+    }
+    if (qType === "where") {
+        for (const d of docs) {
+            if (/^(?:country|continent|state|province|prefecture|region|city)$/i.test(d.name.trim()))
+                continue;
+            const sents = d.definition
+                .trim()
+                .split(/(?<=[.!?])\s+/)
+                .map((s) => s.trim())
+                .filter(Boolean);
+            const lead = sents.slice(0, 2).join(" ");
+            const firstSent = (sents[0] || "").replace(/[.!?]+$/, "");
+            const locM = /\b(?:located\s+in|situated\s+in|city\s+in|capital\s+(?:and\s+[a-z\s]+\s+)?of|town\s+in|prefecture\s+(?:in|of)|mountain\s+in|island\s+(?:in|of)|region\s+(?:in|of)|landmark\s+in|citadel\s+in|palace\s+in|river\s+in|country\s+in)\s+(?:the\s+)?(?:[a-z]+\s+){0,3}?([A-Z][a-zA-Z-]+(?:\s+(?:of|and|the|[A-Z][a-zA-Z-]+)){0,3})/.exec(firstSent) ||
+                /\bin\s+(?:the\s+)?([A-Z][a-zA-Z-]+(?:\s+(?:of|and|the|[A-Z][a-zA-Z-]+)){0,2})\b/.exec(firstSent);
+            if (locM && locM[1]) {
+                const loc = locM[1].trim().replace(/[.!,;:]+$/, "");
+                if (loc.toLowerCase() !== d.name.trim().toLowerCase()) {
+                    return {
+                        source: "kg_grounded_biographical_span",
+                        text: `**${loc}** — ${(sents[0] || lead).trim()} *(source: ${d.name})*`,
+                        meta: { entity: d.name, location: loc },
+                    };
                 }
             }
         }

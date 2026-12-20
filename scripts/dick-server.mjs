@@ -1874,6 +1874,23 @@ function retrieveGroundedDocs(rawPrompt, activeMem = []) {
     if (docs.length >= 3) break;
   }
 
+  // 1a-where. Exact Place Subject extraction for geographic location queries ("what country is Kyoto in?", "where is Machu Picchu located?")
+  const wherePlaceTargetM =
+    /^\s*(?:(?:what|which)\s+(?:country|continent|state|province|prefecture|region)\s+is\s+|where\s+is\s+)(?:the\s+)?([a-z0-9][a-z0-9\s'-]{2,56}?)(?:\s+(?:located\s+in|located|situated\s+in|situated|in))?[?.!]*$/i.exec(
+      repaired,
+    );
+  if (wherePlaceTargetM) {
+    const placeKey = wherePlaceTargetM[1].trim().toLowerCase();
+    if (placeKey.length >= 3 && !seenKeys.has(placeKey)) {
+      const placeRow = kgDb
+        .prepare("SELECT key, name, definition, source FROM concepts WHERE key = ? AND length(definition) >= 20")
+        .get(placeKey);
+      if (placeRow && !/redirects here/i.test(String(placeRow.definition || ""))) {
+        pushRow(placeRow);
+      }
+    }
+  }
+
   // 1b. Exact Single-Word Work/Subject + Reverse Creator / Inventor / Founder / Author FTS5 lookup
   const whoVerbTargetM =
     /^\s*who\s+(?:created|invented|made|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\s+(?:the\s+)?([a-z0-9][a-z0-9\s'-]{2,56}?)[?.!]*$/i.exec(
@@ -5710,9 +5727,9 @@ const server = http.createServer(async (req, res) => {
           }
         }
 
-        // Grounded Biographical / Creator / Birth / Death Span Extraction directly from local KG before general query_knowledge!
+        // Grounded Biographical / Creator / Birth / Death / Geographic Location Span Extraction directly from local KG before general query_knowledge!
         if (
-          /\b(?:when\s+(?:was|did)\s+.+\s+(?:born|die)|date\s+of\s+(?:birth|death)|^who\s+(?:is|was|created|invented|made|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\b)/i.test(
+          /\b(?:when\s+(?:was|did)\s+.+\s+(?:born|die)|date\s+of\s+(?:birth|death)|^who\s+(?:is|was|created|invented|made|developed|designed|founded|wrote|authored|painted|composed|directed|discovered|built)\b|^(?:(?:what|which)\s+(?:country|continent|state|province|prefecture|region)\s+is\b|where\s+is\b))/i.test(
             effectiveText.trim(),
           )
         ) {
