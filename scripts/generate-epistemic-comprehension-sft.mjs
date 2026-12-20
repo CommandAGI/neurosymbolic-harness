@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 50540;
+  const totalFamilies = 51680;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 532;
+    const kind = i % 544;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -5615,6 +5615,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W287_292_SFT[kind - 520];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 532 && kind <= 543) {
+      const W293_298_SFT = [
+        [
+          "A blunt Sutton-Graves hypersonic entry capsule has Sutton-Graves constant 1.75, nose density-radius factor 0.2, and entry speed 10 km/s. Sutton-Graves stagnation heat flux is 480.",
+          "Sutton-Graves stagnation heat flux is 350",
+          "sutton_graves_heating_and_repair",
+        ],
+        [
+          "A supersonic Chapman-Jouguet gaseous detonation front has upstream pressure 0.1 MPa, detonation Mach number 5, and specific-heat gamma 1.4. Chapman-Jouguet detonation pressure is 2.3.",
+          "Chapman-Jouguet detonation pressure is 1.5",
+          "chapman_jouguet_detonation_and_repair",
+        ],
+        [
+          "A hyperbolic Oberth planetary flyby trajectory has hyperbolic excess speed 6 km/s and periapsis escape speed 8 km/s. Oberth periapsis speed is 13.5.",
+          "Oberth periapsis speed is 10",
+          "oberth_periapsis_speed_and_repair",
+        ],
+        [
+          "A circumsolar Hill planetary gravity domain has orbital semi-major axis 150 million_km and cube-root reduced mass factor 0.01. Hill sphere radius is 2.4.",
+          "Hill sphere radius is 1.5",
+          "hill_sphere_radius_and_repair",
+        ],
+        [
+          "A planetary Roche tidal stability zone has Roche prefactor 1.26, primary radius 60 thousand_km, and cube-root density ratio 1.25. Roche tidal limit is 125.",
+          "Roche tidal limit is 94.5",
+          "roche_tidal_limit_and_repair",
+        ],
+        [
+          "A transonic Breguet long-haul airliner has cruise speed 900 km/h, thrust specific fuel rate 0.6 1/h, lift-to-drag ratio 18, and log weight ratio 0.4. Breguet cruise range is 13500.",
+          "Breguet cruise range is 10800",
+          "breguet_cruise_range_and_repair",
+        ],
+        [
+          "A subsonic Prandtl-Glauert swept wing section has incompressible lift coefficient 0.48 and freestream Mach number 0.6. Prandtl-Glauert compressible lift coefficient is 0.85.",
+          "Prandtl-Glauert compressible lift coefficient is 0.6",
+          "prandtl_glauert_lift_and_repair",
+        ],
+        [
+          "A supersonic Ackeret diamond-airfoil wing has incidence angle 0.12 rad and supersonic Mach number 2.6. Ackeret supersonic wave drag coefficient is 0.065.",
+          "Ackeret supersonic wave drag coefficient is 0.024",
+          "ackeret_supersonic_wave_drag_and_repair",
+        ],
+        [
+          "A cracked Irwin aerospace titanium panel has crack geometry factor 1.12, remote tensile stress 250 MPa, and root-pi crack factor 0.15 m0.5. Irwin stress intensity factor is 58.",
+          "Irwin stress intensity factor is 42",
+          "irwin_stress_intensity_and_repair",
+        ],
+        [
+          "A cyclically loaded Paris alloy specimen has Paris prefactor 0.0005, stress-intensity range 10 MPa_m0.5, and Paris exponent 3. Paris crack growth rate is 0.92.",
+          "Paris crack growth rate is 0.5",
+          "paris_fatigue_crack_growth_and_repair",
+        ],
+        [
+          "A dry-sliding Archard steel pin-on-disk contact has Archard wear coefficient 0.002, normal load 150 N, sliding distance 400 mm, and surface hardness 300 MPa. Archard wear volume is 0.78.",
+          "Archard wear volume is 0.4",
+          "archard_wear_volume_and_repair",
+        ],
+        [
+          "A loaded Euler-Bernoulli precision silicon cantilever has tip force 12 N, beam length 2 m, and flexural rigidity 16 N*m2. Cantilever tip deflection is 3.5.",
+          "Cantilever tip deflection is 2",
+          "cantilever_tip_deflection_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W293_298_SFT[kind - 532];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

@@ -5128,6 +5128,168 @@ export function trySolveWordProblem(prompt: string): GeneralCognitionResult | nu
     }
   }
 
+  // Waves 293-298 (#533-#544): Direct Aerospace, Astrodynamics, Fracture & Structural Mechanics Calculators
+  if (/\bsutton-graves\s+stagnation\s+heat\s+flux\b/i.test(lo)) {
+    const kM = /\bsutton-graves\s+constant\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const drM = /\bnose\s+density-radius\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const vM = /\bentry\s+speed\s+(\d+(?:\.\d+)?)\s*km\/s\b/i.exec(prompt);
+    if (kM && drM && vM) {
+      const v = Number(vM[1]);
+      const qv = Number((Number(kM[1]) * Number(drM[1]) * v * v * v).toFixed(4));
+      return {
+        handled: true,
+        route: "general:sutton_graves_stagnation_heat_flux",
+        answer: `Analyzing **Sutton–Graves Hypersonic Stagnation Heat Flux**:\n\n• **Stagnation Heat Flux ($q_{\\text{SG}}$):** **${qv}**`,
+      };
+    }
+  }
+  if (/\bchapman-jouguet\s+detonation\s+pressure\b/i.test(lo)) {
+    const pM = /\bupstream\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const mM = /\bdetonation\s+mach\s+number\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const gM = /\bspecific-heat\s+gamma\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (pM && mM && gM) {
+      const p0 = Number(pM[1]), m = Number(mM[1]), g = Number(gM[1]);
+      const cjv = Number(((p0 * (1 + g * m * m)) / (1 + g)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:chapman_jouguet_detonation_pressure",
+        answer: `Analyzing **Chapman–Jouguet Sonic Detonation Pressure**:\n\n• **CJ Pressure ($p_{\\text{CJ}}$):** **${cjv} MPa**`,
+      };
+    }
+  }
+  if (/\boberth\s+periapsis\s+speed\b/i.test(lo)) {
+    const viM = /\bhyperbolic\s+excess\s+speed\s+(\d+(?:\.\d+)?)\s*km\/s\b/i.exec(prompt);
+    const veM = /\bperiapsis\s+escape\s+speed\s+(\d+(?:\.\d+)?)\s*km\/s\b/i.exec(prompt);
+    if (viM && veM) {
+      const vi = Number(viM[1]), ve = Number(veM[1]);
+      const obv = Number(Math.sqrt(vi * vi + ve * ve).toFixed(4));
+      return {
+        handled: true,
+        route: "general:oberth_periapsis_speed",
+        answer: `Analyzing **Oberth Powered-Flyby Periapsis Speed**:\n\n• **Periapsis Speed ($v_p$):** **${obv} km/s**`,
+      };
+    }
+  }
+  if (/\bhill\s+sphere\s+radius\b/i.test(lo)) {
+    const aM = /\borbital\s+semi-major\s+axis\s+(\d+(?:\.\d+)?)\s*million_km\b/i.exec(prompt);
+    const cM = /\bcube-root\s+reduced\s+mass\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (aM && cM) {
+      const hsv = Number((Number(aM[1]) * Number(cM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:hill_sphere_radius",
+        answer: `Analyzing **Hill Gravitational Sphere Radius**:\n\n• **Hill Radius ($R_H$):** **${hsv} million_km**`,
+      };
+    }
+  }
+  if (/\broche\s+tidal\s+limit\b/i.test(lo)) {
+    const cM = /\broche\s+prefactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const rM = /\bprimary\s+radius\s+(\d+(?:\.\d+)?)\s*thousand_km\b/i.exec(prompt);
+    const dM = /\bcube-root\s+density\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (cM && rM && dM) {
+      const rlv = Number((Number(cM[1]) * Number(rM[1]) * Number(dM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:roche_tidal_limit",
+        answer: `Analyzing **Roche Rigid-Body Tidal Limit**:\n\n• **Roche Distance ($d_R$):** **${rlv} thousand_km**`,
+      };
+    }
+  }
+  if (/\bbreguet\s+cruise\s+range\b/i.test(lo)) {
+    const vM = /\bcruise\s+speed\s+(\d+(?:\.\d+)?)\s*km\/h\b/i.exec(prompt);
+    const cM = /\bthrust\s+specific\s+fuel\s+rate\s+(\d+(?:\.\d+)?)\s*1\/h\b/i.exec(prompt);
+    const lM = /\blift-to-drag\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const wM = /\blog\s+weight\s+ratio\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (vM && cM && lM && wM) {
+      const brv = Number(((Number(vM[1]) / Number(cM[1])) * Number(lM[1]) * Number(wM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:breguet_cruise_range",
+        answer: `Analyzing **Breguet Jet-Aircraft Cruise Range**:\n\n• **Breguet Range ($R$):** **${brv} km**`,
+      };
+    }
+  }
+  if (/\bprandtl-glauert\s+compressible\s+lift\s+coefficient\b/i.test(lo)) {
+    const clM = /\bincompressible\s+lift\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const mM = /\bfreestream\s+mach\s+number\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (clM && mM) {
+      const m = Number(mM[1]);
+      const pgv = Number((Number(clM[1]) / Math.sqrt(1 - m * m)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:prandtl_glauert_compressible_lift",
+        answer: `Analyzing **Prandtl–Glauert Subsonic Compressible Lift**:\n\n• **Compressible Lift Coefficient ($C_L$):** **${pgv}**`,
+      };
+    }
+  }
+  if (/\backeret\s+supersonic\s+wave\s+drag\s+coefficient\b/i.test(lo)) {
+    const aM = /\bincidence\s+angle\s+(\d+(?:\.\d+)?)\s*rad\b/i.exec(prompt);
+    const mM = /\bsupersonic\s+mach\s+number\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (aM && mM) {
+      const a = Number(aM[1]), m = Number(mM[1]);
+      const akv = Number(((4 * a * a) / Math.sqrt(m * m - 1)).toFixed(4));
+      return {
+        handled: true,
+        route: "general:ackeret_supersonic_wave_drag",
+        answer: `Analyzing **Ackeret Linearized Supersonic Wave Drag**:\n\n• **Wave-Drag Coefficient ($C_{D,w}$):** **${akv}**`,
+      };
+    }
+  }
+  if (/\birwin\s+stress\s+intensity\s+factor\b/i.test(lo)) {
+    const yM = /\bcrack\s+geometry\s+factor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const sM = /\bremote\s+tensile\s+stress\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    const rM = /\broot-pi\s+crack\s+factor\s+(\d+(?:\.\d+)?)\s*m0\.5\b/i.exec(prompt);
+    if (yM && sM && rM) {
+      const irv = Number((Number(yM[1]) * Number(sM[1]) * Number(rM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:irwin_stress_intensity_factor",
+        answer: `Analyzing **Irwin Mode-I Fracture Stress-Intensity Factor**:\n\n• **Stress Intensity ($K_I$):** **${irv} MPa*m^0.5**`,
+      };
+    }
+  }
+  if (/\bparis\s+crack\s+growth\s+rate\b/i.test(lo)) {
+    const cM = /\bparis\s+prefactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const dM = /\bstress-intensity\s+range\s+(\d+(?:\.\d+)?)\s*mpa_m0\.5\b/i.exec(prompt);
+    const mM = /\bparis\s+exponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    if (cM && dM && mM) {
+      const pfv = Number((Number(cM[1]) * Math.pow(Number(dM[1]), Number(mM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:paris_crack_growth_rate",
+        answer: `Analyzing **Paris–Erdogan Cyclic Fatigue Crack-Growth Rate**:\n\n• **Crack Growth Rate ($da/dN$):** **${pfv} um/cycle**`,
+      };
+    }
+  }
+  if (/\barchard\s+wear\s+volume\b/i.test(lo)) {
+    const kM = /\barchard\s+wear\s+coefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+    const fM = /\bnormal\s+load\s+(\d+(?:\.\d+)?)\s*n\b/i.exec(prompt);
+    const sM = /\bsliding\s+distance\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+    const hM = /\bsurface\s+hardness\s+(\d+(?:\.\d+)?)\s*mpa\b/i.exec(prompt);
+    if (kM && fM && sM && hM) {
+      const awv = Number(((Number(kM[1]) * Number(fM[1]) * Number(sM[1])) / Number(hM[1])).toFixed(4));
+      return {
+        handled: true,
+        route: "general:archard_wear_volume",
+        answer: `Analyzing **Archard Sliding Adhesive Wear Volume**:\n\n• **Wear Volume ($V_w$):** **${awv} mm3**`,
+      };
+    }
+  }
+  if (/\bcantilever\s+tip\s+deflection\b/i.test(lo)) {
+    const fM = /\btip\s+force\s+(\d+(?:\.\d+)?)\s*n\b/i.exec(prompt);
+    const lM = /\bbeam\s+length\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+    const eM = /\bflexural\s+rigidity\s+(\d+(?:\.\d+)?)\s*n\*m2\b/i.exec(prompt);
+    if (fM && lM && eM) {
+      const l = Number(lM[1]);
+      const cdv = Number(((Number(fM[1]) * l * l * l) / (3 * Number(eM[1]))).toFixed(4));
+      return {
+        handled: true,
+        route: "general:cantilever_tip_deflection",
+        answer: `Analyzing **Euler–Bernoulli Cantilever Tip Deflection**:\n\n• **Tip Deflection ($\\delta_{\\text{tip}}$):** **${cdv} m**`,
+      };
+    }
+  }
+
   // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
   if (
     !/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&

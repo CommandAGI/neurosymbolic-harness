@@ -224,8 +224,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
             metric, unit, safe_val, over_val = rng.choice(METRICS_AND_UNITS)
 
             if mode_idx == 0:
-                # Genuinely understood across 532 structural families (Wave 292 — 532 EPISTEMIC FAMILIES, 100k+ SFT & Critic v73!!)
-                variant = (i // 2) % 528
+                # Genuinely understood across 544 structural families (Wave 298 — 544 EPISTEMIC FAMILIES, 102.7k SFT & Critic v74!!)
+                variant = (i // 2) % 540
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1620,6 +1620,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w287_ok[variant - 515]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 527 <= variant <= 538:
+                    w293_ok = [
+                        "A blunt Sutton-Graves hypersonic entry capsule has Sutton-Graves constant 1.75, nose density-radius factor 0.2, and entry speed 10 km/s. Sutton-Graves stagnation heat flux is 350.",
+                        "A supersonic Chapman-Jouguet gaseous detonation front has upstream pressure 0.1 MPa, detonation Mach number 5, and specific-heat gamma 1.4. Chapman-Jouguet detonation pressure is 1.5.",
+                        "A hyperbolic Oberth planetary flyby trajectory has hyperbolic excess speed 6 km/s and periapsis escape speed 8 km/s. Oberth periapsis speed is 10.",
+                        "A circumsolar Hill planetary gravity domain has orbital semi-major axis 150 million_km and cube-root reduced mass factor 0.01. Hill sphere radius is 1.5.",
+                        "A planetary Roche tidal stability zone has Roche prefactor 1.26, primary radius 60 thousand_km, and cube-root density ratio 1.25. Roche tidal limit is 94.5.",
+                        "A transonic Breguet long-haul airliner has cruise speed 900 km/h, thrust specific fuel rate 0.6 1/h, lift-to-drag ratio 18, and log weight ratio 0.4. Breguet cruise range is 10800.",
+                        "A subsonic Prandtl-Glauert swept wing section has incompressible lift coefficient 0.48 and freestream Mach number 0.6. Prandtl-Glauert compressible lift coefficient is 0.6.",
+                        "A supersonic Ackeret diamond-airfoil wing has incidence angle 0.12 rad and supersonic Mach number 2.6. Ackeret supersonic wave drag coefficient is 0.024.",
+                        "A cracked Irwin aerospace titanium panel has crack geometry factor 1.12, remote tensile stress 250 MPa, and root-pi crack factor 0.15 m0.5. Irwin stress intensity factor is 42.",
+                        "A cyclically loaded Paris alloy specimen has Paris prefactor 0.0005, stress-intensity range 10 MPa_m0.5, and Paris exponent 3. Paris crack growth rate is 0.5.",
+                        "A dry-sliding Archard steel pin-on-disk contact has Archard wear coefficient 0.002, normal load 150 N, sliding distance 400 mm, and surface hardness 300 MPa. Archard wear volume is 0.4.",
+                        "A loaded Euler-Bernoulli precision silicon cantilever has tip force 12 N, beam length 2 m, and flexural rigidity 16 N*m2. Cantilever tip deflection is 2.",
+                    ]
+                    txt = w293_ok[variant - 527]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1715,8 +1732,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 496 physical/conservation/bound laws (Wave 274 — 496 Families & Critic v70!!)
-                sub = (i // 8) % 524
+                # Quantitative inconsistency across 544 physical/conservation/bound laws (Wave 298 — 544 Families & Critic v74!!)
+                sub = (i // 8) % 536
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2605,6 +2622,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A butt-coupled Petermann single-mode fiber splice has launch mode-field radius 3 um and receive mode-field radius 4 um. Petermann splice transmission is 0.72.",
                     ]
                     txt = w287_bad[sub - 511]
+                elif 523 <= sub <= 534:
+                    w293_bad = [
+                        "A blunt Sutton-Graves hypersonic entry capsule has Sutton-Graves constant 1.75, nose density-radius factor 0.2, and entry speed 10 km/s. Sutton-Graves stagnation heat flux is 480.",
+                        "A supersonic Chapman-Jouguet gaseous detonation front has upstream pressure 0.1 MPa, detonation Mach number 5, and specific-heat gamma 1.4. Chapman-Jouguet detonation pressure is 2.3.",
+                        "A hyperbolic Oberth planetary flyby trajectory has hyperbolic excess speed 6 km/s and periapsis escape speed 8 km/s. Oberth periapsis speed is 13.5.",
+                        "A circumsolar Hill planetary gravity domain has orbital semi-major axis 150 million_km and cube-root reduced mass factor 0.01. Hill sphere radius is 2.4.",
+                        "A planetary Roche tidal stability zone has Roche prefactor 1.26, primary radius 60 thousand_km, and cube-root density ratio 1.25. Roche tidal limit is 125.",
+                        "A transonic Breguet long-haul airliner has cruise speed 900 km/h, thrust specific fuel rate 0.6 1/h, lift-to-drag ratio 18, and log weight ratio 0.4. Breguet cruise range is 13500.",
+                        "A subsonic Prandtl-Glauert swept wing section has incompressible lift coefficient 0.48 and freestream Mach number 0.6. Prandtl-Glauert compressible lift coefficient is 0.85.",
+                        "A supersonic Ackeret diamond-airfoil wing has incidence angle 0.12 rad and supersonic Mach number 2.6. Ackeret supersonic wave drag coefficient is 0.065.",
+                        "A cracked Irwin aerospace titanium panel has crack geometry factor 1.12, remote tensile stress 250 MPa, and root-pi crack factor 0.15 m0.5. Irwin stress intensity factor is 58.",
+                        "A cyclically loaded Paris alloy specimen has Paris prefactor 0.0005, stress-intensity range 10 MPa_m0.5, and Paris exponent 3. Paris crack growth rate is 0.92.",
+                        "A dry-sliding Archard steel pin-on-disk contact has Archard wear coefficient 0.002, normal load 150 N, sliding distance 400 mm, and surface hardness 300 MPa. Archard wear volume is 0.78.",
+                        "A loaded Euler-Bernoulli precision silicon cantilever has tip force 12 N, beam length 2 m, and flexural rigidity 16 N*m2. Cantilever tip deflection is 3.5.",
+                    ]
+                    txt = w293_bad[sub - 523]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2626,7 +2659,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 25800), build_split(val_concepts, 6450)
+    return build_split(train_concepts, 26400), build_split(val_concepts, 6600)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

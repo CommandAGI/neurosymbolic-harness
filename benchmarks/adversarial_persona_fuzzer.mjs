@@ -19385,6 +19385,42 @@ const SESSIONS = [
         prompt: "compute the exact PageRank vector with damping factor d = 0.85 for directed adjacency matrix [[0, 1, 1], [0, 0, 1], [1, 0, 0]]",
         mustMatch: /0\.397400/,
       },
+      {
+        prompt:
+          "Ingest and audit: A supersonic Ackeret diamond-airfoil wing has incidence angle 0.12 rad and supersonic Mach number 2.6. Ackeret supersonic wave drag coefficient is 0.065.",
+        mustMatch: /0\.024/,
+      },
+      { prompt: "Ackeret supersonic wave drag coefficient is 0.024", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Ackeret supersonic lift coefficient?", mustMatch: /\*\*0\.2\*\*/ },
+      { prompt: "prove Shamir's IP = PSPACE interactive-proof theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Shamir's IP = PSPACE theorem holds with 1-round IP equals PSPACE unconditionally", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Barrington's width-5 permutation branching-program theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Barrington's theorem holds for width-4 solvable group permutation programs", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `EliasGammaDeltaGolombCoder` in Python",
+        mustMatch: /class EliasGammaDeltaGolombCoder/,
+        pyAssert: "s = ''.join(EliasGammaDeltaGolombCoder.encode_gamma(x) for x in [1, 3, 9]); assert EliasGammaDeltaGolombCoder.decode_gamma_stream(s) == [1, 3, 9]",
+      },
+      {
+        prompt: "add `verify_elias_delta_asymptotic_optimality_and_roundtrip()` to EliasGammaDeltaGolombCoder",
+        mustMatch: /def verify_elias_delta_asymptotic_optimality_and_roundtrip/,
+        pyAssert: "assert verify_elias_delta_asymptotic_optimality_and_roundtrip() is True",
+      },
+      { prompt: "how does Linux `tcp_tw_reuse_delay` speed up ephemeral port recycling?", mustMatch: /tcp_tw_reuse_delay/ },
+      { prompt: "how does PostgreSQL `sync_replication_slots` enable zero-data-loss logical failover?", mustMatch: /sync_replication_slots/ },
+      { prompt: "how does `LoQT` train LLMs from scratch over NF4 quantized base weights?", mustMatch: /LoQT/ },
+      {
+        prompt: "find the proposer-optimal Gale-Shapley stable matching for proposer preferences [[0, 1, 2], [0, 2, 1], [1, 0, 2]] and receiver preferences [[1, 0, 2], [2, 0, 1], [0, 1, 2]]",
+        mustMatch: /\[\s*2\s*,\s*0\s*,\s*1\s*\]/,
+      },
+      {
+        prompt: "find the exact maximum independent set of undirected adjacency matrix [[0, 1, 0, 0, 1], [1, 0, 1, 0, 0], [0, 1, 0, 1, 0], [0, 0, 1, 0, 1], [1, 0, 0, 1, 0]]",
+        mustMatch: /\*\*2\*\*/,
+      },
+      {
+        prompt: "find the maximum bipartite matching for biadjacency matrix [[1, 1, 0, 0], [1, 0, 0, 0], [0, 1, 1, 1], [0, 0, 0, 0]]",
+        mustMatch: /\*\*3\*\*/,
+      },
     ],
   },
 ];

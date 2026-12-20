@@ -8106,6 +8106,320 @@ function trySolveExactPageRank(prompt) {
             `• **Simplex & Fixed-Point Verification:** $\\sum_i r_i^* = ${sumR.toFixed(6)}$, $\\|G^\\top r^* - r^*\\|_\\infty = ${maxErr.toExponential(2)}$`,
     };
 }
+function trySolveGaleShapleyStableMatching(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem|python|implement|def|class)\b/i.test(lo) ||
+        !/\b(?:gale[-\s–]*shapley|stable\s+(?:matching|marriage))\b/i.test(lo)) {
+        return null;
+    }
+    const matRe = /\[\s*(\[\s*\d+(?:\s*,\s*\d+)*\s*\](?:\s*,\s*\[\s*\d+(?:\s*,\s*\d+)*\s*\])+)\s*\]/g;
+    const allMats = [...prompt.matchAll(matRe)];
+    if (allMats.length < 2)
+        return null;
+    const parsePref = (raw) => {
+        const rows = [...raw.matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+        const n = rows.length;
+        if (n < 2 || n > 30)
+            return null;
+        if (rows.some((r) => r.length !== n || r.some((v) => !Number.isInteger(v))))
+            return null;
+        const isOneIndexed = rows.every((r) => r.every((v) => v >= 1 && v <= n));
+        const norm = isOneIndexed ? rows.map((r) => r.map((v) => v - 1)) : rows;
+        for (const r of norm) {
+            const seen = new Set(r);
+            if (seen.size !== n || [...seen].some((v) => v < 0 || v >= n))
+                return null;
+        }
+        return norm;
+    };
+    const propPrefs = parsePref(allMats[0][1]);
+    const recvPrefs = parsePref(allMats[1][1]);
+    if (!propPrefs || !recvPrefs || propPrefs.length !== recvPrefs.length)
+        return null;
+    const n = propPrefs.length;
+    // Precompute rank tables: propRank[p][r] and recvRank[r][p] (lower = more preferred)
+    const propRank = Array.from({ length: n }, () => new Array(n).fill(0));
+    const recvRank = Array.from({ length: n }, () => new Array(n).fill(0));
+    for (let p = 0; p < n; p++) {
+        for (let rk = 0; rk < n; rk++)
+            propRank[p][propPrefs[p][rk]] = rk;
+    }
+    for (let r = 0; r < n; r++) {
+        for (let rk = 0; rk < n; rk++)
+            recvRank[r][recvPrefs[r][rk]] = rk;
+    }
+    // Deferred acceptance (proposer-optimal)
+    const nextChoice = new Array(n).fill(0);
+    const propMatch = new Array(n).fill(-1);
+    const recvMatch = new Array(n).fill(-1);
+    const freeQueue = Array.from({ length: n }, (_, i) => i);
+    let proposals = 0;
+    while (freeQueue.length > 0) {
+        const p = freeQueue.shift();
+        if (nextChoice[p] >= n)
+            return null;
+        const r = propPrefs[p][nextChoice[p]++];
+        proposals++;
+        const cur = recvMatch[r];
+        if (cur === -1) {
+            recvMatch[r] = p;
+            propMatch[p] = r;
+        }
+        else if (recvRank[r][p] < recvRank[r][cur]) {
+            recvMatch[r] = p;
+            propMatch[p] = r;
+            propMatch[cur] = -1;
+            freeQueue.push(cur);
+        }
+        else {
+            freeQueue.push(p);
+        }
+    }
+    // Fail-closed bijection + exhaustive O(n^2) zero-blocking-pair verification!
+    if (propMatch.some((r) => r < 0 || r >= n) || new Set(propMatch).size !== n)
+        return null;
+    for (let p = 0; p < n; p++) {
+        const matchedR = propMatch[p];
+        if (recvMatch[matchedR] !== p)
+            return null;
+        for (let r = 0; r < n; r++) {
+            if (r === matchedR)
+                continue;
+            const pPrefersR = propRank[p][r] < propRank[p][matchedR];
+            const rMatchedP = recvMatch[r];
+            const rPrefersP = recvRank[r][p] < recvRank[r][rMatchedP];
+            if (pPrefersR && rPrefersP)
+                return null; // Blocking pair detected -> fail-closed!
+        }
+    }
+    const pairsStr = propMatch.map((r, p) => `${p} -> ${r}`).join(", ");
+    return {
+        handled: true,
+        route: "math:stable_matching_gale_shapley",
+        answer: `**Gale–Shapley Proposer-Optimal Stable Matching** ($${n}\\times ${n}$ market, $${proposals}$ proposals):\n\n` +
+            `• **Proposer $\\to$ Receiver Vector:** **\`[${propMatch.join(", ")}]\`** (${pairsStr})\n` +
+            `• **Stability & Bijection Certificate:** Bijection verified across all $${n}$ agents; **$0$ blocking pairs** across all $${n * n}$ proposer-receiver pairs`,
+    };
+}
+function trySolveMaximumIndependentSet(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem|python|implement|def|class)\b/i.test(lo))
+        return null;
+    const isMis = /\b(?:maximum|largest|max)\s+independent\s+set\b|\bindependence\s+number\b/i.test(lo);
+    const isClique = /\b(?:maximum|largest|max)\s+clique\b|\bclique\s+number\b/i.test(lo);
+    const isMvc = /\b(?:minimum|smallest|min)\s+vertex\s+cover\b/i.test(lo) &&
+        !/\bbipartite|biadjacency|hopcroft|k[oöő]nig\b/i.test(lo);
+    if (!isMis && !isClique && !isMvc)
+        return null;
+    const matM = /\[\s*(\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const adj = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const n = adj.length;
+    if (n < 1 || n > 20)
+        return null;
+    if (adj.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v) || v < 0)))
+        return null;
+    // Build undirected neighbor bitmasks (for MIS/MVC: original edges; for Max Clique: complement graph edges!)
+    const nbrMask = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+            const hasEdge = adj[i][j] > 0 || adj[j][i] > 0;
+            const conflict = isClique ? !hasEdge : hasEdge;
+            if (conflict) {
+                nbrMask[i] |= 1 << j;
+                nbrMask[j] |= 1 << i;
+            }
+        }
+    }
+    // Exact bitmask search for maximum conflict-free subset
+    let bestSize = -1;
+    let bestMask = 0;
+    const totalMasks = 1 << n;
+    const popcount = (x) => {
+        let c = 0;
+        let v = x;
+        while (v) {
+            v &= v - 1;
+            c++;
+        }
+        return c;
+    };
+    for (let mask = 0; mask < totalMasks; mask++) {
+        const sz = popcount(mask);
+        if (sz <= bestSize)
+            continue;
+        let ok = true;
+        for (let i = 0; i < n; i++) {
+            if ((mask & (1 << i)) !== 0 && (mask & nbrMask[i]) !== 0) {
+                ok = false;
+                break;
+            }
+        }
+        if (ok) {
+            bestSize = sz;
+            bestMask = mask;
+        }
+    }
+    if (bestSize < 0)
+        return null;
+    const chosen = [];
+    for (let i = 0; i < n; i++) {
+        if ((bestMask & (1 << i)) !== 0)
+            chosen.push(i);
+    }
+    if (isMvc) {
+        const cover = Array.from({ length: n }, (_, i) => i).filter((i) => (bestMask & (1 << i)) === 0);
+        // Fail-closed edge coverage verification
+        for (let i = 0; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+                if ((adj[i][j] > 0 || adj[j][i] > 0) && !cover.includes(i) && !cover.includes(j))
+                    return null;
+            }
+        }
+        return {
+            handled: true,
+            route: "math:minimum_vertex_cover",
+            answer: `**Exact Minimum Vertex Cover** ($${n}$ vertices, $\\tau(G) = n - \\alpha(G)$):\n\n` +
+                `• **Minimum Vertex Cover Size ($\\tau(G)$):** **${cover.length}**\n` +
+                `• **Optimal Cover Witness (0-indexed):** **\`[${cover.join(", ")}]\`**\n` +
+                `• **Optimality Certificate:** Every edge covered; exhaustive $${totalMasks}$-subset check proved no $(${cover.length - 1})$-vertex cover exists`,
+        };
+    }
+    if (isClique) {
+        for (let a = 0; a < chosen.length; a++) {
+            for (let b = a + 1; b < chosen.length; b++) {
+                const u = chosen[a];
+                const v = chosen[b];
+                if (!(adj[u][v] > 0 || adj[v][u] > 0))
+                    return null;
+            }
+        }
+        return {
+            handled: true,
+            route: "math:maximum_clique",
+            answer: `**Exact Maximum Clique** ($${n}$ vertices):\n\n` +
+                `• **Clique Number ($\\omega(G)$):** **${bestSize}**\n` +
+                `• **Maximum Clique Witness (0-indexed):** **\`[${chosen.join(", ")}]\`**\n` +
+                `• **Optimality Certificate:** All $\\binom{${bestSize}}{2}$ pairs adjacent; exhaustive $${totalMasks}$-subset check proved no $(${bestSize + 1})$-clique exists`,
+        };
+    }
+    // Fail-closed pairwise non-adjacency verification for Maximum Independent Set
+    for (let a = 0; a < chosen.length; a++) {
+        for (let b = a + 1; b < chosen.length; b++) {
+            const u = chosen[a];
+            const v = chosen[b];
+            if (adj[u][v] > 0 || adj[v][u] > 0)
+                return null;
+        }
+    }
+    return {
+        handled: true,
+        route: "math:maximum_independent_set",
+        answer: `**Exact Maximum Independent Set** ($${n}$ vertices):\n\n` +
+            `• **Independence Number ($\\alpha(G)$):** **${bestSize}**\n` +
+            `• **Maximum Independent Set Witness (0-indexed):** **\`[${chosen.join(", ")}]\`**\n` +
+            `• **Optimality Certificate:** $0$ internal edges; exhaustive $${totalMasks}$-subset check proved no independent set of size $${bestSize + 1}$ exists`,
+    };
+}
+function trySolveBipartiteMaximumMatching(prompt) {
+    const lo = prompt.toLowerCase();
+    if (/\b(?:prove|theorem|python|implement|def|class)\b/i.test(lo) ||
+        !/\b(?:bipartite\s+(?:maximum\s+)?matching|maximum\s+bipartite\s+matching|biadjacency|hopcroft[-\s–]*karp)\b/i.test(lo)) {
+        return null;
+    }
+    const matM = /\[\s*(\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*\d+(?:\.\d+)?(?:\s*,\s*\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    if (!matM)
+        return null;
+    const B = [...matM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+    const m = B.length;
+    const n = B[0]?.length ?? 0;
+    if (m < 1 || n < 1 || m > 30 || n > 30)
+        return null;
+    if (B.some((r) => r.length !== n || r.some((v) => !Number.isFinite(v) || v < 0)))
+        return null;
+    const pairU = new Array(m).fill(-1);
+    const pairV = new Array(n).fill(-1);
+    const dfsAug = (u, seenV) => {
+        for (let v = 0; v < n; v++) {
+            if (B[u][v] <= 0 || seenV[v])
+                continue;
+            seenV[v] = true;
+            if (pairV[v] === -1 || dfsAug(pairV[v], seenV)) {
+                pairU[u] = v;
+                pairV[v] = u;
+                return true;
+            }
+        }
+        return false;
+    };
+    let matchSize = 0;
+    for (let u = 0; u < m; u++) {
+        if (dfsAug(u, new Array(n).fill(false)))
+            matchSize++;
+    }
+    // Construct Konig's dual minimum vertex cover via alternating reachability from free left vertices
+    const zL = new Array(m).fill(false);
+    const zR = new Array(n).fill(false);
+    const queue = [];
+    for (let u = 0; u < m; u++) {
+        if (pairU[u] === -1) {
+            zL[u] = true;
+            queue.push(u);
+        }
+    }
+    while (queue.length > 0) {
+        const u = queue.shift();
+        for (let v = 0; v < n; v++) {
+            if (B[u][v] > 0 && pairU[u] !== v && !zR[v]) {
+                zR[v] = true;
+                const matchedLeft = pairV[v];
+                if (matchedLeft !== -1 && !zL[matchedLeft]) {
+                    zL[matchedLeft] = true;
+                    queue.push(matchedLeft);
+                }
+            }
+        }
+    }
+    const coverL = [];
+    const coverR = [];
+    for (let u = 0; u < m; u++)
+        if (!zL[u])
+            coverL.push(u);
+    for (let v = 0; v < n; v++)
+        if (zR[v])
+            coverR.push(v);
+    // Fail-closed Konig Strong-Duality Certificate: |M*| == |coverL| + |coverR| and every edge covered!
+    if (coverL.length + coverR.length !== matchSize)
+        return null;
+    const usedV = new Set();
+    const matchedPairs = [];
+    for (let u = 0; u < m; u++) {
+        const v = pairU[u];
+        if (v !== -1) {
+            if (B[u][v] <= 0 || usedV.has(v))
+                return null;
+            usedV.add(v);
+            matchedPairs.push(`(${u}, ${v})`);
+        }
+    }
+    if (usedV.size !== matchSize)
+        return null;
+    for (let u = 0; u < m; u++) {
+        for (let v = 0; v < n; v++) {
+            if (B[u][v] > 0 && !coverL.includes(u) && !coverR.includes(v))
+                return null;
+        }
+    }
+    return {
+        handled: true,
+        route: "math:bipartite_maximum_matching",
+        answer: `**Exact Maximum Bipartite Matching & Kőnig Dual Certificate** ($${m}\\times ${n}$ biadjacency matrix):\n\n` +
+            `• **Maximum Matching Cardinality ($|M^*|$):** **${matchSize}** — pairs: **\`[${matchedPairs.join(", ")}]\`**\n` +
+            `• **Kőnig Minimum Vertex Cover ($|K^*| = ${coverL.length + coverR.length}$):** Left $K_L =$ \`[${coverL.join(", ")}]\`, Right $K_R =$ \`[${coverR.join(", ")}]\`\n` +
+            `• **Strong-Duality Optimality Certificate:** $|M^*| = |K_L| + |K_R| = ${matchSize}$ with $100\\%$ of bipartite edges covered`,
+    };
+}
 function trySolveOverdeterminedLeastSquares(prompt) {
     const lo = prompt.toLowerCase();
     if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
@@ -8892,6 +9206,15 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const prHit = trySolveExactPageRank(prompt);
     if (prHit)
         return prHit;
+    const gsStableHit = trySolveGaleShapleyStableMatching(prompt);
+    if (gsStableHit)
+        return gsStableHit;
+    const misHit = trySolveMaximumIndependentSet(prompt);
+    if (misHit)
+        return misHit;
+    const bipMatchHit = trySolveBipartiteMaximumMatching(prompt);
+    if (bipMatchHit)
+        return bipMatchHit;
     const careHit = trySolveContinuousAlgebraicRiccati(prompt);
     if (careHit)
         return careHit;

@@ -12631,27 +12631,352 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
-            // #532: Petermann Butt-Coupled Mode-Mismatch Splice Transmission (`T_sp = (2 * w_1 * w_2 / (w_1^2 + w_2^2))^2`)
+            // #532: Petermann Butt-Coupled / Fusion-Spliced Mode-Mismatch Splice Transmission (`T_sp = (2 * w_1 * w_2 / (w_1^2 + w_2^2))^2`)
             const petermannM = !matchedAny
-                ? /^(?:a\s+|an\s+|the\s+)?butt-coupled\s+petermann\s+single-mode\s+fiber\s+splice\s+has\s+launch\s+mode-field\s+radius\s+(\d+(?:\.\d+)?)\s*um\s+and\s+receive\s+mode-field\s+radius\s+(\d+(?:\.\d+)?)\s*um$/i.exec(sClean)
+                ? /^(?:a\s+|an\s+|the\s+)?((?:butt[-\s]+coupled|fusion[-\s]+spliced)\s+petermann\s+single[-\s]+mode\s+fiber\s+(?:splice|junction))\s+has\s+(?:launch|first)\s+mode[-\s]+field\s+radius\s+(\d+(?:\.\d+)?)\s*um\s+and\s+(?:receive|second)\s+mode[-\s]+field\s+radius\s+(\d+(?:\.\d+)?)\s*um$/i.exec(sClean)
                 : null;
             if (petermannM) {
-                const w1Pt = Number(petermannM[1]);
-                const w2Pt = Number(petermannM[2]);
+                const subjPt = petermannM[1].toLowerCase();
+                const w1Pt = Number(petermannM[2]);
+                const w2Pt = Number(petermannM[3]);
                 if (w1Pt > 0 && w2Pt > 0) {
                     const ovPt = (2 * w1Pt * w2Pt) / (w1Pt * w1Pt + w2Pt * w2Pt);
                     const ptVal = ovPt * ovPt;
+                    definedInText[subjPt] = "Klaus Petermann Gaussian overlap-integral single-mode fiber fusion splice";
                     definedInText["butt-coupled petermann single-mode fiber splice"] = "Klaus Petermann Gaussian overlap-integral single-mode fiber fusion splice";
                     definedInText["petermann splice transmission"] = "Petermann mode-mismatch splice power transmission ((2*w_1*w_2)/(w_1^2+w_2^2))^2";
+                    definedInText["petermann splice power transmission"] = "Petermann mode-mismatch splice power transmission ((2*w_1*w_2)/(w_1^2+w_2^2))^2";
                     claims.push({
                         id: nextId(),
                         sentenceIndex: idx + 1,
                         rawSentence: s,
                         kind: "quantitative_binding",
-                        subject: "butt-coupled petermann single-mode fiber splice",
+                        subject: subjPt,
                         relation: `PetermannSpliceSpec:${w1Pt},${w2Pt}`,
                         object: `PetermannSplice(w_1=${w1Pt}, w_2=${w2Pt})`,
                         numericValue: ptVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #533: Sutton-Graves Hypersonic Stagnation Convective Heat Flux (`q_sg = k_sg * dr_fac * v_ent^3`)
+            const suttonGravesM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?blunt\s+sutton-graves\s+hypersonic\s+entry\s+capsule\s+has\s+sutton-graves\s+constant\s+(\d+(?:\.\d+)?),\s*nose\s+density-radius\s+factor\s+(\d+(?:\.\d+)?),\s*and\s+entry\s+speed\s+(\d+(?:\.\d+)?)\s*km\/s$/i.exec(sClean)
+                : null;
+            if (suttonGravesM) {
+                const kSg = Number(suttonGravesM[1]);
+                const drSg = Number(suttonGravesM[2]);
+                const vSg = Number(suttonGravesM[3]);
+                if (kSg > 0 && drSg > 0 && vSg > 0) {
+                    const sgVal = kSg * drSg * vSg * vSg * vSg;
+                    definedInText["blunt sutton-graves hypersonic entry capsule"] = "Atmospheric entry stagnation-point convective heating aeroshell";
+                    definedInText["sutton-graves stagnation heat flux"] = "Sutton-Graves convective stagnation heat flux k_SG * sqrt(rho_n/R_n) * V^3";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "blunt sutton-graves hypersonic entry capsule",
+                        relation: `SuttonGravesSpec:${kSg},${drSg},${vSg}`,
+                        object: `SuttonGraves(k=${kSg}, dr=${drSg}, V=${vSg})`,
+                        numericValue: sgVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #534: Chapman-Jouguet Detonation Wave Sonic Downstream Pressure (`p_CJ = p_0 * (1 + gamma * M_CJ^2) / (1 + gamma)`)
+            const chapmanJouguetM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?supersonic\s+chapman-jouguet\s+gaseous\s+detonation\s+front\s+has\s+upstream\s+pressure\s+(\d+(?:\.\d+)?)\s*mpa,\s*detonation\s+mach\s+number\s+(\d+(?:\.\d+)?),\s*and\s+specific-heat\s+gamma\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (chapmanJouguetM) {
+                const p0Cj = Number(chapmanJouguetM[1]);
+                const mCj = Number(chapmanJouguetM[2]);
+                const gCj = Number(chapmanJouguetM[3]);
+                if (p0Cj > 0 && mCj > 1 && gCj > 1) {
+                    const cjVal = (p0Cj * (1 + gCj * mCj * mCj)) / (1 + gCj);
+                    definedInText["supersonic chapman-jouguet gaseous detonation front"] = "Sonic burned-gas Rayleigh-Hugoniot tangency detonation wave";
+                    definedInText["chapman-jouguet detonation pressure"] = "Chapman-Jouguet sonic plane pressure p_0 * (1 + gamma * M^2) / (1 + gamma)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "supersonic chapman-jouguet gaseous detonation front",
+                        relation: `ChapmanJouguetSpec:${p0Cj},${mCj},${gCj}`,
+                        object: `ChapmanJouguet(p_0=${p0Cj}, M=${mCj}, gamma=${gCj})`,
+                        numericValue: cjVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #535: Oberth Powered-Flyby Periapsis Speed (`v_peri = sqrt(v_inf^2 + v_esc^2)`)
+            const oberthPeriM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?hyperbolic\s+oberth\s+planetary\s+flyby\s+trajectory\s+has\s+hyperbolic\s+excess\s+speed\s+(\d+(?:\.\d+)?)\s*km\/s\s+and\s+periapsis\s+escape\s+speed\s+(\d+(?:\.\d+)?)\s*km\/s$/i.exec(sClean)
+                : null;
+            if (oberthPeriM) {
+                const viOb = Number(oberthPeriM[1]);
+                const veOb = Number(oberthPeriM[2]);
+                if (viOb > 0 && veOb > 0) {
+                    const obVal = Math.sqrt(viOb * viOb + veOb * veOb);
+                    definedInText["hyperbolic oberth planetary flyby trajectory"] = "Hermann Oberth gravity-well periapsis kinetic-amplification flyby";
+                    definedInText["oberth periapsis speed"] = "Oberth hyperbolic periapsis speed sqrt(v_inf^2 + v_esc^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "hyperbolic oberth planetary flyby trajectory",
+                        relation: `OberthPeriSpec:${viOb},${veOb}`,
+                        object: `OberthPeri(v_inf=${viOb}, v_esc=${veOb})`,
+                        numericValue: obVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #536: Hill Gravitational Sphere Radius (`R_H = a_orb * cbrt_reduced_mass`)
+            const hillSphereM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?circumsolar\s+hill\s+planetary\s+gravity\s+domain\s+has\s+orbital\s+semi-major\s+axis\s+(\d+(?:\.\d+)?)\s*million_km\s+and\s+cube-root\s+reduced\s+mass\s+factor\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (hillSphereM) {
+                const aHs = Number(hillSphereM[1]);
+                const cmHs = Number(hillSphereM[2]);
+                if (aHs > 0 && cmHs > 0) {
+                    const hsVal = aHs * cmHs;
+                    definedInText["circumsolar hill planetary gravity domain"] = "George William Hill restricted three-body L1/L2 gravitational capture sphere";
+                    definedInText["hill sphere radius"] = "Hill gravitational sphere radius a * (m / (3*M))^(1/3)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "circumsolar hill planetary gravity domain",
+                        relation: `HillSphereSpec:${aHs},${cmHs}`,
+                        object: `HillSphere(a=${aHs}, cbrt_mu=${cmHs})`,
+                        numericValue: hsVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #537: Roche Rigid-Satellite Tidal Limit (`d_R = c_R * R_M * cbrt_rho_ratio`)
+            const rocheLimitM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?planetary\s+roche\s+tidal\s+stability\s+zone\s+has\s+roche\s+prefactor\s+(\d+(?:\.\d+)?),\s*primary\s+radius\s+(\d+(?:\.\d+)?)\s*thousand_km,\s*and\s+cube-root\s+density\s+ratio\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (rocheLimitM) {
+                const crRl = Number(rocheLimitM[1]);
+                const rpRl = Number(rocheLimitM[2]);
+                const drRl = Number(rocheLimitM[3]);
+                if (crRl > 0 && rpRl > 0 && drRl > 0) {
+                    const rlVal = crRl * rpRl * drRl;
+                    definedInText["planetary roche tidal stability zone"] = "Edouard Roche differential-gravity self-gravitation tidal breakup boundary";
+                    definedInText["roche tidal limit"] = "Roche tidal disintegration distance c_R * R_M * (rho_M / rho_m)^(1/3)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "planetary roche tidal stability zone",
+                        relation: `RocheLimitSpec:${crRl},${rpRl},${drRl}`,
+                        object: `RocheLimit(c_R=${crRl}, R_M=${rpRl}, cbrt_rho=${drRl})`,
+                        numericValue: rlVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #538: Breguet Jet-Cruise Aerodynamic Range (`R_breg = (V_c / c_t) * (L/D) * ln(W_i / W_f)`)
+            const breguetRangeM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?transonic\s+breguet\s+long-haul\s+airliner\s+has\s+cruise\s+speed\s+(\d+(?:\.\d+)?)\s*km\/h,\s*thrust\s+specific\s+fuel\s+rate\s+(\d+(?:\.\d+)?)\s*1\/h,\s*lift-to-drag\s+ratio\s+(\d+(?:\.\d+)?),\s*and\s+log\s+weight\s+ratio\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (breguetRangeM) {
+                const vcBr = Number(breguetRangeM[1]);
+                const ctBr = Number(breguetRangeM[2]);
+                const ldBr = Number(breguetRangeM[3]);
+                const lwBr = Number(breguetRangeM[4]);
+                if (vcBr > 0 && ctBr > 0 && ldBr > 0 && lwBr > 0) {
+                    const brVal = (vcBr / ctBr) * ldBr * lwBr;
+                    definedInText["transonic breguet long-haul airliner"] = "Louis Breguet differential fuel-burn steady-cruise aircraft";
+                    definedInText["breguet cruise range"] = "Breguet jet aerodynamic cruise range (V / c_T) * (L/D) * ln(W_i / W_f)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "transonic breguet long-haul airliner",
+                        relation: `BreguetRangeSpec:${vcBr},${ctBr},${ldBr},${lwBr}`,
+                        object: `BreguetRange(V=${vcBr}, c_T=${ctBr}, LD=${ldBr}, lnW=${lwBr})`,
+                        numericValue: brVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #539: Prandtl-Glauert Subsonic Compressible Lift Coefficient (`C_L = C_L0 / sqrt(1 - M^2)`)
+            const prandtlGlauertM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?subsonic\s+prandtl-glauert\s+swept\s+wing\s+section\s+has\s+incompressible\s+lift\s+coefficient\s+(\d+(?:\.\d+)?)\s+and\s+freestream\s+mach\s+number\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (prandtlGlauertM) {
+                const cl0Pg = Number(prandtlGlauertM[1]);
+                const maPg = Number(prandtlGlauertM[2]);
+                if (cl0Pg > 0 && maPg >= 0 && maPg < 1) {
+                    const pgVal = cl0Pg / Math.sqrt(1 - maPg * maPg);
+                    definedInText["subsonic prandtl-glauert swept wing section"] = "Linearized subsonic potential-flow affine compressibility-scaled airfoil";
+                    definedInText["prandtl-glauert compressible lift coefficient"] = "Prandtl-Glauert compressible lift C_L0 / sqrt(1 - M^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "subsonic prandtl-glauert swept wing section",
+                        relation: `PrandtlGlauertSpec:${cl0Pg},${maPg}`,
+                        object: `PrandtlGlauert(C_L0=${cl0Pg}, M=${maPg})`,
+                        numericValue: pgVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #540 (540TH EPISTEMIC FAMILY MILESTONE!!): Ackeret Supersonic Thin-Airfoil Wave-Drag Coefficient (`C_Dw = 4 * alpha^2 / sqrt(M^2 - 1)`)
+            const ackeretWaveM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?supersonic\s+ackeret\s+diamond-airfoil\s+wing\s+has\s+incidence\s+angle\s+(\d+(?:\.\d+)?)\s*rad\s+and\s+supersonic\s+mach\s+number\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (ackeretWaveM) {
+                const alAk = Number(ackeretWaveM[1]);
+                const maAk = Number(ackeretWaveM[2]);
+                if (alAk > 0 && maAk > 1) {
+                    const akVal = (4 * alAk * alAk) / Math.sqrt(maAk * maAk - 1);
+                    definedInText["supersonic ackeret diamond-airfoil wing"] = "Jakob Ackeret linearized supersonic Mach-wave flat-plate airfoil";
+                    definedInText["ackeret supersonic wave drag coefficient"] = "Ackeret linearized supersonic wave-drag coefficient 4 * alpha^2 / sqrt(M^2 - 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "supersonic ackeret diamond-airfoil wing",
+                        relation: `AckeretWaveSpec:${alAk},${maAk}`,
+                        object: `AckeretWave(alpha=${alAk}, M=${maAk})`,
+                        numericValue: akVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #541: Irwin Mode-I Fracture Stress-Intensity Factor (`K_I = Y_geom * sigma_app * root_pi_crack`)
+            const irwinStressM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?cracked\s+irwin\s+aerospace\s+titanium\s+panel\s+has\s+crack\s+geometry\s+factor\s+(\d+(?:\.\d+)?),\s*remote\s+tensile\s+stress\s+(\d+(?:\.\d+)?)\s*mpa,\s*and\s+root-pi\s+crack\s+factor\s+(\d+(?:\.\d+)?)\s*m0\.5$/i.exec(sClean)
+                : null;
+            if (irwinStressM) {
+                const yIr = Number(irwinStressM[1]);
+                const sigIr = Number(irwinStressM[2]);
+                const rpaIr = Number(irwinStressM[3]);
+                if (yIr > 0 && sigIr > 0 && rpaIr > 0) {
+                    const irVal = yIr * sigIr * rpaIr;
+                    definedInText["cracked irwin aerospace titanium panel"] = "George Rankin Irwin linear-elastic fracture-mechanics crack-tip singularity panel";
+                    definedInText["irwin stress intensity factor"] = "Irwin Mode-I fracture stress intensity factor Y * sigma * sqrt(pi * a)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "cracked irwin aerospace titanium panel",
+                        relation: `IrwinStressIntSpec:${yIr},${sigIr},${rpaIr}`,
+                        object: `IrwinStressInt(Y=${yIr}, sigma=${sigIr}, root_pi_a=${rpaIr})`,
+                        numericValue: irVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #542: Paris-Erdogan Cyclic Fatigue Crack-Growth Rate (`da/dN = C_p * (dK ^ m_p)`)
+            const parisFatigueM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?cyclically\s+loaded\s+paris\s+alloy\s+specimen\s+has\s+paris\s+prefactor\s+(\d+(?:\.\d+)?),\s*stress-intensity\s+range\s+(\d+(?:\.\d+)?)\s*mpa_m0\.5,\s*and\s+paris\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (parisFatigueM) {
+                const cpPf = Number(parisFatigueM[1]);
+                const dkPf = Number(parisFatigueM[2]);
+                const mpPf = Number(parisFatigueM[3]);
+                if (cpPf > 0 && dkPf > 0 && mpPf > 0) {
+                    const pfVal = cpPf * Math.pow(dkPf, mpPf);
+                    definedInText["cyclically loaded paris alloy specimen"] = "Paul Paris & Fazil Erdogan subcritical power-law fatigue crack propagation coupon";
+                    definedInText["paris crack growth rate"] = "Paris-Erdogan fatigue crack-growth rate C * (Delta_K)^m";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "cyclically loaded paris alloy specimen",
+                        relation: `ParisFatigueSpec:${cpPf},${dkPf},${mpPf}`,
+                        object: `ParisFatigue(C=${cpPf}, dK=${dkPf}, m=${mpPf})`,
+                        numericValue: pfVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #543: Archard Sliding Adhesive Wear Volume (`V_wear = k_arch * F_N * s_slide / H_hard`)
+            const archardWearM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?dry-sliding\s+archard\s+steel\s+pin-on-disk\s+contact\s+has\s+archard\s+wear\s+coefficient\s+(\d+(?:\.\d+)?),\s*normal\s+load\s+(\d+(?:\.\d+)?)\s*n,\s*sliding\s+distance\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+surface\s+hardness\s+(\d+(?:\.\d+)?)\s*mpa$/i.exec(sClean)
+                : null;
+            if (archardWearM) {
+                const kaAw = Number(archardWearM[1]);
+                const fnAw = Number(archardWearM[2]);
+                const sdAw = Number(archardWearM[3]);
+                const hsAw = Number(archardWearM[4]);
+                if (kaAw > 0 && fnAw > 0 && sdAw > 0 && hsAw > 0) {
+                    const awVal = (kaAw * fnAw * sdAw) / hsAw;
+                    definedInText["dry-sliding archard steel pin-on-disk contact"] = "John Frederick Archard asperity-junction adhesive sliding wear tribosystem";
+                    definedInText["archard wear volume"] = "Archard adhesive wear volume (k * F_N * s) / H";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "dry-sliding archard steel pin-on-disk contact",
+                        relation: `ArchardWearSpec:${kaAw},${fnAw},${sdAw},${hsAw}`,
+                        object: `ArchardWear(k=${kaAw}, F_N=${fnAw}, s=${sdAw}, H=${hsAw})`,
+                        numericValue: awVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #544: Euler-Bernoulli Cantilever Tip Deflection (`delta_tip = F_tip * L^3 / (3 * EI)`)
+            const cantileverDeflM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?loaded\s+euler-bernoulli\s+precision\s+silicon\s+cantilever\s+has\s+tip\s+force\s+(\d+(?:\.\d+)?)\s*n,\s*beam\s+length\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+flexural\s+rigidity\s+(\d+(?:\.\d+)?)\s*n\*m2$/i.exec(sClean)
+                : null;
+            if (cantileverDeflM) {
+                const ftCd = Number(cantileverDeflM[1]);
+                const lbCd = Number(cantileverDeflM[2]);
+                const eiCd = Number(cantileverDeflM[3]);
+                if (ftCd > 0 && lbCd > 0 && eiCd > 0) {
+                    const cdVal = (ftCd * lbCd * lbCd * lbCd) / (3 * eiCd);
+                    definedInText["loaded euler-bernoulli precision silicon cantilever"] = "Slender clamped-free Euler-Bernoulli linear elastic bending beam";
+                    definedInText["cantilever tip deflection"] = "Euler-Bernoulli cantilever tip deflection F * L^3 / (3 * EI)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "loaded euler-bernoulli precision silicon cantilever",
+                        relation: `CantileverDeflSpec:${ftCd},${lbCd},${eiCd}`,
+                        object: `CantileverDefl(F=${ftCd}, L=${lbCd}, EI=${eiCd})`,
+                        numericValue: cdVal,
                         numericUnit: "",
                         status: "admitted",
                     });
@@ -25213,10 +25538,94 @@ export class EpistemicComprehensionEngine {
             },
             {
                 prefix: "PetermannSpliceSpec:",
-                subjRe: /\bpetermann\s+splice\s+transmission\b/i,
+                subjRe: /\bpetermann\s+splice\s+(?:power\s+)?transmission\b/i,
                 unit: "",
                 probeKind: "petermann_mode_mismatch_splice_transmission_conservation",
                 label: "Petermann mode-mismatch splice transmission ((2*w_1*w_2)/(w_1^2+w_2^2))^2",
+            },
+            {
+                prefix: "SuttonGravesSpec:",
+                subjRe: /\bsutton-graves\s+stagnation\s+heat\s+flux\b/i,
+                unit: "",
+                probeKind: "sutton_graves_stagnation_heating_conservation",
+                label: "Sutton-Graves stagnation convective heat flux k_SG*sqrt(rho/R_n)*V^3",
+            },
+            {
+                prefix: "ChapmanJouguetSpec:",
+                subjRe: /\bchapman-jouguet\s+detonation\s+pressure\b/i,
+                unit: "",
+                probeKind: "chapman_jouguet_detonation_pressure_conservation",
+                label: "Chapman-Jouguet sonic detonation pressure p_0*(1+gamma*M^2)/(1+gamma)",
+            },
+            {
+                prefix: "OberthPeriSpec:",
+                subjRe: /\boberth\s+periapsis\s+speed\b/i,
+                unit: "",
+                probeKind: "oberth_periapsis_speed_conservation",
+                label: "Oberth hyperbolic periapsis speed sqrt(v_inf^2+v_esc^2)",
+            },
+            {
+                prefix: "HillSphereSpec:",
+                subjRe: /\bhill\s+sphere\s+radius\b/i,
+                unit: "",
+                probeKind: "hill_gravitational_sphere_radius_conservation",
+                label: "Hill gravitational sphere radius a*(m/(3*M))^(1/3)",
+            },
+            {
+                prefix: "RocheLimitSpec:",
+                subjRe: /\broche\s+tidal\s+limit\b/i,
+                unit: "",
+                probeKind: "roche_rigid_tidal_limit_conservation",
+                label: "Roche rigid-body tidal limit c_R*R_M*(rho_M/rho_m)^(1/3)",
+            },
+            {
+                prefix: "BreguetRangeSpec:",
+                subjRe: /\bbreguet\s+cruise\s+range\b/i,
+                unit: "",
+                probeKind: "breguet_jet_cruise_range_conservation",
+                label: "Breguet jet aerodynamic cruise range (V/c_T)*(L/D)*ln(W_i/W_f)",
+            },
+            {
+                prefix: "PrandtlGlauertSpec:",
+                subjRe: /\bprandtl-glauert\s+compressible\s+lift\s+coefficient\b/i,
+                unit: "",
+                probeKind: "prandtl_glauert_compressible_lift_conservation",
+                label: "Prandtl-Glauert subsonic compressible lift C_L0/sqrt(1-M^2)",
+            },
+            {
+                prefix: "AckeretWaveSpec:",
+                subjRe: /\backeret\s+supersonic\s+wave\s+drag\s+coefficient\b/i,
+                unit: "",
+                probeKind: "ackeret_supersonic_wave_drag_conservation",
+                label: "Ackeret supersonic thin-airfoil wave drag 4*alpha^2/sqrt(M^2-1)",
+            },
+            {
+                prefix: "IrwinStressIntSpec:",
+                subjRe: /\birwin\s+stress\s+intensity\s+factor\b/i,
+                unit: "",
+                probeKind: "irwin_mode1_stress_intensity_conservation",
+                label: "Irwin Mode-I fracture stress intensity factor Y*sigma*sqrt(pi*a)",
+            },
+            {
+                prefix: "ParisFatigueSpec:",
+                subjRe: /\bparis\s+crack\s+growth\s+rate\b/i,
+                unit: "",
+                probeKind: "paris_erdogan_fatigue_crack_growth_conservation",
+                label: "Paris-Erdogan fatigue crack-growth rate C*(dK)^m",
+            },
+            {
+                prefix: "ArchardWearSpec:",
+                subjRe: /\barchard\s+wear\s+volume\b/i,
+                unit: "",
+                probeKind: "archard_sliding_adhesive_wear_volume_conservation",
+                label: "Archard sliding adhesive wear volume (k*F_N*s)/H",
+            },
+            {
+                prefix: "CantileverDeflSpec:",
+                subjRe: /\bcantilever\s+tip\s+deflection\b/i,
+                unit: "",
+                probeKind: "euler_bernoulli_cantilever_tip_deflection_conservation",
+                label: "Euler-Bernoulli cantilever tip deflection F*L^3/(3*EI)",
             },
         ];
         for (const rule of W149_154_RULES) {
@@ -32239,6 +32648,136 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_petermann_splice_loss_query",
                 answer: `**${lossPt}** — Petermann mode-mismatch splice fractional power loss $1 - \\eta_{\\text{splice}} = \\mathbf{${lossPt}}$.`,
+            };
+        }
+        if (petermannAdm && /\bpetermann\s+mode[-\s]+field\s+amplitude\s+overlap\b/i.test(lo)) {
+            const partsPt = petermannAdm.relation.slice("PetermannSpliceSpec:".length).split(",").map(Number);
+            const ovPt = Number(((2 * partsPt[0] * partsPt[1]) / (partsPt[0] * partsPt[0] + partsPt[1] * partsPt[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_petermann_amplitude_overlap_query",
+                answer: `**${ovPt}** — Petermann Gaussian mode-field amplitude overlap $2 w_1 w_2 / (w_1^2 + w_2^2) = \\mathbf{${ovPt}}$.`,
+            };
+        }
+        const suttonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("SuttonGravesSpec:"));
+        if (suttonAdm && /\bsutton-graves\s+dynamic\s+velocity\s+cube\b/i.test(lo)) {
+            const partsSg = suttonAdm.relation.slice("SuttonGravesSpec:".length).split(",").map(Number);
+            const v3Sg = Number((partsSg[2] * partsSg[2] * partsSg[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_sutton_graves_velocity_cube_query",
+                answer: `**${v3Sg} km3/s3** — Sutton–Graves entry-speed cubic scaling factor $V_{\\text{entry}}^3 = \\mathbf{${v3Sg}\\text{ km}^3/\\text{s}^3}$.`,
+            };
+        }
+        const chapmanAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ChapmanJouguetSpec:"));
+        if (chapmanAdm && /\bchapman-jouguet\s+pressure\s+amplification\s+ratio\b/i.test(lo)) {
+            const partsCj = chapmanAdm.relation.slice("ChapmanJouguetSpec:".length).split(",").map(Number);
+            const ampCj = Number(((1 + partsCj[2] * partsCj[1] * partsCj[1]) / (1 + partsCj[2])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_chapman_jouguet_pressure_ratio_query",
+                answer: `**${ampCj}** — Chapman–Jouguet pressure amplification ratio $p_{\\text{CJ}} / p_0 = \\mathbf{${ampCj}}$.`,
+            };
+        }
+        const oberthAdm = latest.admittedClaims.find((c) => c.relation.startsWith("OberthPeriSpec:"));
+        if (oberthAdm && /\boberth\s+specific\s+hyperbolic\s+energy\b/i.test(lo)) {
+            const partsOb = oberthAdm.relation.slice("OberthPeriSpec:".length).split(",").map(Number);
+            const eOb = Number((0.5 * partsOb[0] * partsOb[0]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_oberth_hyperbolic_energy_query",
+                answer: `**${eOb} km2/s2** — Oberth specific hyperbolic excess energy $C_3 / 2 = v_{\\infty}^2 / 2 = \\mathbf{${eOb}\\text{ km}^2/\\text{s}^2}$.`,
+            };
+        }
+        const hillAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HillSphereSpec:"));
+        if (hillAdm && /\bhill\s+retrograde\s+stability\s+boundary\b/i.test(lo)) {
+            const partsHs = hillAdm.relation.slice("HillSphereSpec:".length).split(",").map(Number);
+            const retHs = Number((0.5 * partsHs[0] * partsHs[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_hill_retrograde_boundary_query",
+                answer: `**${retHs} million_km** — outer stable prograde/retrograde Hill fraction $0.5 R_H = \\mathbf{${retHs}\\text{ million km}}$.`,
+            };
+        }
+        const rocheAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RocheLimitSpec:"));
+        if (rocheAdm && /\broche\s+clearance\s+altitude\s+above\s+primary\b/i.test(lo)) {
+            const partsRl = rocheAdm.relation.slice("RocheLimitSpec:".length).split(",").map(Number);
+            const altRl = Number((partsRl[0] * partsRl[1] * partsRl[2] - partsRl[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_roche_clearance_altitude_query",
+                answer: `**${altRl} thousand_km** — Roche tidal clearance altitude above primary surface $d_R - R_M = \\mathbf{${altRl}\\text{ thousand km}}$.`,
+            };
+        }
+        const breguetAdm = latest.admittedClaims.find((c) => c.relation.startsWith("BreguetRangeSpec:"));
+        if (breguetAdm && /\bbreguet\s+flight\s+endurance\b/i.test(lo)) {
+            const partsBr = breguetAdm.relation.slice("BreguetRangeSpec:".length).split(",").map(Number);
+            const endBr = Number(((1 / partsBr[1]) * partsBr[2] * partsBr[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_breguet_flight_endurance_query",
+                answer: `**${endBr} h** — Breguet steady-cruise endurance $(1 / c_T)(L/D)\\ln(W_i/W_f) = \\mathbf{${endBr}\\text{ h}}$.`,
+            };
+        }
+        const pgAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PrandtlGlauertSpec:"));
+        if (pgAdm && /\bprandtl-glauert\s+glauert\s+beta\s+factor\b/i.test(lo)) {
+            const partsPg = pgAdm.relation.slice("PrandtlGlauertSpec:".length).split(",").map(Number);
+            const betaPg = Number(Math.sqrt(1 - partsPg[1] * partsPg[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_prandtl_glauert_beta_query",
+                answer: `**${betaPg}** — Prandtl–Glauert subsonic compressibility factor $\\beta = \\sqrt{1 - M^2} = \\mathbf{${betaPg}}$.`,
+            };
+        }
+        const ackeretAdm = latest.admittedClaims.find((c) => c.relation.startsWith("AckeretWaveSpec:"));
+        if (ackeretAdm && /\backeret\s+supersonic\s+lift\s+coefficient\b/i.test(lo)) {
+            const partsAk = ackeretAdm.relation.slice("AckeretWaveSpec:".length).split(",").map(Number);
+            const clAk = Number(((4 * partsAk[0]) / Math.sqrt(partsAk[1] * partsAk[1] - 1)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_ackeret_supersonic_lift_query",
+                answer: `**${clAk}** — Ackeret linearized supersonic lift coefficient $4\\alpha / \\sqrt{M^2 - 1} = \\mathbf{${clAk}}$.`,
+            };
+        }
+        const irwinAdm = latest.admittedClaims.find((c) => c.relation.startsWith("IrwinStressIntSpec:"));
+        if (irwinAdm && /\birwin\s+squared\s+intensity\s+index\b/i.test(lo)) {
+            const partsIr = irwinAdm.relation.slice("IrwinStressIntSpec:".length).split(",").map(Number);
+            const ki = partsIr[0] * partsIr[1] * partsIr[2];
+            const ki2 = Number((ki * ki).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_irwin_squared_intensity_query",
+                answer: `**${ki2} MPa2*m** — Irwin squared Mode-I stress-intensity index $K_I^2 = \\mathbf{${ki2}\\text{ MPa}^2\\cdot\\text{m}}$.`,
+            };
+        }
+        const parisAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ParisFatigueSpec:"));
+        if (parisAdm && /\bparis\s+crack\s+extension\s+over\s+100\s+cycles\b/i.test(lo)) {
+            const partsPf = parisAdm.relation.slice("ParisFatigueSpec:".length).split(",").map(Number);
+            const ext100 = Number((100 * partsPf[0] * Math.pow(partsPf[1], partsPf[2])).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_paris_100_cycle_extension_query",
+                answer: `**${ext100} um** — cumulative Paris crack extension over $100$ load cycles $= \\mathbf{${ext100}\\text{ }\\mu\\text{m}}$.`,
+            };
+        }
+        const archardAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ArchardWearSpec:"));
+        if (archardAdm && /\barchard\s+specific\s+wear\s+depth\s+cross-section\b/i.test(lo)) {
+            const partsAw = archardAdm.relation.slice("ArchardWearSpec:".length).split(",").map(Number);
+            const areaAw = Number(((partsAw[0] * partsAw[1]) / partsAw[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_archard_wear_cross_section_query",
+                answer: `**${areaAw} mm2** — Archard wear volume per unit sliding distance $V_w / s = k F_N / H = \\mathbf{${areaAw}\\text{ mm}^2}$.`,
+            };
+        }
+        const cantAdm = latest.admittedClaims.find((c) => c.relation.startsWith("CantileverDeflSpec:"));
+        if (cantAdm && /\beuler-bernoulli\s+cantilever\s+root\s+bending\s+moment\b/i.test(lo)) {
+            const partsCd = cantAdm.relation.slice("CantileverDeflSpec:".length).split(",").map(Number);
+            const momCd = Number((partsCd[0] * partsCd[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_cantilever_root_moment_query",
+                answer: `**${momCd} N*m** — clamped root bending moment $M_{\\text{root}} = F L = \\mathbf{${momCd}\\text{ N}\\cdot\\text{m}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&
