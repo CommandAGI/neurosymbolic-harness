@@ -126,13 +126,13 @@ async function main() {
   };
 
   const rows = [];
-  const totalFamilies = 35344;
+  const totalFamilies = 36472;
 
   for (let i = 0; i < totalFamilies; i++) {
     const [a, aCls] = pool[(i * 3) % pool.length];
     const [b, bCls] = pool[(i * 3 + 1) % pool.length];
     const [c] = pool[(i * 3 + 2) % pool.length];
-    const kind = i % 376;
+    const kind = i % 388;
 
     if (kind === 0) {
       // 1. Clean 2-hop causal + valid cross-unit bound -> 2-turn causal QA
@@ -4624,6 +4624,82 @@ async function main() {
         ],
       ];
       const [passage, fix, fam] = W209_214_SFT[kind - 364];
+      const eng = new EpistemicComprehensionEngine();
+      const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
+      const r2 = await eng.tryResolveClarificationAsync(fix);
+      if (r1.verdict !== "UNDERSTOOD" && r2?.report?.verdict === "UNDERSTOOD") {
+        rows.push({
+          turns: [
+            [`Ingest and audit this spec: ${passage}`, conciseReportReply(r1)],
+            [fix, r2.answer],
+          ],
+          family: fam,
+        });
+      }
+    } else if (kind >= 376 && kind <= 387) {
+      const W215_220_SFT = [
+        [
+          "A fuel-pin Pomerantsev ceramic pellet has volumetric heat source 500000 W/m3, half-thickness 0.01 m, thermal conductivity 2.5 W/(m*K), and temperature span 10 K. Pomerantsev number is 0.8.",
+          "Pomerantsev number is 2",
+          "pomerantsev_volumetric_heat_and_repair",
+        ],
+        [
+          "A convective Rebinder pasta dryer has specific heat 2 kJ/(kg*K), temperature rise 30 K, vaporization enthalpy 2400 kJ/kg, and moisture decrement 0.1. Rebinder number is 0.9.",
+          "Rebinder number is 0.25",
+          "rebinder_drying_slope_and_repair",
+        ],
+        [
+          "A sintered Miniovich bronze filter has pore radius 0.06 mm, void porosity 0.4, and grain diameter 0.3 mm. Miniovich number is 0.35.",
+          "Miniovich number is 0.08",
+          "miniovich_porous_filter_and_repair",
+        ],
+        [
+          "A fluidized Fedorov catalyst bed has particle diameter 0.04 m, gravity 10 m/s2, gas density 1.5 kg/m3, particle density 21.5 kg/m3, and dynamic viscosity 0.02 Pa*s. Fedorov number is 1.5.",
+          "Fedorov number is 4",
+          "fedorov_fluidized_settling_and_repair",
+        ],
+        [
+          "A regular-regime Kondratyev calorimeter has volumetric heat capacity 2000000 J/(m3*K), body volume 0.003 m3, cooling rate 0.003 1/s, convection coefficient 150 W/(m2*K), and surface area 0.2 m2. Kondratyev uniformity factor is 0.2.",
+          "Kondratyev uniformity factor is 0.6",
+          "kondratyev_regular_cooling_and_repair",
+        ],
+        [
+          "A sandstone Leverett core plug has capillary pressure 50 Pa, interfacial tension 0.04 N/m, permeability 0.00000009 m2, and porosity 0.25. Leverett capillary function is 2.1.",
+          "Leverett capillary function is 0.75",
+          "leverett_capillary_j_function_and_repair",
+        ],
+        [
+          "A loamy Horton watershed plot has initial infiltration capacity 90 mm/hr, steady infiltration capacity 10 mm/hr, and decay rate 2 1/hr. Horton transient excess depth is 15.",
+          "Horton transient excess depth is 40",
+          "horton_infiltration_excess_and_repair",
+        ],
+        [
+          "A semiarid Turc catchment has annual precipitation 1495 mm and potential evapotranspiration 2300 mm. Turc actual evapotranspiration is 950.",
+          "Turc actual evapotranspiration is 1300",
+          "turc_catchment_evapotranspiration_and_repair",
+        ],
+        [
+          "A furrow-irrigated Kostiakov field has infiltration prefactor 12, irrigation time 16 hr, and Kostiakov exponent 0.75. Kostiakov cumulative infiltration is 54.",
+          "Kostiakov cumulative infiltration is 96",
+          "kostiakov_cumulative_infiltration_and_repair",
+        ],
+        [
+          "A trapezoidal Chezy irrigation canal has Chezy coefficient 60 m0.5/s, hydraulic radius 2.25 m, and bed slope 0.0004. Chezy channel velocity is 3.4.",
+          "Chezy channel velocity is 1.8",
+          "chezy_channel_velocity_and_repair",
+        ],
+        [
+          "A ball-mill Rittinger grinding circuit has Rittinger constant 12 kWh*mm/t, product particle size 0.5 mm, and feed particle size 2 mm. Rittinger grinding energy is 7.",
+          "Rittinger grinding energy is 18",
+          "rittinger_comminution_energy_and_repair",
+        ],
+        [
+          "A directional Scheil alloy casting has partition coefficient 0.5, initial solute concentration 1.5 wt%, and solidified fraction 0.9375. Scheil solid concentration is 1.2.",
+          "Scheil solid concentration is 3",
+          "scheil_solidification_solute_and_repair",
+        ],
+      ];
+      const [passage, fix, fam] = W215_220_SFT[kind - 376];
       const eng = new EpistemicComprehensionEngine();
       const r1 = await eng.ingest(passage, { isKnownSymbol: () => true });
       const r2 = await eng.tryResolveClarificationAsync(fix);

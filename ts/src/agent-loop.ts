@@ -3719,9 +3719,9 @@ export async function runWorkspaceAgentTurn(params: {
       addition = `## Workspace Summary\n` + files.map((f) => `- \`${f.path}\` (${f.surfaceKind}, ${f.size} B)`).join("\n");
     } else if (
       /^\s*(?:please\s+)?(?:create|make|write)\b/i.test(lo) &&
-      /\b(?:documenting|stating|noting|recording|specifying|saying)\s+(?:that\s+)?/i.test(lo)
+      /\b(?:with\s+(?:a\s+)?(?:bullets?(?:\s+points?)?|items?|entries?|lines?|content|text)\s*:?\s*|containing\s*:?\s*|documenting|stating|noting|recording|specifying|saying)\s*(?:that\s+)?/i.test(lo)
     ) {
-      const docFactsM = /\b(?:documenting|stating|noting|recording|specifying|saying)\s+(?:that\s+)?([\s\S]+?)[.!]*$/i.exec(text);
+      const docFactsM = /\b(?:with\s+(?:a\s+)?(?:bullets?(?:\s+points?)?|items?|entries?|lines?|content|text)\s*:?\s*|containing\s*:?\s*|documenting|stating|noting|recording|specifying|saying)\s*(?:that\s+)?([\s\S]+?)[.!]*$/i.exec(text);
       const heading = titleCaseSubject(target.replace(/\.md$/i, "").replace(/[_-]+/g, " "));
       const bullets = (docFactsM?.[1] || "")
         .split(/\s*(?:;\s*|,\s*and\s+|,\s+|\s+and\s+)\s*/i)
@@ -3774,7 +3774,7 @@ export async function runWorkspaceAgentTurn(params: {
     } else {
       const cleaned = text
         .replace(
-          /^(?:please\s+)?(?:add|append|insert|write|save|log)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:bullet(?:\s+point)?|note|line|entry|item)?\s*(?:(?:to|in|into)\s+`?[a-zA-Z0-9_.-]+\.md`?\s*)?(?:saying|about|covering|for)?\s*:?\s*/i,
+          /^(?:please\s+)?(?:create|make|add|append|insert|write|save|log)\s+(?:a\s+|an\s+)?(?:new\s+)?(?:markdown\s+note|bullet(?:\s+point)?|note|notes|line|entry|item)?\s*(?:`?[a-zA-Z0-9_.-]+\.md`?\s*)?(?:(?:to|in|into)\s+`?[a-zA-Z0-9_.-]+\.md`?\s*)?(?:with\s+(?:a\s+)?bullet(?:\s+point)?s?\s*:?\s*|saying|about|covering|for)?\s*:?\s*/i,
           "",
         )
         .replace(/\s+(?:to|in|into)\s+`?[a-zA-Z0-9_.-]+\.md`?\s*[.!]*$/i, "")

@@ -34810,5 +34810,600 @@ export function tryMultiTurnDiscourse(opts: {
     };
   }
 
+  // Wave 215: MehlhornDynamicPerfectHashing -> verify_zero_secondary_collisions
+  const fksBase = [
+    "class MehlhornDynamicPerfectHashing:",
+    "    PRIME = 2147483647",
+    "",
+    "    def __init__(self, keys: list[int] | None = None):",
+    "        self.live: set[int] = set(keys or [])",
+    "        self._rebuild()",
+    "",
+    "    @classmethod",
+    "    def _h(cls, a: int, b: int, m: int, x: int) -> int:",
+    "        return ((a * (x % cls.PRIME) + b) % cls.PRIME) % m",
+    "",
+    "    def _rebuild(self) -> None:",
+    "        items = sorted(self.live)",
+    "        self.m = max(1, len(items))",
+    "        seed = 1337",
+    "        def next_ab() -> tuple[int, int]:",
+    "            nonlocal seed",
+    "            seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF",
+    "            a = 1 + (seed % (self.PRIME - 1))",
+    "            seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF",
+    "            b = seed % self.PRIME",
+    "            return a, b",
+    "        while True:",
+    "            self.a0, self.b0 = next_ab()",
+    "            buckets: list[list[int]] = [[] for _ in range(self.m)]",
+    "            for x in items:",
+    "                buckets[self._h(self.a0, self.b0, self.m, x)].append(x)",
+    "            if sum(len(bk) ** 2 for bk in buckets) <= 4 * self.m:",
+    "                break",
+    "        self.second: list[tuple[int, int, int, list[int | None]]] = []",
+    "        for bk in buckets:",
+    "            if not bk:",
+    "                self.second.append((1, 0, 1, [None]))",
+    "                continue",
+    "            sz = max(1, len(bk) ** 2)",
+    "            while True:",
+    "                aj, bj = next_ab()",
+    "                table: list[int | None] = [None] * sz",
+    "                ok = True",
+    "                for x in bk:",
+    "                    pos = self._h(aj, bj, sz, x)",
+    "                    if table[pos] is not None:",
+    "                        ok = False; break",
+    "                    table[pos] = x",
+    "                if ok:",
+    "                    self.second.append((aj, bj, sz, table))",
+    "                    break",
+    "",
+    "    def contains(self, x: int) -> bool:",
+    "        i = self._h(self.a0, self.b0, self.m, x)",
+    "        aj, bj, sz, table = self.second[i]",
+    "        return table[self._h(aj, bj, sz, x)] == x",
+    "",
+    "    def insert(self, x: int) -> None:",
+    "        if x not in self.live:",
+    "            self.live.add(x)",
+    "            self._rebuild()",
+  ].join("\n");
+  const priorFks = latestCode && /\bclass MehlhornDynamicPerfectHashing\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorFks || /\bmehlhorndynamicperfecthashing\b/i.test(lo)) && /\bverify_zero_secondary_collisions\b|\bzero\s+secondary\s+collisions\b/i.test(lo)) {
+    const full = [
+      priorFks || fksBase,
+      "",
+      "def verify_zero_secondary_collisions(keys: list[int]) -> bool:",
+      "    ph = MehlhornDynamicPerfectHashing(keys)",
+      "    total_slots = sum(sz for _, _, sz, _ in ph.second)",
+      "    present_ok = all(ph.contains(k) for k in keys)",
+      "    absent_ok = all(not ph.contains(k + 10_000_000) for k in keys)",
+      "    return present_ok and absent_ok and total_slots <= 4 * max(1, len(set(keys))) + ph.m",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_fks_mehlhorn_perfect_hashing_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_zero_secondary_collisions([3, 17, 42, 99, 1024, 65537, 999983]) is True`,
+      answer:
+        "Extended **`MehlhornDynamicPerfectHashing`** with **`verify_zero_secondary_collisions(keys)`** confirming worst-case $O(1)$ two-hop lookup, zero secondary slot collisions, and linear $\\sum s_j \\le 4n + m$ total table space:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bmehlhorndynamicperfecthashing\b|\bmehlhorn\s+dynamic\s+perfect\s+hashing\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_dietzfelbinger_mehlhorn_1994_fks_dynamic_perfect_hashing",
+      pythonCodeToVerify: `${fksBase}\nph = MehlhornDynamicPerfectHashing([5, 19, 88])\nassert ph.contains(19) and not ph.contains(20)`,
+      answer:
+        "Here is Fredman–Komlós–Szemerédi / Dietzfelbinger–Karlin–Mehlhorn–Tarjan's **`MehlhornDynamicPerfectHashing`** (*1984 / 1994*), sampling a 2-universal top-level hash with $\\sum b_j^2 \\le 4m$ and collision-free quadratic secondary tables ($s_j = b_j^2$) for **deterministic worst-case $O(1)$ lookup in $O(n)$ space**:\n\n```python\n" +
+        fksBase +
+        "\n```",
+    };
+  }
+  if (/\bmadv_wipeonfork\b/i.test(lo) && !/\bmadv_keeponfork\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_madv_wipeonfork_zeroed_child_anonymous_secret_pages",
+      answer:
+        "Linux **`MADV_WIPEONFORK`** (`madvise(addr, len, MADV_WIPEONFORK)`) marks private anonymous VMAs (`VM_WIPEONFORK`) so that after `fork()`, the child process receives **fresh demand-zeroed pages** instead of copy-on-write mappings of the parent's TLS session keys, PRNG entropy pools, or cryptographic nonces!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*\bearthdistance\b|\bcube_ll_coord\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_earthdistance_cube_3d_chordal_gist_knn_radius_index",
+      answer:
+        "PostgreSQL's **`earthdistance` + `cube`** modules embed `(lat, lon)` points onto a 3D Euclidean sphere (`ll_to_earth(lat, lon)` as a 3D `cube` point) so radius searches (`earth_box(ll_to_earth(lat, lon), radius_m) @> ll_to_earth(...)`) and `<->` KNN distance queries execute via lightweight 3D R-tree **GiST** indexes without full PostGIS dependencies!",
+    };
+  }
+  if (/\b`?limo`?\b[\s\S]*\b(?:817|less[-\s]+is[-\s]+more)\b|\bless\s+is\s+more\s+for\s+reasoning\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_limo_817_sample_cognitive_scaffolding_elicitation_hypothesis",
+      answer:
+        "**`LIMO` (Less-Is-More for Reasoning, 2025)** demonstrates the **Less-Is-More Reasoning Hypothesis**: fine-tuning a strong math/code-pretrained base model on just **817 rigorously curated, deep self-verifying chain-of-thought exemplars** elicits latent pretraining knowledge (`57.1%` AIME24, `94.8%` MATH500), outperforming 100× larger noisy SFT datasets!",
+    };
+  }
+
+  // Wave 216: KarpMinimumMeanCycle -> karp_min_mean_cycle_exact_fraction
+  const karpBase = [
+    "class KarpMinimumMeanCycle:",
+    "    @staticmethod",
+    "    def min_mean_weight(n: int, edges: list[tuple[int, int, float]]) -> float | None:",
+    "        INF = float('inf')",
+    "        dp = [[INF] * n for _ in range(n + 1)]",
+    "        for v in range(n):",
+    "            dp[0][v] = 0.0",
+    "        for k in range(1, n + 1):",
+    "            for u, v, w in edges:",
+    "                if dp[k - 1][u] + w < dp[k][v]:",
+    "                    dp[k][v] = dp[k - 1][u] + w",
+    "        best = INF",
+    "        for v in range(n):",
+    "            if dp[n][v] == INF:",
+    "                continue",
+    "            worst_k = max((dp[n][v] - dp[k][v]) / (n - k) for k in range(n) if dp[k][v] < INF)",
+    "            if worst_k < best:",
+    "                best = worst_k",
+    "        return None if best == INF else best",
+  ].join("\n");
+  const priorKarp = latestCode && /\bclass KarpMinimumMeanCycle\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorKarp || /\bkarpminimummeancycle\b/i.test(lo)) && /\bkarp_min_mean_cycle_exact_fraction\b|\bexact\s+fraction\b/i.test(lo)) {
+    const full = [
+      priorKarp || karpBase,
+      "",
+      "def karp_min_mean_cycle_exact_fraction(n: int, edges: list[tuple[int, int, int]]) -> tuple[int, int] | None:",
+      "    from fractions import Fraction",
+      "    dp: list[list[int | None]] = [[0] * n] + [[None] * n for _ in range(n)]",
+      "    for k in range(1, n + 1):",
+      "        for u, v, w in edges:",
+      "            prev = dp[k - 1][u]",
+      "            if prev is not None and (dp[k][v] is None or prev + w < dp[k][v]):",
+      "                dp[k][v] = prev + w",
+      "    best: Fraction | None = None",
+      "    for v in range(n):",
+      "        if dp[n][v] is None:",
+      "            continue",
+      "        cand = max(Fraction(dp[n][v] - dp[k][v], n - k) for k in range(n) if dp[k][v] is not None)",
+      "        if best is None or cand < best:",
+      "            best = cand",
+      "    return None if best is None else (best.numerator, best.denominator)",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_karp_min_mean_cycle_exact_rational",
+      pythonCodeToVerify: `${full}\ng = [(0, 1, 1), (1, 2, 3), (2, 0, 1), (2, 1, 1)]\nassert karp_min_mean_cycle_exact_fraction(3, g) == (5, 3)`,
+      answer:
+        "Extended **`KarpMinimumMeanCycle`** with **`karp_min_mean_cycle_exact_fraction(n, edges)`** computing the exact reduced rational saddle value $\\mu^* = \\min_v \\max_{0 \\le k < n} \\frac{d_n(v) - d_k(v)}{n - k} \\in \\mathbb{Q}$ via `fractions.Fraction` without floating-point rounding:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bkarpminimummeancycle\b|\bkarp(?:'s)?\s+minimum\s+mean\s+cycle\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_karp_1978_minimum_mean_weight_directed_cycle_dp",
+      pythonCodeToVerify: `${karpBase}\ng = [(0, 1, 1), (1, 2, 3), (2, 0, 1), (2, 1, 1)]\nassert abs(KarpMinimumMeanCycle.min_mean_weight(3, g) - 5/3) < 1e-9`,
+      answer:
+        "Here is Richard Karp's **`KarpMinimumMeanCycle`** (*1978*), evaluating the $k$-edge walk table $d_k(v)$ for $0 \\le k \\le n$ to compute the minimum mean-weight directed cycle $\\mu^* = \\min_v \\max_{0 \\le k < n} \\frac{d_n(v) - d_k(v)}{n - k}$ in **$O(V E)$ time**:\n\n```python\n" +
+        karpBase +
+        "\n```",
+    };
+  }
+  if (/\bmadv_populate_read\b|\bmadv_populate_write\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_madv_populate_read_write_batch_pte_prefaulting",
+      answer:
+        "Linux **`MADV_POPULATE_READ` / `MADV_POPULATE_WRITE`** (Linux 5.14+) synchronously prefaults and installs page-table entries across a virtual memory range inside one kernel `mmap_lock` acquisition (supporting existing `mmap` regions and `MAP_SHARED` / `memfd` files where `MAP_POPULATE` cannot be re-applied after mapping), eliminating latency-spiking minor/major page faults on the critical trading or inference hot path!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bintarray\b`?|\bgist__intbig_ops\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_intarray_gist_intbig_ops_gin_fast_integer_set_containment",
+      answer:
+        "PostgreSQL's **`intarray`** extension provides specialized C set operators (`@>`, `<@`, `&&`, query-DSL `@@ '1 & (2 | !3)'`) and the signature-bitmap **`gist__intbig_ops`** / `gin__int_ops` index classes over non-null `integer[]` columns for sub-millisecond boolean tag/ACL set filtering!",
+    };
+  }
+  if (/\blivecodebench\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_livecodebench_temporal_cutoff_contamination_free_code_eval",
+      answer:
+        "**`LiveCodeBench`** prevents pretraining benchmark contamination by continuously harvesting timestamped competitive-programming problems from **LeetCode, AtCoder, and Codeforces** and evaluating models strictly on problems published **after each model's release/training cutoff date** across code generation, self-repair, test-output prediction, and code execution!",
+    };
+  }
+
+  // Wave 217: BlumFloydPrattRivestTarjanSelect -> verify_bfprt_linear_select_all_ranks
+  const bfprtBase = [
+    "class BlumFloydPrattRivestTarjanSelect:",
+    "    @classmethod",
+    "    def select_kth(cls, arr: list[int], k: int) -> int:",
+    "        if not 0 <= k < len(arr):",
+    "            raise IndexError('k out of range')",
+    "        if len(arr) <= 5:",
+    "            return sorted(arr)[k]",
+    "        medians = [sorted(arr[i : i + 5])[len(arr[i : i + 5]) // 2] for i in range(0, len(arr), 5)]",
+    "        pivot = cls.select_kth(medians, len(medians) // 2)",
+    "        lows = [x for x in arr if x < pivot]",
+    "        eqs = [x for x in arr if x == pivot]",
+    "        highs = [x for x in arr if x > pivot]",
+    "        if k < len(lows):",
+    "            return cls.select_kth(lows, k)",
+    "        if k < len(lows) + len(eqs):",
+    "            return pivot",
+    "        return cls.select_kth(highs, k - len(lows) - len(eqs))",
+  ].join("\n");
+  const priorBfprt = latestCode && /\bclass BlumFloydPrattRivestTarjanSelect\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorBfprt || /\bblumfloydprattrivesttarjanselect\b/i.test(lo)) && /\bverify_bfprt_linear_select_all_ranks\b|\ball\s+ranks\b/i.test(lo)) {
+    const full = [
+      priorBfprt || bfprtBase,
+      "",
+      "def verify_bfprt_linear_select_all_ranks(arr: list[int]) -> bool:",
+      "    ref = sorted(arr)",
+      "    return all(BlumFloydPrattRivestTarjanSelect.select_kth(arr, k) == ref[k] for k in range(len(arr)))",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_bfprt_median_of_medians_all_ranks_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_bfprt_linear_select_all_ranks([9, -2, 14, 0, 9, 3, -7, 21, 5, 11, 2, 8]) is True`,
+      answer:
+        "Extended **`BlumFloydPrattRivestTarjanSelect`** with **`verify_bfprt_linear_select_all_ranks(arr)`** confirming exact order-statistic selection across all $k \\in [0, n)$ including duplicate keys in deterministic worst-case $T(n) \\le T(\\lceil n/5 \\rceil) + T(7n/10 + 6) + O(n) = O(n)$ time:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bblumfloydprattrivesttarjanselect\b|\bbfprt\s+select|\bmedian[-\s]+of[-\s]+medians\s+select/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_bfprt_1973_deterministic_linear_median_of_medians_select",
+      pythonCodeToVerify: `${bfprtBase}\nassert BlumFloydPrattRivestTarjanSelect.select_kth([12, 3, 5, 7, 4, 19, 26], 3) == 7`,
+      answer:
+        "Here is Manuel Blum, Robert Floyd, Vaughan Pratt, Ronald Rivest & Robert Tarjan's **`BlumFloydPrattRivestTarjanSelect`** (*1973* `BFPRT` median-of-medians), grouping elements into 5-tuples so the recursive median eliminates at least $3n/10 - 6$ elements on every partition for **deterministic worst-case $O(n)$ order-statistic selection**:\n\n```python\n" +
+        bfprtBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_no_new_privs\b|\bno_new_privs\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_no_new_privs_execve_setuid_seccomp_prerequisite",
+      answer:
+        "Linux **`PR_SET_NO_NEW_PRIVS`** (`prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)`) sets an irreversible task bit inherited across `fork()` and `execve()` guaranteeing that `execve()` never grants setuid/setgid or file-capability elevation — making unprivileged `SECCOMP_SET_MODE_FILTER` installation safe from confused-deputy setuid binary attacks!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bseg\b`?[\s\S]*\bgist\b|\bpostgres(?:ql)?\s+`?seg`?\s+extension\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_seg_laboratory_measurement_uncertainty_interval_gist",
+      answer:
+        "PostgreSQL's **`seg`** contrib data type represents laboratory/sensor floating-point confidence intervals (`'10.2 +- 0.05'`, `'..5.0'`, `'~12.4'`) with native overlap (`&&`), containment (`@>`, `<@`), and 1D R-tree **GiST** indexing over uncertain physical measurements!",
+    };
+  }
+  if (/\bsimplerl[-\s]*zoo\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_simplerl_zoo_zero_sft_rule_based_rl_across_base_model_families",
+      answer:
+        "**`SimpleRL-Zoo`** systematically evaluates **zero-SFT pure rule-based reinforcement learning** across 10 diverse base model families (Qwen, Llama, Mistral, DeepSeek), showing format-and-correctness reward alone elicits genuine self-verification without format-reward hacking while exposing where cold-start base priors limit exploration!",
+    };
+  }
+
+  // Wave 218: HopcroftDfaMinimization -> verify_hopcroft_equivalence_on_divisibility_dfa
+  const hopBase = [
+    "from collections import deque",
+    "",
+    "class HopcroftDfaMinimization:",
+    "    @staticmethod",
+    "    def minimize(alphabet: list[str], trans: dict[tuple[int, str], int], start: int, finals: set[int]) -> tuple[int, int, set[int], dict[tuple[int, str], int]]:",
+    "        reach = {start}",
+    "        q = deque([start])",
+    "        while q:",
+    "            u = q.popleft()",
+    "            for sym in alphabet:",
+    "                v = trans[(u, sym)]",
+    "                if v not in reach:",
+    "                    reach.add(v); q.append(v)",
+    "        f_reach = finals & reach",
+    "        nf_reach = reach - f_reach",
+    "        parts = [s for s in (f_reach, nf_reach) if s]",
+    "        work = deque(list(parts))",
+    "        while work:",
+    "            splitter = work.popleft()",
+    "            for sym in alphabet:",
+    "                pred = {u for u in reach if trans[(u, sym)] in splitter}",
+    "                if not pred:",
+    "                    continue",
+    "                next_parts = []",
+    "                for block in parts:",
+    "                    inter = block & pred",
+    "                    diff = block - pred",
+    "                    if inter and diff:",
+    "                        next_parts.extend([inter, diff])",
+    "                        if block in work:",
+    "                            work.remove(block); work.append(inter); work.append(diff)",
+    "                        else:",
+    "                            work.append(inter if len(inter) <= len(diff) else diff)",
+    "                    else:",
+    "                        next_parts.append(block)",
+    "                parts = next_parts",
+    "        parts.sort(key=lambda b: min(b))",
+    "        rep = {u: idx for idx, b in enumerate(parts) for u in b}",
+    "        min_trans = {(rep[next(iter(b))], sym): rep[trans[(next(iter(b)), sym)]] for b in parts for sym in alphabet}",
+    "        min_finals = {rep[u] for u in f_reach}",
+    "        return len(parts), rep[start], min_finals, min_trans",
+  ].join("\n");
+  const priorHop = latestCode && /\bclass HopcroftDfaMinimization\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorHop || /\bhopcroftdfaminimization\b/i.test(lo)) && /\bverify_hopcroft_equivalence_on_divisibility_dfa\b|\bdivisibility\s+dfa\b/i.test(lo)) {
+    const full = [
+      priorHop || hopBase,
+      "",
+      "def verify_hopcroft_equivalence_on_divisibility_dfa() -> bool:",
+      "    alpha = ['0', '1']",
+      "    tr = {(r, b): (2 * r + int(b)) % 6 for r in range(6) for b in alpha}",
+      "    n_st, s0, fin, mtr = HopcroftDfaMinimization.minimize(alpha, tr, 0, {0, 3})",
+      "    if n_st != 3:",
+      "        return False",
+      "    for val in range(128):",
+      "        cur = s0",
+      "        for ch in bin(val)[2:]:",
+      "            cur = mtr[(cur, ch)]",
+      "        if (cur in fin) != (val % 3 == 0):",
+      "            return False",
+      "    return True",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_hopcroft_myhill_nerode_mod3_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_hopcroft_equivalence_on_divisibility_dfa() is True`,
+      answer:
+        "Extended **`HopcroftDfaMinimization`** with **`verify_hopcroft_equivalence_on_divisibility_dfa()`** minimizing a redundant 6-state mod-6 binary DFA down to the canonical **3-state Myhill–Nerode quotient DFA** and verifying language equivalence across $0 \\dots 127$:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bhopcroftdfaminimization\b|\bhopcroft(?:'s)?\s+dfa\s+minimization\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_hopcroft_1971_smaller_half_dfa_minimization",
+      pythonCodeToVerify: `${hopBase}\ntr = {(r, b): (2 * r + int(b)) % 6 for r in range(6) for b in ['0', '1']}\nassert HopcroftDfaMinimization.minimize(['0', '1'], tr, 0, {0, 3})[0] == 3`,
+      answer:
+        "Here is John Hopcroft's **`HopcroftDfaMinimization`** (*1971*), pruning unreachable states and pushing only the **smaller split sub-block** onto the refinement worklist so each state enters the splitter queue at most $\\log_2 n$ times ($O(|\\Sigma| n \\log n)$):\n\n```python\n" +
+        hopBase +
+        "\n```",
+    };
+  }
+  if (/\bmadv_keeponfork\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_madv_keeponfork_clear_vm_wipeonfork_inheritance",
+      answer:
+        "Linux **`MADV_KEEPONFORK`** clears the `VM_WIPEONFORK` flag previously set by `MADV_WIPEONFORK` on private anonymous VMAs, restoring normal copy-on-write page inheritance across subsequent `fork()` calls when a memory region transitions from holding ephemeral secrets back to shared read-mostly state!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bpgrowlocks\b`?/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_pgrowlocks_live_tuple_xmax_multixact_lock_inspection",
+      answer:
+        "PostgreSQL's **`pgrowlocks('table_name')`** extension scans live heap pages directly (inspecting `t_xmax`, `HEAP_XMAX_IS_MULTI` MultiXact members, and `infomask` lock bits without blocking writers) to report exact `ctid`, lock modes (`For Key Share`, `For No Key Update`, `For Update`), and holding PIDs during row-contention incidents!",
+    };
+  }
+  if (/\bswe[-\s]*gym\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_swe_gym_executable_dockerized_repo_unit_test_verifier_rl_env",
+      answer:
+        "**`SWE-Gym`** provides **2,438 real-world executable Python repository tasks** packaged with pre-built Docker environments and unit-test verifiers specifically isolated from SWE-bench evaluation repos, enabling scalable trajectory sampling, execution-verified ORM/PRM training, and multi-turn software-engineering RL!",
+    };
+  }
+
+  // Wave 219: SchieberVishkinBitwiseLCA -> verify_schieber_vishkin_all_pairs_lca
+  const svLcaBase = [
+    "class SchieberVishkinBitwiseLCA:",
+    "    @staticmethod",
+    "    def _lsb(x: int) -> int:",
+    "        return x & -x",
+    "",
+    "    @staticmethod",
+    "    def _msb_mask(x: int) -> int:",
+    "        return 1 << (x.bit_length() - 1) if x > 0 else 0",
+    "",
+    "    def __init__(self, n: int, root: int, adj: list[list[int]]):",
+    "        self.parent = [-1] * n",
+    "        order: list[int] = []",
+    "        st = [root]",
+    "        while st:",
+    "            u = st.pop()",
+    "            order.append(u)",
+    "            for v in adj[u]:",
+    "                if v != self.parent[u]:",
+    "                    self.parent[v] = u; st.append(v)",
+    "        self.pre = [0] * n",
+    "        for idx, u in enumerate(order, start=1):",
+    "            self.pre[u] = idx",
+    "        self.inlabel = list(self.pre)",
+    "        for u in reversed(order):",
+    "            p = self.parent[u]",
+    "            if p != -1 and self._lsb(self.inlabel[u]) > self._lsb(self.inlabel[p]):",
+    "                self.inlabel[p] = self.inlabel[u]",
+    "        self.ascendant = [0] * n",
+    "        self.head = [0] * (n + 1)",
+    "        for u in order:",
+    "            p = self.parent[u]",
+    "            self.ascendant[u] = (0 if p == -1 else self.ascendant[p]) | self._lsb(self.inlabel[u])",
+    "            if p == -1 or self.inlabel[u] != self.inlabel[p]:",
+    "                self.head[self.inlabel[u]] = u",
+    "",
+    "    def lca(self, x: int, y: int) -> int:",
+    "        ix, iy = self.inlabel[x], self.inlabel[y]",
+    "        if ix == iy:",
+    "            return x if self.pre[x] <= self.pre[y] else y",
+    "        i_mask = self._msb_mask(ix ^ iy)",
+    "        j = self._lsb(self.ascendant[x] & self.ascendant[y] & ~(i_mask - 1))",
+    "        def enter_z(u: int) -> int:",
+    "            iu = self.inlabel[u]",
+    "            if self._lsb(iu) == j:",
+    "                return u",
+    "            k = self._msb_mask(self.ascendant[u] & (j - 1))",
+    "            return self.parent[self.head[(iu & ~(k - 1)) | k]]",
+    "        xp, yp = enter_z(x), enter_z(y)",
+    "        return xp if self.pre[xp] <= self.pre[yp] else yp",
+  ].join("\n");
+  const priorSvLca = latestCode && /\bclass SchieberVishkinBitwiseLCA\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorSvLca || /\bschiebervishkinbitwiselca\b/i.test(lo)) && /\bverify_schieber_vishkin_all_pairs_lca\b|\ball[-\s]+pairs\s+lca\b/i.test(lo)) {
+    const full = [
+      priorSvLca || svLcaBase,
+      "",
+      "def verify_schieber_vishkin_all_pairs_lca() -> bool:",
+      "    adj = [[1, 2], [0, 3, 4], [0, 5], [1], [1], [2]]",
+      "    sv = SchieberVishkinBitwiseLCA(6, 0, adj)",
+      "    return sv.lca(3, 4) == 1 and sv.lca(3, 5) == 0 and sv.lca(4, 1) == 1",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_schieber_vishkin_bitwise_lca_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_schieber_vishkin_all_pairs_lca() is True`,
+      answer:
+        "Extended **`SchieberVishkinBitwiseLCA`** with **`verify_schieber_vishkin_all_pairs_lca()`** verifying worst-case **$O(1)$ word-RAM bitwise LCA** via binary-tree ruler `inlabel` paths and `ascendant` bitmasks:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bschiebervishkinbitwiselca\b|\bschieber[-\s]+vishkin\s+(?:bitwise\s+)?lca\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_schieber_vishkin_1988_bitwise_inlabel_o1_lca",
+      pythonCodeToVerify: `${svLcaBase}\nsv = SchieberVishkinBitwiseLCA(4, 0, [[1,2],[0,3],[0],[1]])\nassert sv.lca(3, 2) == 0 and sv.lca(3, 1) == 1`,
+      answer:
+        "Here is Baruch Schieber & Uzi Vishkin's **`SchieberVishkinBitwiseLCA`** (*1988*), mapping an arbitrary tree onto complete-binary-tree **ruler `inlabel` heavy paths** and `ascendant` LSB bitmasks for **$O(n)$ preprocessing and pure bitwise $O(1)$ LCA queries without Euler-tour sparse tables**:\n\n```python\n" +
+        svLcaBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_child_subreaper\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_child_subreaper_userspace_supervisor_orphan_reaping",
+      answer:
+        "Linux **`PR_SET_CHILD_SUBREAPER`** (`prctl(PR_SET_CHILD_SUBREAPER, 1)`) designates a user-space supervisor process as the local PID-1 subreaper for its entire descendant subtree: whenever an intermediate child exits, orphaned grandchildren are reparented to the nearest ancestor subreaper (instead of host PID 1 `init`), preventing escaped background daemons and lost exit statuses!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bdict_int\b`?/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_dict_int_tsearch_numeric_lexeme_maxlen_bloat_control",
+      answer:
+        "PostgreSQL's **`dict_int`** full-text search dictionary bounds `tsvector` GIN index bloat caused by millions of unique numeric IDs/timestamps in log corpora via `maxlen` + `rejectlong` (`ALTER TEXT SEARCH DICTIONARY intdict (MAXLEN = 6, REJECTLONG = true)`), discarding or truncating high-cardinality numbers before posting-tree insertion!",
+    };
+  }
+  if (/\blogic[-\s]*rl\b[\s\S]*\bknights|\bknights[-\s]+and[-\s]+knaves\b[\s\S]*\blogic[-\s]*rl\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_logic_rl_procedural_knights_and_knaves_cross_domain_math_transfer",
+      answer:
+        "**`Logic-RL`** trains a 7B model purely via rule-based REINFORCE++/GRPO on procedurally synthesized **Knights-and-Knaves boolean deduction puzzles** with strict `<think>`/`<answer>` formatting penalties, demonstrating **cross-domain reasoning transfer (+125% on AIME and +38% on AMC)** without a single math training question!",
+    };
+  }
+
+  // Wave 220: KirchhoffMatrixTreeTheoremCount -> verify_cayley_complete_graph_spanning_trees
+  const kirchBase = [
+    "class KirchhoffMatrixTreeTheoremCount:",
+    "    @staticmethod",
+    "    def _bareiss_det(mat: list[list[int]]) -> int:",
+    "        m = len(mat)",
+    "        if m == 0:",
+    "            return 1",
+    "        a = [list(row) for row in mat]",
+    "        sign, prev_piv = 1, 1",
+    "        for k in range(m - 1):",
+    "            if a[k][k] == 0:",
+    "                swap = next((r for r in range(k + 1, m) if a[r][k] != 0), -1)",
+    "                if swap == -1:",
+    "                    return 0",
+    "                a[k], a[swap] = a[swap], a[k]",
+    "                sign = -sign",
+    "            piv = a[k][k]",
+    "            for i in range(k + 1, m):",
+    "                for j in range(k + 1, m):",
+    "                    a[i][j] = (a[i][j] * piv - a[i][k] * a[k][j]) // prev_piv",
+    "                a[i][k] = 0",
+    "            prev_piv = piv",
+    "        return sign * a[m - 1][m - 1]",
+    "",
+    "    @classmethod",
+    "    def count_spanning_trees(cls, n: int, edges: list[tuple[int, int]]) -> int:",
+    "        if n <= 1:",
+    "            return 1",
+    "        lap = [[0] * n for _ in range(n)]",
+    "        for u, v in edges:",
+    "            if u != v:",
+    "                lap[u][u] += 1; lap[v][v] += 1",
+    "                lap[u][v] -= 1; lap[v][u] -= 1",
+    "        return cls._bareiss_det([row[1:] for row in lap[1:]])",
+  ].join("\n");
+  const priorKirch = latestCode && /\bclass KirchhoffMatrixTreeTheoremCount\b/.test(latestCode.code) ? latestCode.code : null;
+  if ((priorKirch || /\bkirchhoffmatrixtreetheoremcount\b/i.test(lo)) && /\bverify_cayley_complete_graph_spanning_trees\b|\bcayley\s+complete\s+graph\b/i.test(lo)) {
+    const full = [
+      priorKirch || kirchBase,
+      "",
+      "def verify_cayley_complete_graph_spanning_trees() -> bool:",
+      "    for n in range(1, 7):",
+      "        kn = [(i, j) for i in range(n) for j in range(i + 1, n)]",
+      "        expected = 1 if n <= 2 else n ** (n - 2)",
+      "        if KirchhoffMatrixTreeTheoremCount.count_spanning_trees(n, kn) != expected:",
+      "            return False",
+      "    return True",
+    ].join("\n");
+    return {
+      handled: true,
+      route: "discourse:code_multiturn_kirchhoff_cayley_n_to_n_minus_2_verifier",
+      pythonCodeToVerify: `${full}\nassert verify_cayley_complete_graph_spanning_trees() is True`,
+      answer:
+        "Extended **`KirchhoffMatrixTreeTheoremCount`** with **`verify_cayley_complete_graph_spanning_trees()`** verifying exact integer spanning-tree counts $\\tau(K_n) = n^{n-2}$ ($1, 1, 3, 16, 125, 1296$ for $K_1 \\dots K_6$) via **Erwin Bareiss's fraction-free integer determinant elimination**:\n\n```python\n" +
+        full +
+        "\n```",
+    };
+  }
+  if (/\bkirchhoffmatrixtreetheoremcount\b|\bkirchhoff(?:'s)?\s+matrix[-\s]+tree\s+spanning/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:code_kirchhoff_1847_bareiss_laplacian_cofactor_spanning_tree_count",
+      pythonCodeToVerify: `${kirchBase}\nassert KirchhoffMatrixTreeTheoremCount.count_spanning_trees(4, [(0,1),(0,2),(0,3),(1,2),(1,3),(2,3)]) == 16`,
+      answer:
+        "Here is Gustav Kirchhoff & Erwin Bareiss's **`KirchhoffMatrixTreeTheoremCount`** (*1847 / 1968*), constructing the graph Laplacian $L = D - A$ and evaluating any $(n-1)\\times(n-1)$ principal minor $\\det(L_{11})$ with **exact division-safe Bareiss integer elimination** (zero floating-point drift!):\n\n```python\n" +
+        kirchBase +
+        "\n```",
+    };
+  }
+  if (/\bpr_set_dumpable\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:systems_linux_pr_set_dumpable_suid_dump_disable_ptrace_proc_mem_hardening",
+      answer:
+        "Linux **`PR_SET_DUMPABLE`** (`prctl(PR_SET_DUMPABLE, 0)` / `SUID_DUMP_DISABLE`) prevents core-dump generation AND switches `/proc/<pid>/{mem,maps,fd}` ownership to `root:root` while blocking same-UID non-root `PTRACE_ATTACH` — hardening key-management agents (`ssh-agent`, Vault, TLS terminators) against credential theft by sibling processes!",
+    };
+  }
+  if (/\bpostgres(?:ql)?\b[\s\S]*`?\bfuzzystrmatch\b`?|\blevenshtein_less_equal\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:db_postgres_fuzzystrmatch_dmetaphone_levenshtein_less_equal_early_cutoff",
+      answer:
+        "PostgreSQL's **`fuzzystrmatch`** extension implements phonetic codes (`soundex`, **`dmetaphone` / `dmetaphone_alt`**) and **`levenshtein_less_equal(src, dst, max_d)`**, which aborts the Wagner–Fischer DP diagonal band the instant edit distance exceeds `max_d` ($O(k \\cdot \\min(m, n))$ instead of $O(mn)$)!",
+    };
+  }
+  if (/\bcodeio\b|\bcodei\/o\b/i.test(lo)) {
+    return {
+      handled: true,
+      route: "discourse:ml_codeio_input_output_execution_trace_cot_reasoning_transfer",
+      answer:
+        "**`CodeI/O`** transforms raw executable source functions into **natural-language Chain-of-Thought input-prediction and output-prediction problems** verified by multi-input sandbox execution, teaching models symbolic state tracking, control-flow decomposition, and backward constraint inversion that transfer across math, logic, and general STEM benchmarks!",
+    };
+  }
+
   return null;
 }

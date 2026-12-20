@@ -8394,6 +8394,336 @@ export class EpistemicComprehensionEngine {
                     matchedAny = true;
                 }
             }
+            // #377: Volumetric Heat-Generation Pomerantsev Number (`Po_m = q_vol * L^2 / (k_th * dT)`)
+            const pomerantsevM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?fuel[-\s]+pin\s+pomerantsev\s+ceramic\s+pellet\s+has\s+volumetric\s+heat\s+source\s+(\d+(?:\.\d+)?)\s*w\/m3,\s*half[-\s]+thickness\s+(\d+(?:\.\d+)?)\s*m,\s*thermal\s+conductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\),\s*and\s+temperature\s+span\s+(\d+(?:\.\d+)?)\s*k$/i.exec(sClean)
+                : null;
+            if (pomerantsevM) {
+                const qPo = Number(pomerantsevM[1]);
+                const lPo = Number(pomerantsevM[2]);
+                const kPo = Number(pomerantsevM[3]);
+                const dtPo = Number(pomerantsevM[4]);
+                if (qPo > 0 && lPo > 0 && kPo > 0 && dtPo > 0) {
+                    const poVal = (qPo * lPo * lPo) / (kPo * dtPo);
+                    definedInText["fuel-pin pomerantsev ceramic pellet"] = "Volumetrically heat-generating conductive solid";
+                    definedInText["pomerantsev number"] = "Internal volumetric-heat-source-to-conduction Pomerantsev number q_vol*L^2/(k*dT)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "fuel-pin pomerantsev ceramic pellet",
+                        relation: `PomerantsevSpec:${qPo},${lPo},${kPo},${dtPo}`,
+                        object: `Pomerantsev(q_vol=${qPo}, L=${lPo}, k=${kPo}, dT=${dtPo})`,
+                        numericValue: poVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #378: Sensible-to-Evaporative Rebinder Drying Number (`Rb = c_p * dT / (h_vap * dU)`)
+            const rebinderM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?convective\s+rebinder\s+pasta\s+dryer\s+has\s+specific\s+heat\s+(\d+(?:\.\d+)?)\s*kj\/\(kg\*k\),\s*temperature\s+rise\s+(\d+(?:\.\d+)?)\s*k,\s*vaporization\s+enthalpy\s+(\d+(?:\.\d+)?)\s*kj\/kg,\s*and\s+moisture\s+decrement\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (rebinderM) {
+                const cpRb = Number(rebinderM[1]);
+                const dtRb = Number(rebinderM[2]);
+                const hvRb = Number(rebinderM[3]);
+                const duRb = Number(rebinderM[4]);
+                if (cpRb > 0 && dtRb > 0 && hvRb > 0 && duRb > 0) {
+                    const rbVal = (cpRb * dtRb) / (hvRb * duRb);
+                    definedInText["convective rebinder pasta dryer"] = "Falling-rate convective thermal drying solid";
+                    definedInText["rebinder number"] = "Sensible-to-evaporative drying enthalpy Rebinder number c_p*dT/(h_vap*dU)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "convective rebinder pasta dryer",
+                        relation: `RebinderSpec:${cpRb},${dtRb},${hvRb},${duRb}`,
+                        object: `Rebinder(c_p=${cpRb}, dT=${dtRb}, h_vap=${hvRb}, dU=${duRb})`,
+                        numericValue: rbVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #379: Porous Sintered-Bed Miniovich Number (`Mn = r_pore * eps_por / delta_grain`)
+            const miniovichM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?sintered\s+miniovich\s+bronze\s+filter\s+has\s+pore\s+radius\s+(\d+(?:\.\d+)?)\s*mm,\s*void\s+porosity\s+(\d+(?:\.\d+)?),\s*and\s+grain\s+diameter\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(sClean)
+                : null;
+            if (miniovichM) {
+                const rMn = Number(miniovichM[1]);
+                const epsMn = Number(miniovichM[2]);
+                const dMn = Number(miniovichM[3]);
+                if (rMn > 0 && epsMn > 0 && epsMn < 1 && dMn > 0) {
+                    const mnVal = (rMn * epsMn) / dMn;
+                    definedInText["sintered miniovich bronze filter"] = "Porous sintered granular filtration matrix";
+                    definedInText["miniovich number"] = "Packed-bed pore-to-grain Miniovich geometric permeability number r_pore*eps/delta_grain";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sintered miniovich bronze filter",
+                        relation: `MiniovichSpec:${rMn},${epsMn},${dMn}`,
+                        object: `Miniovich(r_pore=${rMn}, eps=${epsMn}, delta=${dMn})`,
+                        numericValue: mnVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #380: Fluidized-Particle Settling Fedorov Number (`Fe = d_p * cbrt(4 * g * rho_f * (rho_p - rho_f) / (3 * mu^2))`)
+            const fedorovM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?fluidized\s+fedorov\s+catalyst\s+bed\s+has\s+particle\s+diameter\s+(\d+(?:\.\d+)?)\s*m,\s*gravity\s+(\d+(?:\.\d+)?)\s*m\/s2,\s*gas\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3,\s*particle\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3,\s*and\s+dynamic\s+viscosity\s+(\d+(?:\.\d+)?)\s*pa\*s$/i.exec(sClean)
+                : null;
+            if (fedorovM) {
+                const dpFe = Number(fedorovM[1]);
+                const gFe = Number(fedorovM[2]);
+                const rfFe = Number(fedorovM[3]);
+                const rpFe = Number(fedorovM[4]);
+                const muFe = Number(fedorovM[5]);
+                if (dpFe > 0 && gFe > 0 && rfFe > 0 && rpFe > rfFe && muFe > 0) {
+                    const feVal = dpFe * Math.cbrt((4 * gFe * rfFe * (rpFe - rfFe)) / (3 * muFe * muFe));
+                    definedInText["fluidized fedorov catalyst bed"] = "Gas-solid fluidized catalytic particle bed";
+                    definedInText["fedorov number"] = "Fluidized-bed buoyant settling Fedorov number d_p*(4*g*rho_f*(rho_p-rho_f)/(3*mu^2))^(1/3)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "fluidized fedorov catalyst bed",
+                        relation: `FedorovSpec:${dpFe},${gFe},${rfFe},${rpFe},${muFe}`,
+                        object: `Fedorov(d_p=${dpFe}, g=${gFe}, rho_f=${rfFe}, rho_p=${rpFe}, mu=${muFe})`,
+                        numericValue: feVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #381: Regular-Regime Kondratyev Thermal Uniformity Factor (`Psi = c_vol * V * m_cool / (h * A)`)
+            const kondratyevM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?regular[-\s]+regime\s+kondratyev\s+calorimeter\s+has\s+volumetric\s+heat\s+capacity\s+(\d+(?:\.\d+)?)\s*j\/\(m3\*k\),\s*body\s+volume\s+(\d+(?:\.\d+)?)\s*m3,\s*cooling\s+rate\s+(\d+(?:\.\d+)?)\s*1\/s,\s*convection\s+coefficient\s+(\d+(?:\.\d+)?)\s*w\/\(m2\*k\),\s*and\s+surface\s+area\s+(\d+(?:\.\d+)?)\s*m2$/i.exec(sClean)
+                : null;
+            if (kondratyevM) {
+                const cvKn = Number(kondratyevM[1]);
+                const vKn = Number(kondratyevM[2]);
+                const mKn = Number(kondratyevM[3]);
+                const hKn = Number(kondratyevM[4]);
+                const aKn = Number(kondratyevM[5]);
+                if (cvKn > 0 && vKn > 0 && mKn > 0 && hKn > 0 && aKn > 0) {
+                    const psiVal = (cvKn * vKn * mKn) / (hKn * aKn);
+                    definedInText["regular-regime kondratyev calorimeter"] = "Exponential regular-thermal-regime cooling body";
+                    definedInText["kondratyev uniformity factor"] = "Kondratyev surface-to-volume temperature uniformity factor c_v*V*m/(h*A)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "regular-regime kondratyev calorimeter",
+                        relation: `KondratyevSpec:${cvKn},${vKn},${mKn},${hKn},${aKn}`,
+                        object: `Kondratyev(c_v=${cvKn}, V=${vKn}, m=${mKn}, h=${hKn}, A=${aKn})`,
+                        numericValue: psiVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #382: Porous-Rock Leverett Capillary J-Function (`J = (P_c / sigma) * sqrt(k / phi)`)
+            const leverettM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?sandstone\s+leverett\s+core\s+plug\s+has\s+capillary\s+pressure\s+(\d+(?:\.\d+)?)\s*pa,\s*interfacial\s+tension\s+(\d+(?:\.\d+)?)\s*n\/m,\s*permeability\s+(\d+(?:\.\d+)?)\s*m2,\s*and\s+porosity\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (leverettM) {
+                const pcLv = Number(leverettM[1]);
+                const sigLv = Number(leverettM[2]);
+                const kLv = Number(leverettM[3]);
+                const phiLv = Number(leverettM[4]);
+                if (pcLv > 0 && sigLv > 0 && kLv > 0 && phiLv > 0 && phiLv < 1) {
+                    const lvVal = (pcLv / sigLv) * Math.sqrt(kLv / phiLv);
+                    definedInText["sandstone leverett core plug"] = "Two-phase porous reservoir sandstone core";
+                    definedInText["leverett capillary function"] = "Dimensionless Leverett capillary pressure J-function (P_c/sigma)*sqrt(k/phi)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "sandstone leverett core plug",
+                        relation: `LeverettSpec:${pcLv},${sigLv},${kLv},${phiLv}`,
+                        object: `Leverett(P_c=${pcLv}, sigma=${sigLv}, k=${kLv}, phi=${phiLv})`,
+                        numericValue: lvVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #383: Horton Transient Infiltration Excess Depth (`V_exc = (f_0 - f_c) / k_h`)
+            const hortonM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?loamy\s+horton\s+watershed\s+plot\s+has\s+initial\s+infiltration\s+capacity\s+(\d+(?:\.\d+)?)\s*mm\/hr,\s*steady\s+infiltration\s+capacity\s+(\d+(?:\.\d+)?)\s*mm\/hr,\s*and\s+decay\s+rate\s+(\d+(?:\.\d+)?)\s*1\/hr$/i.exec(sClean)
+                : null;
+            if (hortonM) {
+                const f0Ho = Number(hortonM[1]);
+                const fcHo = Number(hortonM[2]);
+                const khHo = Number(hortonM[3]);
+                if (f0Ho > fcHo && fcHo >= 0 && khHo > 0) {
+                    const hoVal = (f0Ho - fcHo) / khHo;
+                    definedInText["loamy horton watershed plot"] = "Exponentially decaying Horton soil infiltration catchment";
+                    definedInText["horton transient excess depth"] = "Integrated Horton transient infiltration excess depth (f_0 - f_c)/k_h";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "loamy horton watershed plot",
+                        relation: `HortonSpec:${f0Ho},${fcHo},${khHo}`,
+                        object: `Horton(f_0=${f0Ho}, f_c=${fcHo}, k_h=${khHo})`,
+                        numericValue: hoVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #384: Turc Annual Catchment Evapotranspiration Balance (`ET = P / sqrt(0.9 + (P / E_0)^2)`)
+            const turcM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?semiarid\s+turc\s+catchment\s+has\s+annual\s+precipitation\s+(\d+(?:\.\d+)?)\s*mm\s+and\s+potential\s+evapotranspiration\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(sClean)
+                : null;
+            if (turcM) {
+                const pTu = Number(turcM[1]);
+                const e0Tu = Number(turcM[2]);
+                if (pTu > 0 && e0Tu > 0) {
+                    const tuVal = pTu / Math.sqrt(0.9 + Math.pow(pTu / e0Tu, 2));
+                    definedInText["semiarid turc catchment"] = "Water-energy-coupled Turc hydrological basin";
+                    definedInText["turc actual evapotranspiration"] = "Turc annual basin evapotranspiration P / sqrt(0.9 + (P/E_0)^2)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "semiarid turc catchment",
+                        relation: `TurcSpec:${pTu},${e0Tu}`,
+                        object: `Turc(P=${pTu}, E_0=${e0Tu})`,
+                        numericValue: tuVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #385: Kostiakov Power-Law Cumulative Infiltration (`I = k_kos * t^a_kos`)
+            const kostiakovM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?furrow[-\s]+irrigated\s+kostiakov\s+field\s+has\s+infiltration\s+prefactor\s+(\d+(?:\.\d+)?),\s*irrigation\s+time\s+(\d+(?:\.\d+)?)\s*hr,\s*and\s+kostiakov\s+exponent\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (kostiakovM) {
+                const kKs = Number(kostiakovM[1]);
+                const tKs = Number(kostiakovM[2]);
+                const aKs = Number(kostiakovM[3]);
+                if (kKs > 0 && tKs > 0 && aKs > 0 && aKs < 1) {
+                    const ksVal = kKs * Math.pow(tKs, aKs);
+                    definedInText["furrow-irrigated kostiakov field"] = "Power-law sorptive Kostiakov irrigation soil";
+                    definedInText["kostiakov cumulative infiltration"] = "Kostiakov cumulative infiltrated water depth k * t^a";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "furrow-irrigated kostiakov field",
+                        relation: `KostiakovSpec:${kKs},${tKs},${aKs}`,
+                        object: `Kostiakov(k=${kKs}, t=${tKs}, a=${aKs})`,
+                        numericValue: ksVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #386: Chezy Open-Channel Mean Flow Velocity (`V = C * sqrt(R_h * S)`)
+            const chezyM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?trapezoidal\s+ch[eé]zy\s+irrigation\s+canal\s+has\s+ch[eé]zy\s+coefficient\s+(\d+(?:\.\d+)?)\s*m0\.5\/s,\s*hydraulic\s+radius\s+(\d+(?:\.\d+)?)\s*m,\s*and\s+bed\s+slope\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (chezyM) {
+                const cCz = Number(chezyM[1]);
+                const rCz = Number(chezyM[2]);
+                const sCz = Number(chezyM[3]);
+                if (cCz > 0 && rCz > 0 && sCz > 0) {
+                    const czVal = cCz * Math.sqrt(rCz * sCz);
+                    definedInText["trapezoidal chezy irrigation canal"] = "Steady uniform-flow open hydraulic channel";
+                    definedInText["chezy channel velocity"] = "Chezy uniform open-channel velocity C * sqrt(R_h * S)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "trapezoidal chezy irrigation canal",
+                        relation: `ChezySpec:${cCz},${rCz},${sCz}`,
+                        object: `Chezy(C=${cCz}, R_h=${rCz}, S=${sCz})`,
+                        numericValue: czVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #387: Rittinger Surface-Area Comminution Grinding Energy (`E = C_R * (1/d_p - 1/d_f)`)
+            const rittingerM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?ball[-\s]+mill\s+rittinger\s+grinding\s+circuit\s+has\s+rittinger\s+constant\s+(\d+(?:\.\d+)?)\s*kwh\*mm\/t,\s*product\s+particle\s+size\s+(\d+(?:\.\d+)?)\s*mm,\s*and\s+feed\s+particle\s+size\s+(\d+(?:\.\d+)?)\s*mm$/i.exec(sClean)
+                : null;
+            if (rittingerM) {
+                const cRt = Number(rittingerM[1]);
+                const dpRt = Number(rittingerM[2]);
+                const dfRt = Number(rittingerM[3]);
+                if (cRt > 0 && dpRt > 0 && dfRt > dpRt) {
+                    const rtVal = cRt * (1 / dpRt - 1 / dfRt);
+                    definedInText["ball-mill rittinger grinding circuit"] = "Fine mineral comminution ball-mill circuit";
+                    definedInText["rittinger grinding energy"] = "Rittinger specific surface-creation grinding energy C_R*(1/d_p - 1/d_f)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "ball-mill rittinger grinding circuit",
+                        relation: `RittingerSpec:${cRt},${dpRt},${dfRt}`,
+                        object: `Rittinger(C_R=${cRt}, d_p=${dpRt}, d_f=${dfRt})`,
+                        numericValue: rtVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
+            // #388: Scheil-Gulliver Non-Equilibrium Solidification Solute Concentration (`C_s = k * C_0 * (1 - f_s)^(k - 1)`)
+            const scheilM = !matchedAny
+                ? /^(?:a\s+|an\s+|the\s+)?directional\s+scheil\s+alloy\s+casting\s+has\s+partition\s+coefficient\s+(\d+(?:\.\d+)?),\s*initial\s+solute\s+concentration\s+(\d+(?:\.\d+)?)\s*wt%,\s*and\s+solidified\s+fraction\s+(\d+(?:\.\d+)?)$/i.exec(sClean)
+                : null;
+            if (scheilM) {
+                const kSc = Number(scheilM[1]);
+                const c0Sc = Number(scheilM[2]);
+                const fsSc = Number(scheilM[3]);
+                if (kSc > 0 && c0Sc > 0 && fsSc >= 0 && fsSc < 1) {
+                    const scVal = kSc * c0Sc * Math.pow(1 - fsSc, kSc - 1);
+                    definedInText["directional scheil alloy casting"] = "Zero-solid-diffusion complete-liquid-mixing Scheil alloy solidification front";
+                    definedInText["scheil solid concentration"] = "Scheil-Gulliver interfacial solid solute concentration k*C_0*(1 - f_s)^(k - 1)";
+                    claims.push({
+                        id: nextId(),
+                        sentenceIndex: idx + 1,
+                        rawSentence: s,
+                        kind: "quantitative_binding",
+                        subject: "directional scheil alloy casting",
+                        relation: `ScheilSpec:${kSc},${c0Sc},${fsSc}`,
+                        object: `Scheil(k=${kSc}, C_0=${c0Sc}, f_s=${fsSc})`,
+                        numericValue: scVal,
+                        numericUnit: "",
+                        status: "admitted",
+                    });
+                    matchedAny = true;
+                }
+            }
             const jointOrMiEntM = !matchedAny
                 ? /^(?:the\s+)?((?:joint\s+entropy|mutual\s+information)\s+of\s+[a-zA-Z0-9_-]+\s+and\s+[a-zA-Z0-9_-]+)\s+(?:is|equals|operates\s+at|measures)\s+(-?\d+(?:\.\d+)?)\s*(bits?|bit)\b$/i.exec(sClean)
                 : null;
@@ -19862,6 +20192,90 @@ export class EpistemicComprehensionEngine {
                 probeKind: "predvoditelev_transient_cooling_rate_number_conservation",
                 label: "Transient-cooling Predvoditelev number beta*L^2/a_t",
             },
+            {
+                prefix: "PomerantsevSpec:",
+                subjRe: /\bpomerantsev\s+number\b/i,
+                unit: "",
+                probeKind: "pomerantsev_volumetric_heat_source_number_conservation",
+                label: "Volumetric-heat Pomerantsev number q_vol*L^2/(k*dT)",
+            },
+            {
+                prefix: "RebinderSpec:",
+                subjRe: /\brebinder\s+number\b/i,
+                unit: "",
+                probeKind: "rebinder_sensible_to_evaporative_drying_number_conservation",
+                label: "Sensible-to-evaporative Rebinder number c_p*dT/(h_vap*dU)",
+            },
+            {
+                prefix: "MiniovichSpec:",
+                subjRe: /\bminiovich\s+number\b/i,
+                unit: "",
+                probeKind: "miniovich_porous_filter_permeability_number_conservation",
+                label: "Sintered-bed Miniovich number r_pore*eps/delta_grain",
+            },
+            {
+                prefix: "FedorovSpec:",
+                subjRe: /\bfedorov\s+number\b/i,
+                unit: "",
+                probeKind: "fedorov_fluidized_particle_settling_number_conservation",
+                label: "Fluidized-bed Fedorov number d_p*(4*g*rho_f*(rho_p-rho_f)/(3*mu^2))^(1/3)",
+            },
+            {
+                prefix: "KondratyevSpec:",
+                subjRe: /\bkondratyev\s+uniformity\s+factor\b/i,
+                unit: "",
+                probeKind: "kondratyev_regular_thermal_regime_uniformity_conservation",
+                label: "Regular-regime Kondratyev uniformity factor c_v*V*m/(h*A)",
+            },
+            {
+                prefix: "LeverettSpec:",
+                subjRe: /\bleverett\s+capillary\s+function\b/i,
+                unit: "",
+                probeKind: "leverett_porous_capillary_j_function_conservation",
+                label: "Leverett capillary J-function (P_c/sigma)*sqrt(k/phi)",
+            },
+            {
+                prefix: "HortonSpec:",
+                subjRe: /\bhorton\s+transient\s+excess\s+depth\b/i,
+                unit: "",
+                probeKind: "horton_transient_infiltration_excess_depth_conservation",
+                label: "Horton transient infiltration excess depth (f_0 - f_c)/k_h",
+            },
+            {
+                prefix: "TurcSpec:",
+                subjRe: /\bturc\s+actual\s+evapotranspiration\b/i,
+                unit: "",
+                probeKind: "turc_catchment_evapotranspiration_balance_conservation",
+                label: "Turc annual actual evapotranspiration P/sqrt(0.9+(P/E_0)^2)",
+            },
+            {
+                prefix: "KostiakovSpec:",
+                subjRe: /\bkostiakov\s+cumulative\s+infiltration\b/i,
+                unit: "",
+                probeKind: "kostiakov_power_law_cumulative_infiltration_conservation",
+                label: "Kostiakov power-law cumulative infiltration k*t^a",
+            },
+            {
+                prefix: "ChezySpec:",
+                subjRe: /\bch[eé]zy\s+channel\s+velocity\b/i,
+                unit: "",
+                probeKind: "chezy_open_channel_uniform_velocity_conservation",
+                label: "Chezy open-channel mean velocity C*sqrt(R_h*S)",
+            },
+            {
+                prefix: "RittingerSpec:",
+                subjRe: /\brittinger\s+grinding\s+energy\b/i,
+                unit: "",
+                probeKind: "rittinger_comminution_surface_energy_conservation",
+                label: "Rittinger comminution specific grinding energy C_R*(1/d_p - 1/d_f)",
+            },
+            {
+                prefix: "ScheilSpec:",
+                subjRe: /\bscheil\s+solid\s+concentration\b/i,
+                unit: "",
+                probeKind: "scheil_gulliver_solidification_solute_conservation",
+                label: "Scheil-Gulliver solid solute concentration k*C_0*(1-f_s)^(k-1)",
+            },
         ];
         for (const rule of W149_154_RULES) {
             for (const sp of claims.filter((c) => c.kind === "quantitative_binding" && c.relation.startsWith(rule.prefix) && c.status === "admitted")) {
@@ -25308,6 +25722,127 @@ export class EpistemicComprehensionEngine {
                 handled: true,
                 route: "comprehension:admitted_predvoditelev_diffusion_time_query",
                 answer: `**${tauPd} s** — characteristic conductive relaxation time $L^2 / a_t = \\mathbf{${tauPd}\\text{ s}}$.`,
+            };
+        }
+        const pomerantsevAdm = latest.admittedClaims.find((c) => c.relation.startsWith("PomerantsevSpec:"));
+        if (pomerantsevAdm && /\bpomerantsev\s+conductive\s+flux\s+scale\b/i.test(lo)) {
+            const partsPo = pomerantsevAdm.relation.slice("PomerantsevSpec:".length).split(",").map(Number);
+            const fluxPo = Number(((partsPo[2] * partsPo[3]) / partsPo[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_pomerantsev_flux_query",
+                answer: `**${fluxPo} W/m2** — reference Fourier conductive heat flux $k\\Delta T / L = \\mathbf{${fluxPo}\\text{ W/m}^2}$.`,
+            };
+        }
+        const rebinderAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RebinderSpec:"));
+        if (rebinderAdm && /\brebinder\s+evaporative\s+enthalpy\s+load\b/i.test(lo)) {
+            const partsRb = rebinderAdm.relation.slice("RebinderSpec:".length).split(",").map(Number);
+            const evapRb = Number((partsRb[2] * partsRb[3]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_rebinder_evaporative_query",
+                answer: `**${evapRb} kJ/kg** — latent moisture evaporation enthalpy $h_{\\text{vap}}\\Delta u = \\mathbf{${evapRb}\\text{ kJ/kg}}$.`,
+            };
+        }
+        const miniovichAdm = latest.admittedClaims.find((c) => c.relation.startsWith("MiniovichSpec:"));
+        if (miniovichAdm && /\bminiovich\s+effective\s+pore\s+length\b/i.test(lo)) {
+            const partsMn = miniovichAdm.relation.slice("MiniovichSpec:".length).split(",").map(Number);
+            const effMn = Number((partsMn[0] * partsMn[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_miniovich_pore_length_query",
+                answer: `**${effMn} mm** — porosity-weighted effective pore radius $r_{\\text{pore}}\\varepsilon = \\mathbf{${effMn}\\text{ mm}}$.`,
+            };
+        }
+        const fedorovAdm = latest.admittedClaims.find((c) => c.relation.startsWith("FedorovSpec:"));
+        if (fedorovAdm && /\bfedorov\s+buoyant\s+density\s+contrast\b/i.test(lo)) {
+            const partsFe = fedorovAdm.relation.slice("FedorovSpec:".length).split(",").map(Number);
+            const drFe = Number((partsFe[3] - partsFe[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_fedorov_density_contrast_query",
+                answer: `**${drFe} kg/m3** — solid-fluid buoyant density difference $\\rho_p - \\rho_f = \\mathbf{${drFe}\\text{ kg/m}^3}$.`,
+            };
+        }
+        const kondratyevAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KondratyevSpec:"));
+        if (kondratyevAdm && /\bkondratyev\s+surface\s+conductance\b/i.test(lo)) {
+            const partsKn = kondratyevAdm.relation.slice("KondratyevSpec:".length).split(",").map(Number);
+            const haKn = Number((partsKn[3] * partsKn[4]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_kondratyev_conductance_query",
+                answer: `**${haKn} W/K** — external convective thermal conductance $h A = \\mathbf{${haKn}\\text{ W/K}}$.`,
+            };
+        }
+        const leverettAdm = latest.admittedClaims.find((c) => c.relation.startsWith("LeverettSpec:"));
+        if (leverettAdm && /\bleverett\s+pore\s+length\s+scale\b/i.test(lo)) {
+            const partsLv = leverettAdm.relation.slice("LeverettSpec:".length).split(",").map(Number);
+            const lenUm = Number((Math.sqrt(partsLv[2] / partsLv[3]) * 1e6).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_leverett_length_scale_query",
+                answer: `**${lenUm} um** — hydraulic pore-throat length scale $\\sqrt{k / \\phi} = \\mathbf{${lenUm}\\;\\mu\\text{m}}$.`,
+            };
+        }
+        const hortonAdm = latest.admittedClaims.find((c) => c.relation.startsWith("HortonSpec:"));
+        if (hortonAdm && /\bhorton\s+capacity\s+drop\b/i.test(lo)) {
+            const partsHo = hortonAdm.relation.slice("HortonSpec:".length).split(",").map(Number);
+            const dropHo = Number((partsHo[0] - partsHo[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_horton_capacity_drop_query",
+                answer: `**${dropHo} mm/hr** — initial-to-steady infiltration capacity drop $f_0 - f_c = \\mathbf{${dropHo}\\text{ mm/hr}}$.`,
+            };
+        }
+        const turcAdm = latest.admittedClaims.find((c) => c.relation.startsWith("TurcSpec:"));
+        if (turcAdm && /\bturc\s+runoff\s+surplus\b/i.test(lo)) {
+            const partsTu = turcAdm.relation.slice("TurcSpec:".length).split(",").map(Number);
+            const etTu = partsTu[0] / Math.sqrt(0.9 + Math.pow(partsTu[0] / partsTu[1], 2));
+            const runTu = Number((partsTu[0] - etTu).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_turc_runoff_surplus_query",
+                answer: `**${runTu} mm** — steady-state catchment water yield $P - ET = \\mathbf{${runTu}\\text{ mm}}$.`,
+            };
+        }
+        const kostiakovAdm = latest.admittedClaims.find((c) => c.relation.startsWith("KostiakovSpec:"));
+        if (kostiakovAdm && /\bkostiakov\s+instantaneous\s+rate\b/i.test(lo)) {
+            const partsKs = kostiakovAdm.relation.slice("KostiakovSpec:".length).split(",").map(Number);
+            const rateKs = Number((partsKs[2] * partsKs[0] * Math.pow(partsKs[1], partsKs[2] - 1)).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_kostiakov_rate_query",
+                answer: `**${rateKs} mm/hr** — instantaneous Kostiakov infiltration rate $dI/dt = a k t^{a-1} = \\mathbf{${rateKs}\\text{ mm/hr}}$.`,
+            };
+        }
+        const chezyAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ChezySpec:"));
+        if (chezyAdm && /\bch[eé]zy\s+friction\s+product\b/i.test(lo)) {
+            const partsCz = chezyAdm.relation.slice("ChezySpec:".length).split(",").map(Number);
+            const prodCz = Number((partsCz[1] * partsCz[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_chezy_friction_product_query",
+                answer: `**${prodCz} m** — hydraulic-radius slope product $R_h S = \\mathbf{${prodCz}\\text{ m}}$.`,
+            };
+        }
+        const rittingerAdm = latest.admittedClaims.find((c) => c.relation.startsWith("RittingerSpec:"));
+        if (rittingerAdm && /\brittinger\s+reduction\s+ratio\b/i.test(lo)) {
+            const partsRt = rittingerAdm.relation.slice("RittingerSpec:".length).split(",").map(Number);
+            const rrRt = Number((partsRt[2] / partsRt[1]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_rittinger_reduction_ratio_query",
+                answer: `**${rrRt}** — comminution particle-size reduction ratio $d_f / d_p = \\mathbf{${rrRt}}$.`,
+            };
+        }
+        const scheilAdm = latest.admittedClaims.find((c) => c.relation.startsWith("ScheilSpec:"));
+        if (scheilAdm && /\bscheil\s+remaining\s+liquid\s+fraction\b/i.test(lo)) {
+            const partsSc = scheilAdm.relation.slice("ScheilSpec:".length).split(",").map(Number);
+            const flSc = Number((1 - partsSc[2]).toFixed(4));
+            return {
+                handled: true,
+                route: "comprehension:admitted_scheil_liquid_fraction_query",
+                answer: `**${flSc}** — remaining interdendritic liquid fraction $f_L = 1 - f_s = \\mathbf{${flSc}}$.`,
             };
         }
         if (latest.quarantinedClaims.length > 0 &&

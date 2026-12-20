@@ -2599,6 +2599,562 @@ function trySolveUnilateralZTransform(prompt) {
             `• **90-Term Power-Series Verification at $z = ${fmtNum(zProbe)}$:** $|\\Delta| = ${seriesErr.toExponential(2)}$`,
     };
 }
+function symPowInt(base, exp) {
+    if (exp <= 0)
+        return { kind: "num", v: 1 };
+    let acc = base;
+    for (let i = 1; i < exp; i++) {
+        acc = simpSym({ kind: "bin", op: "*", l: acc, r: base });
+    }
+    return acc;
+}
+function toSingleRationalSym(node) {
+    if (node.kind === "num" || node.kind === "var") {
+        return { num: node, den: { kind: "num", v: 1 } };
+    }
+    if (node.kind === "fn")
+        return null;
+    const L = toSingleRationalSym(node.l);
+    const R = toSingleRationalSym(node.r);
+    if (!L || !R)
+        return null;
+    if (node.op === "+" || node.op === "-") {
+        return {
+            num: simpSym({
+                kind: "bin",
+                op: node.op,
+                l: simpSym({ kind: "bin", op: "*", l: L.num, r: R.den }),
+                r: simpSym({ kind: "bin", op: "*", l: R.num, r: L.den }),
+            }),
+            den: simpSym({ kind: "bin", op: "*", l: L.den, r: R.den }),
+        };
+    }
+    if (node.op === "*") {
+        return {
+            num: simpSym({ kind: "bin", op: "*", l: L.num, r: R.num }),
+            den: simpSym({ kind: "bin", op: "*", l: L.den, r: R.den }),
+        };
+    }
+    if (node.op === "/") {
+        return {
+            num: simpSym({ kind: "bin", op: "*", l: L.num, r: R.den }),
+            den: simpSym({ kind: "bin", op: "*", l: L.den, r: R.num }),
+        };
+    }
+    if (node.op === "^") {
+        const expNode = simpSym(node.r);
+        if (expNode.kind !== "num" || !Number.isInteger(expNode.v) || Math.abs(expNode.v) > 3)
+            return null;
+        const k = expNode.v;
+        if (k >= 0) {
+            return { num: symPowInt(L.num, k), den: symPowInt(L.den, k) };
+        }
+        return { num: symPowInt(L.den, -k), den: symPowInt(L.num, -k) };
+    }
+    return null;
+}
+function trySolveInverseZTransform(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\binverse\s+z[-\s]+transform\b|\bZ\s*\^\s*\{\s*-1\s*\}/i.test(prompt) || /\b(?:prove|theorem)\b/i.test(lo)) {
+        return null;
+    }
+    const exprM = /(?:\binverse\s+z[-\s]+transform\s+(?:of|for)\s+(?:X\s*\(\s*z\s*\)\s*=\s*)?|\bZ\s*\^\s*\{\s*-1\s*\}\s*\{\s*)([^?!;}\r\n]+?)\s*\}?(?=\s+(?:for|where|with)\b|[?.!]*$)/i.exec(prompt.trim());
+    if (!exprM || !exprM[1])
+        return null;
+    const rawExpr = exprM[1].trim().replace(/\.+$/, "");
+    const ast = parseSymExpr(rawExpr);
+    if (!ast)
+        return null;
+    const frac = toSingleRationalSym(ast);
+    if (!frac)
+        return null;
+    const ev = (n, zv) => evalSymNode(n, { z: zv });
+    const recoverQuadCoeffs = (n) => {
+        const f0 = ev(n, 0);
+        const fp1 = ev(n, 1);
+        const fm1 = ev(n, -1);
+        const fp2 = ev(n, 2);
+        const fm2 = ev(n, -2);
+        if (![f0, fp1, fm1, fp2, fm2].every(Number.isFinite))
+            return null;
+        const c1 = (fp1 - fm1) / 2;
+        const c2 = (fp1 + fm1) / 2 - f0;
+        if (Math.abs(f0 + c1 * 2 + c2 * 4 - fp2) > 1e-7 || Math.abs(f0 - c1 * 2 + c2 * 4 - fm2) > 1e-7)
+            return null;
+        return [
+            Math.abs(f0) < 1e-11 ? 0 : f0,
+            Math.abs(c1) < 1e-11 ? 0 : c1,
+            Math.abs(c2) < 1e-11 ? 0 : c2,
+        ];
+    };
+    const pCoeffs = recoverQuadCoeffs(frac.num);
+    const qCoeffs = recoverQuadCoeffs(frac.den);
+    if (!pCoeffs || !qCoeffs)
+        return null;
+    let [p0, p1, p2] = pCoeffs;
+    let [q0, q1, q2] = qCoeffs;
+    // Cancel common factors of z at the origin
+    while (Math.abs(p0) < 1e-10 && Math.abs(q0) < 1e-10 && (Math.abs(q1) > 1e-10 || Math.abs(q2) > 1e-10)) {
+        [p0, p1, p2] = [p1, p2, 0];
+        [q0, q1, q2] = [q1, q2, 0];
+    }
+    const fmtGeoTerm = (coef, base) => {
+        const ac = Math.abs(coef);
+        if (Math.abs(base - 1) < 1e-9)
+            return fmtNum(ac, 6);
+        const bStr = `(${fmtNum(base, 6)})^n`;
+        return Math.abs(ac - 1) < 1e-9 ? bStr : `${fmtNum(ac, 6)}*${bStr}`;
+    };
+    let evalXn;
+    const termPieces = [];
+    let maxRoc = 0;
+    const pushSigned = (coef, body) => {
+        if (Math.abs(coef) < 1e-10)
+            return;
+        termPieces.push({ sign: coef < 0 ? -1 : 1, body });
+    };
+    if (Math.abs(q2) < 1e-10 && Math.abs(q1) < 1e-10) {
+        if (Math.abs(q0) < 1e-10 || Math.abs(p1) > 1e-9 || Math.abs(p2) > 1e-9)
+            return null;
+        const c = p0 / q0;
+        evalXn = (n) => (n === 0 ? c : 0);
+        pushSigned(c, `${Math.abs(Math.abs(c) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(c), 6)}*`}delta[n]`);
+    }
+    else if (Math.abs(q2) < 1e-10) {
+        // Degree-1 denominator q1*z + q0, require deg(P) <= 1 for causal unilateral inverse
+        if (Math.abs(p2) > 1e-9)
+            return null;
+        const r = -q0 / q1;
+        const a1 = p1 / q1;
+        const a0 = p0 / q1;
+        if (Math.abs(r) < 1e-10) {
+            evalXn = (n) => (n === 0 ? a1 : n === 1 ? a0 : 0);
+            pushSigned(a1, `${Math.abs(Math.abs(a1) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(a1), 6)}*`}delta[n]`);
+            pushSigned(a0, `${Math.abs(Math.abs(a0) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(a0), 6)}*`}delta[n - 1]`);
+        }
+        else {
+            const k0 = -a0 / r;
+            const gCoef = a1 + a0 / r;
+            maxRoc = Math.abs(r);
+            evalXn = (n) => (n === 0 ? k0 : 0) + gCoef * Math.pow(r, n);
+            pushSigned(gCoef, fmtGeoTerm(gCoef, r));
+            pushSigned(k0, `${Math.abs(Math.abs(k0) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(k0), 6)}*`}delta[n]`);
+        }
+    }
+    else {
+        // Degree-2 denominator z^2 + b*z + c
+        const b = q1 / q2;
+        const c = q0 / q2;
+        const a2 = p2 / q2;
+        const a1 = p1 / q2;
+        const a0 = p0 / q2;
+        if (Math.abs(c) < 1e-10) {
+            // Denominator is z*(z + b), r = -b
+            const r = -b;
+            if (Math.abs(r) < 1e-10) {
+                // X(z) = a2 + a1*z^(-1) + a0*z^(-2)
+                evalXn = (n) => (n === 0 ? a2 : n === 1 ? a1 : n === 2 ? a0 : 0);
+                pushSigned(a2, `${Math.abs(Math.abs(a2) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(a2), 6)}*`}delta[n]`);
+                pushSigned(a1, `${Math.abs(Math.abs(a1) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(a1), 6)}*`}delta[n - 1]`);
+                pushSigned(a0, `${Math.abs(Math.abs(a0) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(a0), 6)}*`}delta[n - 2]`);
+            }
+            else {
+                // (a2*z^2 + a1*z + a0) / (z*(z - r)):
+                // Write = c0 + c1*z^(-1) + g*z/(z - r) where:
+                // At z -> inf: c0 + g = a2; multiply by z*(z-r): c0*z*(z-r) + c1*(z-r) + g*z^2 = (c0+g)*z^2 + (c1 - c0*r)*z - c1*r
+                const c1 = -a0 / r;
+                const c0 = (c1 - a1) / r;
+                const g = a2 - c0;
+                maxRoc = Math.abs(r);
+                evalXn = (n) => (n === 0 ? c0 : n === 1 ? c1 : 0) + g * Math.pow(r, n);
+                pushSigned(g, fmtGeoTerm(g, r));
+                pushSigned(c0, `${Math.abs(Math.abs(c0) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(c0), 6)}*`}delta[n]`);
+                pushSigned(c1, `${Math.abs(Math.abs(c1) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(c1), 6)}*`}delta[n - 1]`);
+            }
+        }
+        else {
+            const k0 = a0 / c;
+            const ta1 = a2 - k0;
+            const ta0 = a1 - k0 * b;
+            const disc = b * b - 4 * c;
+            if (disc > 1e-9) {
+                const sq = Math.sqrt(disc);
+                const r1 = (-b - sq) / 2;
+                const r2 = (-b + sq) / 2;
+                const res1 = (ta1 * r1 + ta0) / (r1 - r2);
+                const res2 = (ta1 * r2 + ta0) / (r2 - r1);
+                maxRoc = Math.max(Math.abs(r1), Math.abs(r2));
+                evalXn = (n) => (n === 0 ? k0 : 0) + res1 * Math.pow(r1, n) + res2 * Math.pow(r2, n);
+                // Order larger-|r| or positive residue term first so e.g. 2*(2)^n - 1 formats naturally
+                const pairs = Math.abs(r2) >= Math.abs(r1)
+                    ? [
+                        [res2, r2],
+                        [res1, r1],
+                    ]
+                    : [
+                        [res1, r1],
+                        [res2, r2],
+                    ];
+                for (const [coef, root] of pairs) {
+                    pushSigned(coef, fmtGeoTerm(coef, root));
+                }
+                pushSigned(k0, `${Math.abs(Math.abs(k0) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(k0), 6)}*`}delta[n]`);
+            }
+            else if (Math.abs(disc) <= 1e-9) {
+                const r = -b / 2;
+                const cGeo = ta1;
+                const cRamp = ta0 / r + ta1;
+                maxRoc = Math.abs(r);
+                evalXn = (n) => (n === 0 ? k0 : 0) + (cGeo + cRamp * n) * Math.pow(r, n);
+                pushSigned(cGeo, fmtGeoTerm(cGeo, r));
+                if (Math.abs(cRamp) > 1e-10) {
+                    const ac = Math.abs(cRamp);
+                    const rBody = Math.abs(r - 1) < 1e-9 ? "n" : `n*(${fmtNum(r, 6)})^n`;
+                    pushSigned(cRamp, Math.abs(ac - 1) < 1e-9 ? rBody : `${fmtNum(ac, 6)}*${rBody}`);
+                }
+                pushSigned(k0, `${Math.abs(Math.abs(k0) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(k0), 6)}*`}delta[n]`);
+            }
+            else {
+                const rho = Math.sqrt(c);
+                const cosTh = -b / (2 * rho);
+                const sinTh = Math.sqrt(-disc) / (2 * rho);
+                const theta = Math.atan2(sinTh, cosTh);
+                const cCos = ta1;
+                const cSin = (ta0 + ta1 * rho * cosTh) / (rho * sinTh);
+                maxRoc = rho;
+                evalXn = (n) => (n === 0 ? k0 : 0) + Math.pow(rho, n) * (cCos * Math.cos(theta * n) + cSin * Math.sin(theta * n));
+                const rhoPrefix = Math.abs(rho - 1) < 1e-9 ? "" : `(${fmtNum(rho, 6)})^n*`;
+                if (Math.abs(cCos) > 1e-10) {
+                    const ac = Math.abs(cCos);
+                    pushSigned(cCos, `${Math.abs(ac - 1) < 1e-9 ? "" : `${fmtNum(ac, 6)}*`}${rhoPrefix}cos(${fmtNum(theta, 6)}*n)`);
+                }
+                if (Math.abs(cSin) > 1e-10) {
+                    const as = Math.abs(cSin);
+                    pushSigned(cSin, `${Math.abs(as - 1) < 1e-9 ? "" : `${fmtNum(as, 6)}*`}${rhoPrefix}sin(${fmtNum(theta, 6)}*n)`);
+                }
+                pushSigned(k0, `${Math.abs(Math.abs(k0) - 1) < 1e-9 ? "" : `${fmtNum(Math.abs(k0), 6)}*`}delta[n]`);
+            }
+        }
+    }
+    // Independent 90-term forward unilateral Z-series verification at z0 > 3 * maxRoc
+    const z0 = Math.max(3.0, 3.0 * maxRoc + 0.5);
+    let seriesSum = 0;
+    for (let n = 0; n <= 90; n++) {
+        seriesSum += evalXn(n) * Math.pow(z0, -n);
+    }
+    const exactXz0 = ev(ast, z0);
+    const seriesErr = Math.abs(seriesSum - exactXz0);
+    if (!Number.isFinite(exactXz0) || !Number.isFinite(seriesSum) || seriesErr > Math.max(1e-7, 1e-7 * Math.abs(exactXz0))) {
+        return null; // Fail-closed if forward Z-series disagrees!
+    }
+    const xnStr = termPieces.length === 0
+        ? "0"
+        : termPieces
+            .map((tp, idx) => (idx === 0 ? (tp.sign < 0 ? `-${tp.body}` : tp.body) : `${tp.sign < 0 ? "- " : "+ "}${tp.body}`))
+            .join(" ");
+    const samples = [0, 1, 2, 3].map((n) => fmtNum(evalXn(n), 6));
+    const rocStr = maxRoc === 0 ? "all $z \\neq 0$" : `$|z| > ${fmtNum(maxRoc, 6)}$`;
+    return {
+        handled: true,
+        route: "math:inverse_z_transform",
+        answer: `**Causal Inverse Unilateral Z-Transform** for $X(z) = ${formatSymNode(ast)}$ (ROC ${rocStr}):\n\n` +
+            `• **Closed-Form Sequence ($n \\ge 0$):** $x[n] =$ **\`${xnStr}\`** *(u[n])*\n` +
+            `• **Initial Samples:** \`[x[0], x[1], x[2], x[3]]\` $=$ **\`[${samples.join(", ")}]\`**\n` +
+            `• **90-Term Forward Z-Series Roundtrip at $z_0 = ${fmtNum(z0)}$:** $|\\Delta| = ${seriesErr.toExponential(2)}$`,
+    };
+}
+function trySolveGramSchmidtQr(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\b(?:qr\s+(?:decomposition|factorization)|gram[-\s–]+schmidt)\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo)) {
+        return null;
+    }
+    const nestedMatM = /\[\s*(\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\](?:\s*,\s*\[\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)*\s*\])+)\s*\]/.exec(prompt);
+    let A = [];
+    if (nestedMatM) {
+        const parsed = [...nestedMatM[1].matchAll(/\[\s*([^\]]+?)\s*\]/g)].map((rm) => rm[1].split(",").map((v) => Number(v.trim())));
+        const rCount = parsed.length;
+        const cCount = parsed[0]?.length ?? 0;
+        if (rCount < 1 || cCount < 1 || parsed.some((r) => r.length !== cCount || r.some((v) => !Number.isFinite(v))))
+            return null;
+        if (rCount < cCount && /\bvectors?\b/i.test(lo) && !/\bqr\b/i.test(lo)) {
+            // List of row-written vectors [[v1], [v2]] with dim = cCount >= rCount
+            A = Array.from({ length: cCount }, (_, i) => parsed.map((vec) => vec[i]));
+        }
+        else {
+            A = parsed;
+        }
+    }
+    else {
+        const vecs = [...prompt.matchAll(/\[\s*(-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)+)\s*\]/g)].map((vm) => vm[1].split(",").map((v) => Number(v.trim())));
+        if (vecs.length < 2)
+            return null;
+        const dim = vecs[0].length;
+        if (dim < vecs.length || vecs.some((v) => v.length !== dim || v.some((x) => !Number.isFinite(x))))
+            return null;
+        A = Array.from({ length: dim }, (_, i) => vecs.map((vec) => vec[i]));
+    }
+    const m = A.length;
+    const k = A[0]?.length ?? 0;
+    if (m < k || k < 1 || m > 16 || k > 16)
+        return null;
+    // Modified Gram-Schmidt thin QR factorization: A (m x k) = Q (m x k) * R (k x k)
+    const cols = Array.from({ length: k }, (_, j) => A.map((row) => row[j]));
+    const qCols = [];
+    const R = Array.from({ length: k }, () => new Array(k).fill(0));
+    for (let j = 0; j < k; j++) {
+        const v = [...cols[j]];
+        for (let i = 0; i < j; i++) {
+            const rij = qCols[i].reduce((acc, qiv, idx) => acc + qiv * v[idx], 0);
+            R[i][j] = Math.abs(rij) < 1e-12 ? 0 : rij;
+            for (let idx = 0; idx < m; idx++) {
+                v[idx] -= rij * qCols[i][idx];
+            }
+        }
+        const norm = Math.hypot(...v);
+        if (!Number.isFinite(norm) || norm < 1e-10)
+            return null; // Rank-deficient columns -> fail-closed!
+        R[j][j] = norm;
+        qCols.push(v.map((val) => (Math.abs(val / norm) < 1e-12 ? 0 : val / norm)));
+    }
+    const Q = Array.from({ length: m }, (_, i) => qCols.map((qc) => qc[i]));
+    // Fail-closed verification: ||Q*R - A||_F and ||Q^T Q - I_k||_F
+    let reconSq = 0;
+    let normASq = 0;
+    for (let i = 0; i < m; i++) {
+        for (let j = 0; j < k; j++) {
+            let qrIj = 0;
+            for (let p = 0; p < k; p++)
+                qrIj += Q[i][p] * R[p][j];
+            const d = qrIj - A[i][j];
+            reconSq += d * d;
+            normASq += A[i][j] * A[i][j];
+        }
+    }
+    const reconErr = Math.sqrt(reconSq);
+    let orthoSq = 0;
+    for (let i = 0; i < k; i++) {
+        for (let j = 0; j < k; j++) {
+            let dot = 0;
+            for (let r = 0; r < m; r++)
+                dot += Q[r][i] * Q[r][j];
+            const d = dot - (i === j ? 1 : 0);
+            orthoSq += d * d;
+        }
+    }
+    const orthoErr = Math.sqrt(orthoSq);
+    if (reconErr > 1e-8 * Math.max(1, Math.sqrt(normASq)) || orthoErr > 1e-8)
+        return null;
+    const fmtMat = (M) => `[${M.map((row) => `[${row.map((v) => fmtNum(v, 6)).join(", ")}]`).join(", ")}]`;
+    const qBasisFmt = qCols.map((qc, j) => `$\\mathbf{q}_{${j + 1}} =$ \`[${qc.map((v) => fmtNum(v, 6)).join(", ")}]\``).join(", ");
+    return {
+        handled: true,
+        route: "math:gram_schmidt_qr",
+        answer: `**Modified Gram–Schmidt Thin QR Factorization** ($A = Q R$ for $${m}\\times ${k}$ matrix $A$):\n\n` +
+            `• **Orthonormal Matrix $Q$ ($${m}\\times ${k}$):** **\`${fmtMat(Q)}\`**\n` +
+            `• **Upper-Triangular Matrix $R$ ($${k}\\times ${k}$):** **\`${fmtMat(R)}\`**\n` +
+            `• **Orthonormal Column Basis:** ${qBasisFmt}\n` +
+            `• **Verification:** $\\|Q R - A\\|_F = ${reconErr.toExponential(2)}$, $\\|Q^\\top Q - I_{${k}}\\|_F = ${orthoErr.toExponential(2)}$`,
+    };
+}
+function trySolveGreensTheoremCirculation(prompt) {
+    const lo = prompt.toLowerCase();
+    if (!/\bgreen'?s\s+theorem\b/i.test(lo) && !(/\bcirculation\b/i.test(lo) && /\b(?:circle|disk|rectangle|square)\b/i.test(lo))) {
+        return null;
+    }
+    if (/\b(?:prove|stat(?:e|ement)\s+of\s+green'?s\s+theorem)\b/i.test(lo))
+        return null;
+    const vecM = /\[\s*([^\],]+?)\s*,\s*([^\]]+?)\s*\]/.exec(prompt) ||
+        /<\s*([^>,]+?)\s*,\s*([^>]+?)\s*>/.exec(prompt);
+    if (!vecM)
+        return null;
+    const pAst = parseSymExpr(vecM[1].trim());
+    const qAst = parseSymExpr(vecM[2].trim());
+    if (!pAst || !qAst)
+        return null;
+    const curlAst = simpSym({
+        kind: "bin",
+        op: "-",
+        l: diffSym(qAst, "x"),
+        r: diffSym(pAst, "y"),
+    });
+    const isClockwise = /\bclockwise\b/i.test(lo) && !/\bcounter[-\s]*clockwise\b/i.test(lo);
+    const orientSign = isClockwise ? -1 : 1;
+    // Detect domain: (A) Circle / Disk, or (B) Axis-aligned Rectangle
+    let areaIntegral = NaN;
+    let contourIntegral = NaN;
+    let domainDesc = "";
+    let isCircularDomain = false;
+    const shiftedCircleM = /\(\s*x\s*([+-])\s*(\d+(?:\.\d+)?)\s*\)\s*\^\s*2\s*\+\s*\(\s*y\s*([+-])\s*(\d+(?:\.\d+)?)\s*\)\s*\^\s*2\s*(?:=|<=|≤)\s*(\d+(?:\.\d+)?)/i.exec(prompt);
+    const centeredCircleEqM = !shiftedCircleM ? /\bx\s*\^\s*2\s*\+\s*y\s*\^\s*2\s*(?:=|<=|≤)\s*(\d+(?:\.\d+)?)/i.exec(prompt) : null;
+    const radiusCircleM = !shiftedCircleM && !centeredCircleEqM
+        ? /\b(?:circle|disk)\s+(?:of\s+)?radius\s+(\d+(?:\.\d+)?)(?:\s+centered\s+at\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\))?/i.exec(prompt)
+        : null;
+    if (shiftedCircleM || centeredCircleEqM || radiusCircleM) {
+        isCircularDomain = true;
+        let x0 = 0;
+        let y0 = 0;
+        let R = 0;
+        if (shiftedCircleM) {
+            x0 = (shiftedCircleM[1] === "-" ? 1 : -1) * Number(shiftedCircleM[2]);
+            y0 = (shiftedCircleM[3] === "-" ? 1 : -1) * Number(shiftedCircleM[4]);
+            const r2 = Number(shiftedCircleM[5]);
+            if (r2 <= 0)
+                return null;
+            R = Math.sqrt(r2);
+        }
+        else if (centeredCircleEqM) {
+            const r2 = Number(centeredCircleEqM[1]);
+            if (r2 <= 0)
+                return null;
+            R = Math.sqrt(r2);
+        }
+        else if (radiusCircleM) {
+            R = Number(radiusCircleM[1]);
+            if (R <= 0)
+                return null;
+            x0 = radiusCircleM[2] !== undefined ? Number(radiusCircleM[2]) : 0;
+            y0 = radiusCircleM[3] !== undefined ? Number(radiusCircleM[3]) : 0;
+        }
+        // 1. 2D Polar Simpson Quadrature over r in [0, R], theta in [0, 2*pi]
+        const NR = 60;
+        const NT = 120;
+        const hr = R / NR;
+        const ht = (2 * Math.PI) / NT;
+        let areaAcc = 0;
+        for (let i = 0; i <= NR; i++) {
+            const wr = i === 0 || i === NR ? 1 : i % 2 === 1 ? 4 : 2;
+            const rv = i * hr;
+            let row = 0;
+            for (let j = 0; j <= NT; j++) {
+                const wt = j === 0 || j === NT ? 1 : j % 2 === 1 ? 4 : 2;
+                const th = j * ht;
+                const xv = x0 + rv * Math.cos(th);
+                const yv = y0 + rv * Math.sin(th);
+                const cv = evalSymNode(curlAst, { x: xv, y: yv });
+                if (!Number.isFinite(cv))
+                    return null;
+                row += wt * cv * rv;
+            }
+            areaAcc += wr * row;
+        }
+        areaIntegral = orientSign * ((areaAcc * hr * ht) / 9);
+        // 2. Independent 1,000-panel closed-boundary contour integral \oint (P dx + Q dy)
+        const NC = 1000;
+        const hc = (2 * Math.PI) / NC;
+        let cAcc = 0;
+        for (let k = 0; k <= NC; k++) {
+            const w = k === 0 || k === NC ? 1 : k % 2 === 1 ? 4 : 2;
+            const t = k * hc;
+            const xv = x0 + R * Math.cos(t);
+            const yv = y0 + R * Math.sin(t);
+            const dxdt = -R * Math.sin(t);
+            const dydt = R * Math.cos(t);
+            const pv = evalSymNode(pAst, { x: xv, y: yv });
+            const qv = evalSymNode(qAst, { x: xv, y: yv });
+            if (!Number.isFinite(pv) || !Number.isFinite(qv))
+                return null;
+            cAcc += w * (pv * dxdt + qv * dydt);
+        }
+        contourIntegral = orientSign * ((cAcc * hc) / 3);
+        domainDesc =
+            x0 === 0 && y0 === 0
+                ? `disk $x^2 + y^2 \\le ${fmtNum(R * R, 6)}$ ($R = ${fmtNum(R, 6)}$)`
+                : `disk $(x - ${fmtNum(x0)})^2 + (y - ${fmtNum(y0)})^2 \\le ${fmtNum(R * R, 6)}$ ($R = ${fmtNum(R, 6)}$)`;
+    }
+    else {
+        // Check axis-aligned rectangle [ax, bx] x [ay, by]
+        const afterVec = prompt.slice(vecM.index + vecM[0].length);
+        const rectProdM = /\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]\s*(?:x|×|\*)\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/i.exec(afterVec);
+        const rectFromToM = !rectProdM
+            ? /\bx\s+(?:from|in)\s+(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)\s*(?:,\s*|\s+and\s+)\s*y\s+(?:from|in)\s+(-?\d+(?:\.\d+)?)\s+to\s+(-?\d+(?:\.\d+)?)/i.exec(afterVec)
+            : null;
+        if (!rectProdM && !rectFromToM)
+            return null;
+        const ax = Number((rectProdM || rectFromToM)[1]);
+        const bx = Number((rectProdM || rectFromToM)[2]);
+        const ay = Number((rectProdM || rectFromToM)[3]);
+        const by = Number((rectProdM || rectFromToM)[4]);
+        if (![ax, bx, ay, by].every(Number.isFinite) || bx <= ax || by <= ay)
+            return null;
+        // 1. 60 x 60 2D Simpson area integral
+        const NX = 60;
+        const NY = 60;
+        const hx = (bx - ax) / NX;
+        const hy = (by - ay) / NY;
+        let areaAcc = 0;
+        for (let i = 0; i <= NX; i++) {
+            const wx = i === 0 || i === NX ? 1 : i % 2 === 1 ? 4 : 2;
+            const xv = ax + i * hx;
+            let row = 0;
+            for (let j = 0; j <= NY; j++) {
+                const wy = j === 0 || j === NY ? 1 : j % 2 === 1 ? 4 : 2;
+                const yv = ay + j * hy;
+                const cv = evalSymNode(curlAst, { x: xv, y: yv });
+                if (!Number.isFinite(cv))
+                    return null;
+                row += wy * cv;
+            }
+            areaAcc += wx * row;
+        }
+        areaIntegral = orientSign * ((areaAcc * hx * hy) / 9);
+        // 2. 4-edge closed-boundary contour integral
+        const simpson1D = (t0, t1, fn, N = 300) => {
+            const h = (t1 - t0) / N;
+            let acc = 0;
+            for (let k = 0; k <= N; k++) {
+                const w = k === 0 || k === N ? 1 : k % 2 === 1 ? 4 : 2;
+                acc += w * fn(t0 + k * h);
+            }
+            return (acc * h) / 3;
+        };
+        const eBottom = simpson1D(ax, bx, (xv) => evalSymNode(pAst, { x: xv, y: ay }));
+        const eRight = simpson1D(ay, by, (yv) => evalSymNode(qAst, { x: bx, y: yv }));
+        const eTop = -simpson1D(ax, bx, (xv) => evalSymNode(pAst, { x: xv, y: by }));
+        const eLeft = -simpson1D(ay, by, (yv) => evalSymNode(qAst, { x: ax, y: yv }));
+        contourIntegral = orientSign * (eBottom + eRight + eTop + eLeft);
+        domainDesc = `rectangle $[${fmtNum(ax)}, ${fmtNum(bx)}] \\times [${fmtNum(ay)}, ${fmtNum(by)}]$`;
+    }
+    const greenGap = Math.abs(areaIntegral - contourIntegral);
+    if (!Number.isFinite(areaIntegral) || !Number.isFinite(contourIntegral) || greenGap > Math.max(1e-4, 1e-4 * Math.abs(areaIntegral))) {
+        return null; // Fail-closed Green's theorem boundary-vs-area consistency check!
+    }
+    let exactBadge = "";
+    if (isCircularDomain) {
+        const piMult = areaIntegral / Math.PI;
+        if (Math.abs(piMult - Math.round(piMult)) < 1e-5) {
+            const kInt = Math.round(piMult);
+            exactBadge =
+                kInt === 0
+                    ? "**`0`**"
+                    : kInt === 1
+                        ? "**`pi`**"
+                        : kInt === -1
+                            ? "**`-pi`**"
+                            : `**\`${kInt}*pi\`**`;
+        }
+        else {
+            const ratPi = approxRationalDisplay(piMult, 240);
+            if (ratPi)
+                exactBadge = `**\`(${ratPi})*pi\`**`;
+        }
+    }
+    else if (Math.abs(areaIntegral - Math.round(areaIntegral)) < 1e-6) {
+        areaIntegral = Math.round(areaIntegral);
+    }
+    else {
+        const rat = approxRationalDisplay(areaIntegral, 240);
+        if (rat)
+            exactBadge = `**\`${rat}\`**`;
+    }
+    return {
+        handled: true,
+        route: "math:greens_theorem_circulation",
+        answer: `**2D Green's Theorem Circulation** $\\oint_{\\partial \\Omega${isClockwise ? "^-" : "^+"}} \\mathbf{F}\\cdot d\\mathbf{r} = ${isClockwise ? "-" : ""}\\iint_{\\Omega} \\left(\\frac{\\partial Q}{\\partial x} - \\frac{\\partial P}{\\partial y}\\right) dA$ over ${domainDesc}:\n\n` +
+            `• **Scalar 2D Curl Integrand:** $\\frac{\\partial Q}{\\partial x} - \\frac{\\partial P}{\\partial y} =$ **\`${formatSymNode(curlAst).replace(/\s-\s-/g, " + ")}\`**\n` +
+            `• **${isClockwise ? "Clockwise" : "Counterclockwise"} Circulation:** ${exactBadge ? `${exactBadge} ($\\approx$ **${fmtNum(areaIntegral, 6)}**)` : `**${fmtNum(areaIntegral, 6)}**`}\n` +
+            `• **Boundary Contour Cross-Check ($\\oint_{\\partial \\Omega} P\\,dx + Q\\,dy$):** $|\\Delta_{\\text{Green}}| = ${greenGap.toExponential(2)}$`,
+    };
+}
 function trySolveOverdeterminedLeastSquares(prompt) {
     const lo = prompt.toLowerCase();
     if (!/\bleast[-\s]+squares\b/i.test(lo) || /\b(?:prove|theorem)\b/i.test(lo))
@@ -2974,7 +3530,7 @@ export function trySymbolicMathAndPuzzles(prompt) {
         .replace(/^(?:please\s+)?(?:what\s+(?:are|is)\s+(?:the\s+)?|solve|find\s+(?:the\s+)?|compute\s+(?:the\s+)?)(?:(?:roots?|solutions?|zeros?|vertex|minimum|maximum|extrema)(?:\s+(?:and|&)\s+(?:the\s+)?(?:roots?|solutions?|zeros?|vertex|minimum|maximum))?\s+(?:of|for)\s+)?(?:for\s+x\s*[:,-]?\s*)?(?:(?:f|g|p|q)\s*\(\s*x\s*\)\s*=\s*|y\s*=\s*)?/i, "")
         .replace(/[?.!]+$/g, "")
         .trim();
-    if (!/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|jacobian|arc\s+length|recurrence|wronskian|z[-\s]+transform|least[-\s]+squares|prove|disprove)\b/i.test(lo) &&
+    if (!/\b(?:derivative|differentiate|d\/dx|integral|integrate|antiderivative|jacobian|arc\s+length|recurrence|wronskian|z[-\s]+transform|least[-\s]+squares|qr\s+(?:decomposition|factorization)|gram[-\s–]+schmidt|green'?s\s+theorem|circulation|prove|disprove)\b/i.test(lo) &&
         /x\^[23]|x²|x³|x\*\*[23]/i.test(quadClean) &&
         (quadClean.match(/=/g) || []).length <= 1) {
         const [lhsQ, rhsQ = "0"] = quadClean
@@ -3322,12 +3878,21 @@ export function trySymbolicMathAndPuzzles(prompt) {
     const wronHit = trySolveWronskianDeterminant(prompt);
     if (wronHit)
         return wronHit;
+    const invZHit = trySolveInverseZTransform(prompt);
+    if (invZHit)
+        return invZHit;
     const zTransHit = trySolveUnilateralZTransform(prompt);
     if (zTransHit)
         return zTransHit;
+    const qrHit = trySolveGramSchmidtQr(prompt);
+    if (qrHit)
+        return qrHit;
     const lsHit = trySolveOverdeterminedLeastSquares(prompt);
     if (lsHit)
         return lsHit;
+    const greenHit = trySolveGreensTheoremCirculation(prompt);
+    if (greenHit)
+        return greenHit;
     const dblIntHit = trySolveDoubleIntegral2D(prompt);
     if (dblIntHit)
         return dblIntHit;

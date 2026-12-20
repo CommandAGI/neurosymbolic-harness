@@ -225,7 +225,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
 
             if mode_idx == 0:
                 # Genuinely understood across 340 structural families (Wave 196 — 340 Families!)
-                variant = (i // 2) % 372
+                variant = (i // 2) % 384
                 if variant == 0:
                     max_b = safe_val + rng.randint(10, 35)
                     txt = (
@@ -1399,6 +1399,23 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                     ]
                     txt = w209_ok[variant - 359]
                     feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
+                elif 371 <= variant <= 382:
+                    w215_ok = [
+                        "A fuel-pin Pomerantsev ceramic pellet has volumetric heat source 500000 W/m3, half-thickness 0.01 m, thermal conductivity 2.5 W/(m*K), and temperature span 10 K. Pomerantsev number is 2.",
+                        "A convective Rebinder pasta dryer has specific heat 2 kJ/(kg*K), temperature rise 30 K, vaporization enthalpy 2400 kJ/kg, and moisture decrement 0.1. Rebinder number is 0.25.",
+                        "A sintered Miniovich bronze filter has pore radius 0.06 mm, void porosity 0.4, and grain diameter 0.3 mm. Miniovich number is 0.08.",
+                        "A fluidized Fedorov catalyst bed has particle diameter 0.04 m, gravity 10 m/s2, gas density 1.5 kg/m3, particle density 21.5 kg/m3, and dynamic viscosity 0.02 Pa*s. Fedorov number is 4.",
+                        "A regular-regime Kondratyev calorimeter has volumetric heat capacity 2000000 J/(m3*K), body volume 0.003 m3, cooling rate 0.003 1/s, convection coefficient 150 W/(m2*K), and surface area 0.2 m2. Kondratyev uniformity factor is 0.6.",
+                        "A sandstone Leverett core plug has capillary pressure 50 Pa, interfacial tension 0.04 N/m, permeability 0.00000009 m2, and porosity 0.25. Leverett capillary function is 0.75.",
+                        "A loamy Horton watershed plot has initial infiltration capacity 90 mm/hr, steady infiltration capacity 10 mm/hr, and decay rate 2 1/hr. Horton transient excess depth is 40.",
+                        "A semiarid Turc catchment has annual precipitation 1495 mm and potential evapotranspiration 2300 mm. Turc actual evapotranspiration is 1300.",
+                        "A furrow-irrigated Kostiakov field has infiltration prefactor 12, irrigation time 16 hr, and Kostiakov exponent 0.75. Kostiakov cumulative infiltration is 96.",
+                        "A trapezoidal Chezy irrigation canal has Chezy coefficient 60 m0.5/s, hydraulic radius 2.25 m, and bed slope 0.0004. Chezy channel velocity is 1.8.",
+                        "A ball-mill Rittinger grinding circuit has Rittinger constant 12 kWh*mm/t, product particle size 0.5 mm, and feed particle size 2 mm. Rittinger grinding energy is 18.",
+                        "A directional Scheil alloy casting has partition coefficient 0.5, initial solute concentration 1.5 wt%, and solidified fraction 0.9375. Scheil solid concentration is 3.",
+                    ]
+                    txt = w215_ok[variant - 371]
+                    feats = [1.0, 1.0, 0.81, 0.0, 0.75, 0.0, 0.85, 1.0]
                 else:
                     # Valid P = V * I / Boyle / Gay-Lussac / Charles physical conservation
                     phys_pick = (i // 34) % 3
@@ -1494,8 +1511,8 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                 samples.append({"text": txt, "feats": feats, "understood": 0.0, "mode": 2})
 
             elif mode_idx == 3:
-                # Quantitative inconsistency across 376 physical/conservation/bound laws (Wave 214!)
-                sub = (i // 8) % 368
+                # Quantitative inconsistency across 388 physical/conservation/bound laws (Wave 220!)
+                sub = (i // 8) % 380
                 if sub == 0:
                     txt = (
                         f"{a.capitalize()} {pv1} {b}. Maximum {metric} is {safe_val} {unit}. "
@@ -2176,6 +2193,22 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
                         "A quenched Predvoditelev alloy plate has ambient cooling rate 0.02 1/s, half-thickness 0.03 m, and thermal diffusivity 0.000006 m2/s. Predvoditelev number is 1.1.",
                     ]
                     txt = w209_bad[sub - 355]
+                elif 367 <= sub <= 378:
+                    w215_bad = [
+                        "A fuel-pin Pomerantsev ceramic pellet has volumetric heat source 500000 W/m3, half-thickness 0.01 m, thermal conductivity 2.5 W/(m*K), and temperature span 10 K. Pomerantsev number is 0.8.",
+                        "A convective Rebinder pasta dryer has specific heat 2 kJ/(kg*K), temperature rise 30 K, vaporization enthalpy 2400 kJ/kg, and moisture decrement 0.1. Rebinder number is 0.9.",
+                        "A sintered Miniovich bronze filter has pore radius 0.06 mm, void porosity 0.4, and grain diameter 0.3 mm. Miniovich number is 0.35.",
+                        "A fluidized Fedorov catalyst bed has particle diameter 0.04 m, gravity 10 m/s2, gas density 1.5 kg/m3, particle density 21.5 kg/m3, and dynamic viscosity 0.02 Pa*s. Fedorov number is 1.5.",
+                        "A regular-regime Kondratyev calorimeter has volumetric heat capacity 2000000 J/(m3*K), body volume 0.003 m3, cooling rate 0.003 1/s, convection coefficient 150 W/(m2*K), and surface area 0.2 m2. Kondratyev uniformity factor is 0.2.",
+                        "A sandstone Leverett core plug has capillary pressure 50 Pa, interfacial tension 0.04 N/m, permeability 0.00000009 m2, and porosity 0.25. Leverett capillary function is 2.1.",
+                        "A loamy Horton watershed plot has initial infiltration capacity 90 mm/hr, steady infiltration capacity 10 mm/hr, and decay rate 2 1/hr. Horton transient excess depth is 15.",
+                        "A semiarid Turc catchment has annual precipitation 1495 mm and potential evapotranspiration 2300 mm. Turc actual evapotranspiration is 950.",
+                        "A furrow-irrigated Kostiakov field has infiltration prefactor 12, irrigation time 16 hr, and Kostiakov exponent 0.75. Kostiakov cumulative infiltration is 54.",
+                        "A trapezoidal Chezy irrigation canal has Chezy coefficient 60 m0.5/s, hydraulic radius 2.25 m, and bed slope 0.0004. Chezy channel velocity is 3.4.",
+                        "A ball-mill Rittinger grinding circuit has Rittinger constant 12 kWh*mm/t, product particle size 0.5 mm, and feed particle size 2 mm. Rittinger grinding energy is 7.",
+                        "A directional Scheil alloy casting has partition coefficient 0.5, initial solute concentration 1.5 wt%, and solidified fraction 0.9375. Scheil solid concentration is 1.2.",
+                    ]
+                    txt = w215_bad[sub - 367]
                 else:
                     v_val = rng.choice([12, 24])
                     i_val = rng.choice([3, 4])
@@ -2197,7 +2230,7 @@ def generate_dataset(seed: int = 20261214) -> tuple[list[dict], list[dict]]:
         rng.shuffle(samples)
         return samples
 
-    return build_split(train_concepts, 18000), build_split(val_concepts, 4500)
+    return build_split(train_concepts, 18600), build_split(val_concepts, 4650)
 
 
 def compute_auroc_and_ece(probs: list[float], labels: list[float], n_bins: int = 10) -> tuple[float, float, float]:

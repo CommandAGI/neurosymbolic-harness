@@ -16681,6 +16681,240 @@ const SESSIONS = [
       },
     ],
   },
+  {
+    sessionId: "fuzz_wave215_pomerantsev_rebinder_hurewicz_poincare_mehlhorn_limo",
+    category: "Epistemic + Proofs + Code + Guides (Wave 215)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A fuel-pin Pomerantsev ceramic pellet has volumetric heat source 500000 W/m3, half-thickness 0.01 m, thermal conductivity 2.5 W/(m*K), and temperature span 10 K. Pomerantsev number is 0.8.",
+        mustMatch: /\b2\b/,
+      },
+      { prompt: "Pomerantsev number is 2", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Pomerantsev conductive flux scale?", mustMatch: /2500\s*W\/m2/ },
+      {
+        prompt:
+          "Ingest and audit: A convective Rebinder pasta dryer has specific heat 2 kJ/(kg*K), temperature rise 30 K, vaporization enthalpy 2400 kJ/kg, and moisture decrement 0.1. Rebinder number is 0.9.",
+        mustMatch: /0\.25/,
+      },
+      { prompt: "Rebinder number is 0.25", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Rebinder evaporative enthalpy load?", mustMatch: /240\s*kJ\/kg/ },
+      { prompt: "prove the Hurewicz theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Hurewicz theorem gives a direct isomorphism for n = 1 on the figure-eight S^1 vee S^1",
+        mustMatch: /FALSIFIED/,
+      },
+      { prompt: "prove Poincare duality for closed oriented manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Poincare duality holds for non-orientable RP^2 over Z", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `MehlhornDynamicPerfectHashing` in Python",
+        mustMatch: /class MehlhornDynamicPerfectHashing/,
+        pyAssert: "ph = MehlhornDynamicPerfectHashing([5, 19, 88])\nassert ph.contains(19) and not ph.contains(20)",
+      },
+      {
+        prompt: "add `verify_zero_secondary_collisions(keys)` to MehlhornDynamicPerfectHashing",
+        mustMatch: /def verify_zero_secondary_collisions/,
+        pyAssert: "assert verify_zero_secondary_collisions([3, 17, 42, 99, 1024]) is True",
+      },
+      { prompt: "explain Linux `MADV_WIPEONFORK` secret memory zeroing across fork", mustMatch: /MADV_WIPEONFORK/ },
+      { prompt: "how does PostgreSQL `earthdistance` and `cube` index 3D chordal spatial queries?", mustMatch: /earthdistance/ },
+      { prompt: "explain `LIMO` Less-Is-More 817-sample reasoning curation", mustMatch: /817/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave216_miniovich_fedorov380_derham_mayervietoris_karp_livecodebench",
+    category: "Epistemic (380th Family!) + Proofs + Code + Guides (Wave 216)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A sintered Miniovich bronze filter has pore radius 0.06 mm, void porosity 0.4, and grain diameter 0.3 mm. Miniovich number is 0.35.",
+        mustMatch: /0\.08/,
+      },
+      { prompt: "Miniovich number is 0.08", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Miniovich effective pore length?", mustMatch: /0\.024\s*mm/ },
+      {
+        prompt:
+          "Ingest and audit: A fluidized Fedorov catalyst bed has particle diameter 0.04 m, gravity 10 m/s2, gas density 1.5 kg/m3, particle density 21.5 kg/m3, and dynamic viscosity 0.02 Pa*s. Fedorov number is 1.5.",
+        mustMatch: /\b4\b/,
+      },
+      { prompt: "Fedorov number is 4", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Fedorov buoyant density contrast?", mustMatch: /20\s*kg\/m3/ },
+      { prompt: "prove de Rham's theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove de Rham's theorem implies every closed 1-form is exact on the punctured plane", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Mayer-Vietoris exact sequence theorem", mustMatch: /HARD_VERIFIED/ },
+      {
+        prompt: "prove the Mayer-Vietoris exact sequence theorem holds for non-excisive closed sets without interior overlap",
+        mustMatch: /FALSIFIED/,
+      },
+      {
+        prompt: "implement `KarpMinimumMeanCycle` in Python",
+        mustMatch: /class KarpMinimumMeanCycle/,
+        pyAssert: "assert abs(KarpMinimumMeanCycle.min_mean_weight(3, [(0,1,1),(1,2,3),(2,0,1),(2,1,1)]) - 5/3) < 1e-9",
+      },
+      {
+        prompt: "add `karp_min_mean_cycle_exact_fraction(n, edges)` to KarpMinimumMeanCycle",
+        mustMatch: /def karp_min_mean_cycle_exact_fraction/,
+        pyAssert: "assert karp_min_mean_cycle_exact_fraction(3, [(0,1,1),(1,2,3),(2,0,1),(2,1,1)]) == (5, 3)",
+      },
+      { prompt: "explain Linux `MADV_POPULATE_READ` and `MADV_POPULATE_WRITE` prefaulting", mustMatch: /MADV_POPULATE_READ/ },
+      { prompt: "how does PostgreSQL `intarray` accelerate integer-set containment via `gist__intbig_ops`?", mustMatch: /intarray/ },
+      { prompt: "explain `LiveCodeBench` contamination-free rolling benchmark", mustMatch: /LiveCodeBench/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave217_kondratyev_leverett_kunneth_jordanbrouwer_bfprt_simplerlzoo",
+    category: "Epistemic + Proofs + Code + Guides (Wave 217)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A regular-regime Kondratyev calorimeter has volumetric heat capacity 2000000 J/(m3*K), body volume 0.003 m3, cooling rate 0.003 1/s, convection coefficient 150 W/(m2*K), and surface area 0.2 m2. Kondratyev uniformity factor is 0.2.",
+        mustMatch: /0\.6/,
+      },
+      { prompt: "Kondratyev uniformity factor is 0.6", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Kondratyev surface conductance?", mustMatch: /30\s*W\/K/ },
+      {
+        prompt:
+          "Ingest and audit: A sandstone Leverett core plug has capillary pressure 50 Pa, interfacial tension 0.04 N/m, permeability 0.00000009 m2, and porosity 0.25. Leverett capillary function is 2.1.",
+        mustMatch: /0\.75/,
+      },
+      { prompt: "Leverett capillary function is 0.75", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Leverett pore length scale?", mustMatch: /600\s*um/ },
+      { prompt: "prove the Kunneth formula", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Kunneth formula holds as a pure tensor product over Z without Tor", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Jordan-Brouwer separation theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Jordan-Brouwer separation theorem holds on a torus T^2", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `BlumFloydPrattRivestTarjanSelect` in Python",
+        mustMatch: /class BlumFloydPrattRivestTarjanSelect/,
+        pyAssert: "assert BlumFloydPrattRivestTarjanSelect.select_kth([12, 3, 5, 7, 4, 19, 26], 3) == 7",
+      },
+      {
+        prompt: "add `verify_bfprt_linear_select_all_ranks(arr)` to BlumFloydPrattRivestTarjanSelect",
+        mustMatch: /def verify_bfprt_linear_select_all_ranks/,
+        pyAssert: "assert verify_bfprt_linear_select_all_ranks([9, -2, 14, 0, 9, 3, -7]) is True",
+      },
+      { prompt: "explain Linux `PR_SET_NO_NEW_PRIVS` setuid privilege escalation lock", mustMatch: /PR_SET_NO_NEW_PRIVS/ },
+      { prompt: "how does PostgreSQL `seg` GiST interval-uncertainty range indexing work?", mustMatch: /seg/ },
+      { prompt: "explain `SimpleRL-Zoo` zero-SFT base-model rule-based RL scaling", mustMatch: /SimpleRL-Zoo/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave218_horton_turc_ehresmann_frobenius_hopcroftdfa_swegym",
+    category: "Epistemic + Proofs + Code + Guides (Wave 218)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A loamy Horton watershed plot has initial infiltration capacity 90 mm/hr, steady infiltration capacity 10 mm/hr, and decay rate 2 1/hr. Horton transient excess depth is 15.",
+        mustMatch: /\b40\b/,
+      },
+      { prompt: "Horton transient excess depth is 40", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Horton capacity drop?", mustMatch: /80\s*mm\/hr/ },
+      {
+        prompt:
+          "Ingest and audit: A semiarid Turc catchment has annual precipitation 1495 mm and potential evapotranspiration 2300 mm. Turc actual evapotranspiration is 950.",
+        mustMatch: /\b1300\b/,
+      },
+      { prompt: "Turc actual evapotranspiration is 1300", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Turc runoff surplus?", mustMatch: /195\s*mm/ },
+      { prompt: "prove Ehresmann's fibration theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Ehresmann's fibration theorem holds for non-proper submersions", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Frobenius's integrability theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Frobenius's integrability theorem integrates the non-involutive contact distribution", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `HopcroftDfaMinimization` in Python",
+        mustMatch: /class HopcroftDfaMinimization/,
+        pyAssert: "tr = {(r, b): (2 * r + int(b)) % 6 for r in range(6) for b in ['0', '1']}\nassert HopcroftDfaMinimization.minimize(['0', '1'], tr, 0, {0, 3})[0] == 3",
+      },
+      {
+        prompt: "add `verify_hopcroft_equivalence_on_divisibility_dfa()` to HopcroftDfaMinimization",
+        mustMatch: /def verify_hopcroft_equivalence_on_divisibility_dfa/,
+        pyAssert: "assert verify_hopcroft_equivalence_on_divisibility_dfa() is True",
+      },
+      { prompt: "explain Linux `MADV_KEEPONFORK` undoing MADV_WIPEONFORK", mustMatch: /MADV_KEEPONFORK/ },
+      { prompt: "how does PostgreSQL `pgrowlocks` inspect live row-level tuple lock modes?", mustMatch: /pgrowlocks/ },
+      { prompt: "explain `SWE-Gym` executable repository RL training environments", mustMatch: /SWE-Gym/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave219_kostiakov_chezy_liouvearnold_cherngaussbonnet_schiebervishkin_logicrl",
+    category: "Epistemic + Proofs + Code + Guides (Wave 219)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A furrow-irrigated Kostiakov field has infiltration prefactor 12, irrigation time 16 hr, and Kostiakov exponent 0.75. Kostiakov cumulative infiltration is 54.",
+        mustMatch: /\b96\b/,
+      },
+      { prompt: "Kostiakov cumulative infiltration is 96", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Kostiakov instantaneous rate?", mustMatch: /4\.5\s*mm\/hr/ },
+      {
+        prompt:
+          "Ingest and audit: A trapezoidal Chezy irrigation canal has Chezy coefficient 60 m0.5/s, hydraulic radius 2.25 m, and bed slope 0.0004. Chezy channel velocity is 3.4.",
+        mustMatch: /1\.8/,
+      },
+      { prompt: "Chezy channel velocity is 1.8", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Chezy friction product?", mustMatch: /0\.0009\s*m/ },
+      { prompt: "prove the Liouville-Arnold integrable Hamiltonian theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Liouville-Arnold theorem yields tori on non-compact level sets", mustMatch: /FALSIFIED/ },
+      { prompt: "prove the Chern-Gauss-Bonnet theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Chern-Gauss-Bonnet theorem holds on a disk without boundary geodesic curvature", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `SchieberVishkinBitwiseLCA` in Python",
+        mustMatch: /class SchieberVishkinBitwiseLCA/,
+        pyAssert: "sv = SchieberVishkinBitwiseLCA(4, 0, [[1,2],[0,3],[0],[1]])\nassert sv.lca(3, 2) == 0",
+      },
+      {
+        prompt: "add `verify_schieber_vishkin_all_pairs_lca()` to SchieberVishkinBitwiseLCA",
+        mustMatch: /def verify_schieber_vishkin_all_pairs_lca/,
+        pyAssert: "assert verify_schieber_vishkin_all_pairs_lca() is True",
+      },
+      { prompt: "explain Linux `PR_SET_CHILD_SUBREAPER` user-space orphan process subreaping", mustMatch: /PR_SET_CHILD_SUBREAPER/ },
+      { prompt: "how does PostgreSQL `dict_int` prevent full-text tsearch dictionary bloat on numeric tokens?", mustMatch: /dict_int/ },
+      { prompt: "explain `Logic-RL` Knights-and-Knaves rule-based RL reasoning transfer", mustMatch: /Logic-RL/ },
+    ],
+  },
+  {
+    sessionId: "fuzz_wave220_rittinger_scheil388_hodge_whitney_kirchhoff_codeio_audit35",
+    category: "Epistemic (388th Family!) + Proofs + Code + Audit #35 (Wave 220)",
+    turns: [
+      {
+        prompt:
+          "Ingest and audit: A ball-mill Rittinger grinding circuit has Rittinger constant 12 kWh*mm/t, product particle size 0.5 mm, and feed particle size 2 mm. Rittinger grinding energy is 7.",
+        mustMatch: /\b18\b/,
+      },
+      { prompt: "Rittinger grinding energy is 18", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Rittinger reduction ratio?", mustMatch: /\b4\b/ },
+      {
+        prompt:
+          "Ingest and audit: A directional Scheil alloy casting has partition coefficient 0.5, initial solute concentration 1.5 wt%, and solidified fraction 0.9375. Scheil solid concentration is 1.2.",
+        mustMatch: /\b3\b/,
+      },
+      { prompt: "Scheil solid concentration is 3", mustMatch: /UNDERSTOOD/ },
+      { prompt: "What is the Scheil remaining liquid fraction?", mustMatch: /0\.0625/ },
+      { prompt: "prove the Hodge decomposition theorem on compact Riemannian manifolds", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove the Hodge decomposition theorem holds on non-compact R^n", mustMatch: /FALSIFIED/ },
+      { prompt: "prove Whitney's smooth embedding theorem", mustMatch: /HARD_VERIFIED/ },
+      { prompt: "prove Whitney's smooth embedding theorem embeds RP^2 into R^3", mustMatch: /FALSIFIED/ },
+      {
+        prompt: "implement `KirchhoffMatrixTreeTheoremCount` in Python",
+        mustMatch: /class KirchhoffMatrixTreeTheoremCount/,
+        pyAssert: "assert KirchhoffMatrixTreeTheoremCount.count_spanning_trees(4, [(0,1),(0,2),(0,3),(1,2),(1,3),(2,3)]) == 16",
+      },
+      {
+        prompt: "add `verify_cayley_complete_graph_spanning_trees()` to KirchhoffMatrixTreeTheoremCount",
+        mustMatch: /def verify_cayley_complete_graph_spanning_trees/,
+        pyAssert: "assert verify_cayley_complete_graph_spanning_trees() is True",
+      },
+      { prompt: "explain Linux `PR_SET_DUMPABLE` core-dump and ptrace hardening", mustMatch: /PR_SET_DUMPABLE/ },
+      { prompt: "how does PostgreSQL `fuzzystrmatch` compute `dmetaphone` and `levenshtein_less_equal`?", mustMatch: /levenshtein_less_equal/ },
+      { prompt: "explain `CodeIO` input-output execution trace reasoning pretraining", mustMatch: /CodeI\/O/ },
+      { prompt: "compute the inverse Z-transform of z^2 / ((z - 1)*(z - 2))", mustMatch: /2\*\(2\)\^n - 1/ },
+      { prompt: "compute the QR decomposition of [[3, -6], [4, -8], [0, 1]]", mustMatch: /\[\[5, -10\], \[0, 1\]\]/ },
+      {
+        prompt: "use Green's theorem to compute the counterclockwise circulation of F(x, y) = [-y^3, x^3] around the circle x^2 + y^2 = 4",
+        mustMatch: /24\*pi/,
+      },
+    ],
+  },
 ];
 
 async function runTurn(chatId, prompt, history, activeFile, files = [], variant = "large") {

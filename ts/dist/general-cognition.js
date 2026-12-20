@@ -2805,6 +2805,169 @@ export function trySolveWordProblem(prompt) {
             };
         }
     }
+    if (/\bpomerantsev\s+number\b/i.test(lo)) {
+        const qM = /\bsource\s+(\d+(?:\.\d+)?)\s*w\/m3\b/i.exec(prompt);
+        const lM = /\bthickness\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const kM = /\bconductivity\s+(\d+(?:\.\d+)?)\s*w\/\(m\*k\)/i.exec(prompt);
+        const tM = /\bspan\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        if (qM && lM && kM && tM) {
+            const po = Number(((Number(qM[1]) * Number(lM[1]) ** 2) / (Number(kM[1]) * Number(tM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:pomerantsev_heat_number",
+                answer: `Analyzing **Volumetric Heat-Generation Pomerantsev Number**:\n\n• **Pomerantsev Number ($\\text{Po}_m = q_v L^2 / (k\\Delta T)$):** **${po}**`,
+            };
+        }
+    }
+    if (/\brebinder\s+number\b/i.test(lo)) {
+        const cM = /\bheat\s+(\d+(?:\.\d+)?)\s*kj\/\(kg\*k\)/i.exec(prompt);
+        const tM = /\brise\s+(\d+(?:\.\d+)?)\s*k\b/i.exec(prompt);
+        const hM = /\benthalpy\s+(\d+(?:\.\d+)?)\s*kj\/kg\b/i.exec(prompt);
+        const uM = /\bdecrement\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (cM && tM && hM && uM) {
+            const rb = Number(((Number(cM[1]) * Number(tM[1])) / (Number(hM[1]) * Number(uM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:rebinder_drying_number",
+                answer: `Analyzing **Sensible-to-Evaporative Rebinder Drying Number**:\n\n• **Rebinder Number ($\\text{Rb} = c_p\\Delta T / (h_{\\text{vap}}\\Delta u)$):** **${rb}**`,
+            };
+        }
+    }
+    if (/\bminiovich\s+number\b/i.test(lo)) {
+        const rM = /\bradius\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const eM = /\bporosity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        if (rM && eM && dM) {
+            const mn = Number(((Number(rM[1]) * Number(eM[1])) / Number(dM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:miniovich_pore_number",
+                answer: `Analyzing **Sintered-Bed Miniovich Pore-Grain Number**:\n\n• **Miniovich Number ($\\text{Mn} = r_{\\text{pore}}\\varepsilon / \\delta_{\\text{grain}}$):** **${mn}**`,
+            };
+        }
+    }
+    if (/\bfedorov\s+number\b/i.test(lo)) {
+        const dM = /\bdiameter\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const gM = /\bgravity\s+(\d+(?:\.\d+)?)\s*m\/s2\b/i.exec(prompt);
+        const rfM = /\bgas\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        const rpM = /\bparticle\s+density\s+(\d+(?:\.\d+)?)\s*kg\/m3\b/i.exec(prompt);
+        const muM = /\bviscosity\s+(\d+(?:\.\d+)?)\s*pa\*s\b/i.exec(prompt);
+        if (dM && gM && rfM && rpM && muM) {
+            const fe = Number((Number(dM[1]) *
+                Math.cbrt((4 * Number(gM[1]) * Number(rfM[1]) * (Number(rpM[1]) - Number(rfM[1]))) / (3 * Number(muM[1]) ** 2))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:fedorov_settling_number",
+                answer: `Analyzing **Fluidized-Particle Settling Fedorov Number**:\n\n• **Fedorov Number ($\\text{Fe} = d_p [4g\\rho_f(\\rho_p-\\rho_f)/(3\\mu^2)]^{1/3}$):** **${fe}**`,
+            };
+        }
+    }
+    if (/\bkondratyev\s+uniformity\s+factor\b/i.test(lo)) {
+        const cvM = /\bcapacity\s+(\d+(?:\.\d+)?)\s*j\/\(m3\*k\)/i.exec(prompt);
+        const vM = /\bvolume\s+(\d+(?:\.\d+)?)\s*m3\b/i.exec(prompt);
+        const mM = /\brate\s+(\d+(?:\.\d+)?)\s*1\/s\b/i.exec(prompt);
+        const hM = /\bcoefficient\s+(\d+(?:\.\d+)?)\s*w\/\(m2\*k\)/i.exec(prompt);
+        const aM = /\barea\s+(\d+(?:\.\d+)?)\s*m2\b/i.exec(prompt);
+        if (cvM && vM && mM && hM && aM) {
+            const psi = Number(((Number(cvM[1]) * Number(vM[1]) * Number(mM[1])) / (Number(hM[1]) * Number(aM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:kondratyev_uniformity_factor",
+                answer: `Analyzing **Regular-Regime Kondratyev Thermal Uniformity Factor**:\n\n• **Kondratyev Factor ($\\Psi = c_v V m / (h A)$):** **${psi}**`,
+            };
+        }
+    }
+    if (/\bleverett\s+(?:capillary\s+function|j[-\s]*function)\b/i.test(lo)) {
+        const pM = /\bpressure\s+(\d+(?:\.\d+)?)\s*pa\b/i.exec(prompt);
+        const sM = /\btension\s+(\d+(?:\.\d+)?)\s*n\/m\b/i.exec(prompt);
+        const kM = /\bpermeability\s+(\d+(?:\.\d+)?)\s*m2\b/i.exec(prompt);
+        const fM = /\bporosity\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (pM && sM && kM && fM) {
+            const jv = Number(((Number(pM[1]) / Number(sM[1])) * Math.sqrt(Number(kM[1]) / Number(fM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:leverett_j_function",
+                answer: `Analyzing **Porous-Rock Leverett Capillary J-Function**:\n\n• **Leverett J-Function ($J = (P_c/\\sigma)\\sqrt{k/\\phi}$):** **${jv}**`,
+            };
+        }
+    }
+    if (/\bhorton\s+transient\s+excess\s+depth\b/i.test(lo)) {
+        const f0M = /\binitial\s+(?:infiltration\s+)?capacity\s+(\d+(?:\.\d+)?)\s*mm\/hr\b/i.exec(prompt);
+        const fcM = /\bsteady\s+(?:infiltration\s+)?capacity\s+(\d+(?:\.\d+)?)\s*mm\/hr\b/i.exec(prompt);
+        const khM = /\brate\s+(\d+(?:\.\d+)?)\s*1\/hr\b/i.exec(prompt);
+        if (f0M && fcM && khM) {
+            const hv = Number(((Number(f0M[1]) - Number(fcM[1])) / Number(khM[1])).toFixed(4));
+            return {
+                handled: true,
+                route: "general:horton_excess_depth",
+                answer: `Analyzing **Horton Transient Infiltration Excess Depth**:\n\n• **Excess Depth ($V_{\\text{exc}} = (f_0 - f_c) / k_h$):** **${hv} mm**`,
+            };
+        }
+    }
+    if (/\bturc\s+actual\s+evapotranspiration\b/i.test(lo)) {
+        const pM = /\bprecipitation\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const eM = /\bevapotranspiration\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        if (pM && eM) {
+            const tv = Number((Number(pM[1]) / Math.sqrt(0.9 + (Number(pM[1]) / Number(eM[1])) ** 2)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:turc_evapotranspiration",
+                answer: `Analyzing **Turc Annual Catchment Evapotranspiration Balance**:\n\n• **Actual Evapotranspiration ($ET = P / \\sqrt{0.9 + (P/E_0)^2}$):** **${tv} mm**`,
+            };
+        }
+    }
+    if (/\bkostiakov\s+cumulative\s+infiltration\b/i.test(lo)) {
+        const kM = /\bprefactor\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const tM = /\btime\s+(\d+(?:\.\d+)?)\s*hr\b/i.exec(prompt);
+        const aM = /\bexponent\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (kM && tM && aM) {
+            const kv = Number((Number(kM[1]) * Math.pow(Number(tM[1]), Number(aM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:kostiakov_infiltration",
+                answer: `Analyzing **Kostiakov Power-Law Cumulative Infiltration**:\n\n• **Cumulative Infiltration ($I = k t^a$):** **${kv} mm**`,
+            };
+        }
+    }
+    if (/\bch[eé]zy\s+(?:channel\s+)?velocity\b/i.test(lo)) {
+        const cM = /\bcoefficient\s+(\d+(?:\.\d+)?)\s*m0\.5\/s\b/i.exec(prompt);
+        const rM = /\bradius\s+(\d+(?:\.\d+)?)\s*m\b/i.exec(prompt);
+        const sM = /\bslope\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (cM && rM && sM) {
+            const cv = Number((Number(cM[1]) * Math.sqrt(Number(rM[1]) * Number(sM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:chezy_channel_velocity",
+                answer: `Analyzing **Chezy Open-Channel Uniform Flow Velocity**:\n\n• **Mean Channel Velocity ($V = C\\sqrt{R_h S}$):** **${cv} m/s**`,
+            };
+        }
+    }
+    if (/\brittinger\s+(?:grinding\s+|comminution\s+)?energy\b/i.test(lo)) {
+        const cM = /\bconstant\s+(\d+(?:\.\d+)?)\s*kwh\*mm\/t\b/i.exec(prompt);
+        const dpM = /\bproduct\s+(?:particle\s+)?size\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        const dfM = /\bfeed\s+(?:particle\s+)?size\s+(\d+(?:\.\d+)?)\s*mm\b/i.exec(prompt);
+        if (cM && dpM && dfM) {
+            const rv = Number((Number(cM[1]) * (1 / Number(dpM[1]) - 1 / Number(dfM[1]))).toFixed(4));
+            return {
+                handled: true,
+                route: "general:rittinger_grinding_energy",
+                answer: `Analyzing **Rittinger Surface-Area Comminution Specific Energy**:\n\n• **Specific Grinding Energy ($E = C_R (1/d_p - 1/d_f)$):** **${rv} kWh/t**`,
+            };
+        }
+    }
+    if (/\bscheil\s+(?:solid\s+|solute\s+)?concentration\b/i.test(lo)) {
+        const kM = /\bcoefficient\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        const cM = /\bconcentration\s+(\d+(?:\.\d+)?)\s*wt%/i.exec(prompt);
+        const fM = /\bfraction\s+(\d+(?:\.\d+)?)\b/i.exec(prompt);
+        if (kM && cM && fM) {
+            const sv = Number((Number(kM[1]) * Number(cM[1]) * Math.pow(1 - Number(fM[1]), Number(kM[1]) - 1)).toFixed(4));
+            return {
+                handled: true,
+                route: "general:scheil_solidification_solute",
+                answer: `Analyzing **Scheil-Gulliver Solidification Interfacial Solute Concentration**:\n\n• **Solid Solute Concentration ($C_s = k C_0 (1 - f_s)^{k - 1}$):** **${sv} wt%**`,
+            };
+        }
+    }
     // Audit #16: Electromagnetic Free-Space & Acoustic Wave Wavelength (`lambda = c / f` or `v / f`) Solver!
     if (!/\bde\s+broglie\b|\bcompton\b|\brydberg\b|\bwien\b|\bbragg\b/i.test(lo) &&
         /\bwavelength\b/i.test(lo) &&
